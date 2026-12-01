@@ -15,11 +15,21 @@ import java.nio.charset.StandardCharsets;
  * protocol). Every command, in both directions, is UTF-8 text ending in one
  * NUL byte; one flush is one write().
  *
- * <p>Trial 0.14 (spec 17, "The minimum a live panel must send"): after the
- * first input from VrShell we send once {@code configure 3 w h 0 0 0},
- * {@code layerResize #main w h 0 0} and {@code layerVisibility #main 1}, and
- * we answer every read that carried input with {@code commitFrame}. The
- * configure fields after w and h are unknown; 0 is a guess to test.
+ * <p>After the first input from VrShell we send once
+ * {@code configure 3 w h 0 0 0}, {@code layerResize #main w h 0 0} and
+ * {@code layerVisibility #main 1}. On the headset (0.14) VrShell accepted all
+ * three and sized #main, but closed the panel with "Unknown Command" on
+ * {@code commitFrame}, so no {@code commitFrame}: Android draws a
+ * reprojected panel's surface. The configure fields after w and h are
+ * unknown; 0 is a guess.
+ *
+ * <p>0.15 on the headset: VrShell sends the next input only after the panel
+ * answers the last one (after our one reply it stopped, and declared the
+ * panel hung 900 frames later), and it resets #main to 0 x 0 each time the
+ * panel comes back to the foreground. So 0.16 answers every read that
+ * carried input with {@code layerVisibility #main 1} (a command VrShell
+ * accepts; whether a lighter one exists is open), and re-sends the layer
+ * size and visibility on {@code foreground}.
  *
  * <p>Everything is logged under Betta/PanelSocket: incoming commands (first
  * 60 whole, cut to 300 characters, then one in 500), every sent flush up to
@@ -58,6 +68,17 @@ final class PanelSocket implements Runnable {
     void stop() {
         stopped = true;
     }
+
+    /** The layer commands, re-sent whenever the panel returns to the foreground. */
+    static String[] layer(int width, int height) {
+        return new String[] {
+                "layerResize " + MAIN_LAYER + " " + width + " " + height + " 0 0",
+                "layerVisibility " + MAIN_LAYER + " 1",
+        };
+    }
+
+    /** The answer to a read that carried input: keeps VrShell sending input. */
+    static final String INPUT_REPLY = "layerVisibility " + MAIN_LAYER + " 1";
 
     /** The startup commands of spec 17, in order. */
     static String[] startup(int width, int height) {
@@ -107,6 +128,7 @@ final class PanelSocket implements Runnable {
             while (!stopped && (n = in.read(buffer)) > 0) {
                 bytes += n;
                 boolean sawInput = false;
+                boolean sawForeground = false;
                 for (int i = 0; i < n; i++) {
                     int b = buffer[i] & 0xff;
                     if (b == 0) {
@@ -115,18 +137,21 @@ final class PanelSocket implements Runnable {
                             Log.i(TAG, "#" + messages + " (" + bytes + " bytes so far): " + current);
                         }
                         if (isInput(current)) sawInput = true;
+                        if (firstWord(current).equals("foreground")) sawForeground = true;
                         current.setLength(0);
                     } else if (current.length() < MAX_CHARS) {
                         if (b >= 0x20 && b < 0x7f) current.append((char) b);
                         else current.append(String.format("\\x%02x", b));
                     }
                 }
-                if (sawInput && !stopped) {
-                    if (!configured) {
-                        configured = true;
-                        send(startup(width, height));
-                    }
-                    send("commitFrame");
+                if (stopped) break;
+                if (sawInput && !configured) {
+                    configured = true;
+                    send(startup(width, height));
+                } else if (sawForeground && configured) {
+                    send(layer(width, height));
+                } else if (sawInput) {
+                    send(INPUT_REPLY);
                 }
             }
             Log.i(TAG, "socket closed after " + messages + " messages in, " + bytes
