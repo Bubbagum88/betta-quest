@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Merged into Betta's manifest. Not required: Betta's 2D window and
+         panel work without OpenXR; only Betta Home uses it. No app-wide
+         vr_only meta-data, so only Home's activity is a VR activity. -->
+    <uses-feature android:name="android.hardware.vr.headtracking" android:required="false" />
+    <uses-permission android:name="org.khronos.openxr.permission.OPENXR" />
+    <uses-permission android:name="org.khronos.openxr.permission.OPENXR_SYSTEM" />
+</manifest>

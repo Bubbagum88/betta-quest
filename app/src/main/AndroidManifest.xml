@@ -28,6 +28,28 @@
         </activity>
 
         <!--
+            Betta Home (VrShell rewrite plan, step 2). Experimental. A VR
+            activity: Betta's screen on a panel in Betta's own OpenXR room.
+            Its own task, so Betta's 2D window and Home don't replace each
+            other.
+        -->
+        <activity
+            android:name=".HomeActivity"
+            android:label="Betta Home"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="io.github.bubbagum88.betta.home"
+            android:screenOrientation="landscape"
+            android:configChanges="density|keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|uiMode"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="com.oculus.intent.category.VR" />
+            </intent-filter>
+        </activity>
+
+        <!--
             Betta as a VrShell panel (spec 11, plan step 2). Experimental.
             SHELL_MAIN + LAUNCHER plus panel_activity = reprojected make VrShell
             host it as a panel; Android draws it into the panel's surface.
@@ -46,5 +68,20 @@
             <meta-data android:name="com.oculus.vrshell.panel_activity" android:value="reprojected" />
             <meta-data android:name="com.oculus.vrshell.layer_definition" android:resource="@array/betta_panel_layers" />
         </activity>
+
+        <!--
+            Betta as a panel SERVICE, the form every SystemUX screen uses
+            (spec 11). It has no window: it draws into VrShell's #main surface
+            through a virtual display of its own (spec 17: only a service
+            draws into panelSurface). Plain test content for now; Betta's
+            screen goes in once that shows on the headset.
+        -->
+        <service android:name=".PanelService" android:exported="true">
+            <intent-filter>
+                <action android:name="com.oculus.vrshell.SHELL_MAIN" />
+            </intent-filter>
+            <meta-data android:name="com.oculus.vrshell.supports_layers" android:value="true" />
+            <meta-data android:name="com.oculus.vrshell.layer_definition" android:resource="@array/betta_panel_layers" />
+        </service>
     </application>
 </manifest>

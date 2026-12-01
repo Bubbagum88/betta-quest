@@ -1,0 +1,22 @@
+plugins { id 'com.android.library' }
+
+// Betta Home's engine: step 2 of the VrShell rewrite plan (quest1-DECOMP
+// research/shell/vrshell-rewrite-plan.md). The OpenXR loop (native), a room,
+// a pointer and one panel that shows whatever view the app gives it. Betta's
+// app owns the activity (app/.../HomeActivity) and puts its screen here.
+android {
+    namespace 'io.github.bubbagum88.betta.home'
+    compileSdk 34
+    defaultConfig {
+        minSdk 29
+        ndk { abiFilters 'arm64-v8a' }
+        externalNativeBuild { cmake { arguments '-DANDROID_STL=c++_shared' } }
+    }
+    buildFeatures { prefab true }
+    externalNativeBuild { cmake { path 'src/main/cpp/CMakeLists.txt' } }
+}
+
+dependencies {
+    // Khronos's open-source OpenXR loader (Apache 2.0), as in xr-probe.
+    implementation 'org.khronos.openxr:openxr_loader_for_android:1.1.65'
+}

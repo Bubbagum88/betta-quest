@@ -104,6 +104,15 @@ public final class PanelLink {
         }
     }
 
+    /**
+     * Our messenger's binder. A panel service returns it from onBind: VrShell
+     * takes it as the panel's messenger and sends message 2 to it (spec 11).
+     */
+    public IBinder binder() {
+        linked = true;
+        return ours.getBinder();
+    }
+
     public void setListener(Listener listener) {
         this.listener = listener;
     }
