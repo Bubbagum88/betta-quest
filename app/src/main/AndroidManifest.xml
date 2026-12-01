@@ -50,6 +50,27 @@
         </activity>
 
         <!--
+            Betta Home in Android's HOME slot (VrShell rewrite plan, step 6a;
+            spec 32: ShellEnv is the home today). Off unless switched on by
+            magisk/home-slot.sh, which also makes it the preferred home, so
+            Android never shows its home chooser (invisible in VR). Undo:
+            disable this alias or run home-slot.sh off.
+        -->
+        <activity-alias
+            android:name=".HomeSlot"
+            android:targetActivity=".HomeActivity"
+            android:label="Betta Home"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="com.oculus.intent.category.VR" />
+            </intent-filter>
+        </activity-alias>
+
+        <!--
             Betta as a VrShell panel (spec 11, plan step 2). Experimental.
             SHELL_MAIN + LAUNCHER plus panel_activity = reprojected make VrShell
             host it as a panel; Android draws it into the panel's surface.

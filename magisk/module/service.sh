@@ -22,6 +22,12 @@ done
 echo 0 > "$MODDIR/boot_tries"
 say "boot completed"
 
+# The safe flag also gives the home back to ShellEnv, if Betta Home had it.
+SAFE=${BETTA_SAFE_FLAG:-/data/local/tmp/betta-safe}
+if [ -e "$SAFE" ]; then
+  sh "$MODDIR/home-slot.sh" rescue >> "$MODDIR/last_boot.log" 2>&1
+fi
+
 case "$(cat "$MODDIR/active_mode" 2>/dev/null)" in
   betta)
     sleep "$WAIT"; p1=$(pidof com.oculus.systemux)
