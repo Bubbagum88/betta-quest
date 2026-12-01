@@ -47,6 +47,7 @@ final class PanelSocket implements Runnable {
     private final int height;
     private final Thread thread;
     private final OutputStream out;
+    private final String inputReply;
     private volatile boolean stopped;
     private boolean configured;
     private long flushes;
@@ -56,6 +57,8 @@ final class PanelSocket implements Runnable {
         this.width = width;
         this.height = height;
         out = new FileOutputStream(descriptor.getFileDescriptor());
+        inputReply = inputReply(systemProperty("debug.betta.panel_ack", "wait"));
+        Log.i(TAG, "input reply: " + inputReply);
         thread = new Thread(this, "betta-panel-socket");
         thread.setDaemon(true);
     }
@@ -77,8 +80,33 @@ final class PanelSocket implements Runnable {
         };
     }
 
-    /** The answer to a read that carried input: keeps VrShell sending input. */
-    static final String INPUT_REPLY = "layerVisibility " + MAIN_LAYER + " 1";
+    /**
+     * The answer to a read that carried input: keeps VrShell sending input.
+     * {@code layerVisibility #main 1} works (0.16). 0.19 tries
+     * {@code layerWaitForUpdate #main} by default, the panel-library word for
+     * "a new frame is coming" (spec 17), in case VrShell only latches #main's
+     * new frames after it: on the headset the window drew into #main's
+     * surface, yet #main showed an empty frame. Chosen with
+     * {@code debug.betta.panel_ack} = {@code wait} (default) or
+     * {@code visibility}.
+     */
+    static String inputReply(String ack) {
+        return "visibility".equals(ack)
+                ? "layerVisibility " + MAIN_LAYER + " 1"
+                : "layerWaitForUpdate " + MAIN_LAYER;
+    }
+
+    private static String systemProperty(String name, String fallback) {
+        try {
+            Object value = Class.forName("android.os.SystemProperties")
+                    .getMethod("get", String.class, String.class)
+                    .invoke(null, name, fallback);
+            String text = String.valueOf(value);
+            return text.isEmpty() ? fallback : text;
+        } catch (ReflectiveOperationException e) {
+            return fallback;
+        }
+    }
 
     /** The startup commands of spec 17, in order. */
     static String[] startup(int width, int height) {
@@ -151,7 +179,7 @@ final class PanelSocket implements Runnable {
                 } else if (sawForeground && configured) {
                     send(layer(width, height));
                 } else if (sawInput) {
-                    send(INPUT_REPLY);
+                    send(inputReply);
                 }
             }
             Log.i(TAG, "socket closed after " + messages + " messages in, " + bytes
