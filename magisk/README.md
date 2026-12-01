@@ -1,0 +1,103 @@
+# Betta as a system app (Magisk module)
+
+Step 1 of the system-replacement plan (quest1-DECOMP
+`research/shell/betta-system-replacement-plan.md`). The module puts Betta in
+`/system/priv-app/Betta` systemlessly, with a `privapp-permissions` list.
+**Meta's SystemUX is not touched**: the module adds Betta next to it, it
+doesn't swap it out. Quest 1 (monterey), Android 10, rooted with Magisk.
+
+Status: built and tested on a PC only (`sh magisk/test/run.sh`). Not tried
+on a headset yet.
+
+## Files
+
+| File | What it does |
+| --- | --- |
+| `build-zip.sh` | Makes the zip from a Betta APK. The permission list is generated from the APK's own requests (aapt2), so a missing entry can't stop the boot. |
+| `module/customize.sh` | Install checks: Quest 1, API 29, the APK and list present, and no normal (user) copy of Betta installed. |
+| `module/post-fs-data.sh` | At each boot, before Magisk mounts modules, decides whether Betta is mounted this boot (see Rollback). |
+| `module/service.sh` | Marks the boot as completed. |
+| `module/uninstall.sh` | When the module is removed: deletes the safe flag and ART's compiled code for Betta. |
+| `preflight.sh` | Read-only checks to run on the headset before the first install. |
+| `test/run.sh` | PC tests: the zip, each boot decision, the uninstall. CI runs it. |
+
+## Rollback, from easiest to last resort
+
+None of these needs Betta, Meta's SystemUX or the Magisk app to work.
+
+1. **Safe flag (no root, no UI).** The adb shell user can write
+   `/data/local/tmp`; apps can't.
+   ```
+   .\adb shell touch /data/local/tmp/betta-safe
+   .\adb reboot
+   ```
+   Betta isn't mounted while the file exists. `.\adb shell rm /data/local/tmp/betta-safe`
+   and a reboot turn it back on. Works over USB even when Wi-Fi isn't up,
+   because adbd starts before the Android framework.
+2. **Automatic.** If 2 boots in a row never reach `sys.boot_completed`,
+   the third boot comes up without Betta and stays that way until
+   `/data/adb/modules/betta_system/tripped` is deleted (root) or the module is
+   reinstalled.
+3. **Remove the module.** Magisk app, or
+   `.\adb shell su -c "touch /data/adb/modules/betta_system/remove"` and a
+   reboot (needs the adb shell's root grant set to Forever).
+4. **Magisk's own escapes**: `.\adb wait-for-device shell magisk --remove-modules`
+   (removes every module and reboots), or Magisk's safe mode at boot.
+
+Removing the module leaves nothing behind: the module's folder holds all of
+its state; `uninstall.sh` deletes the safe flag and the compiled code; and
+Android deletes Betta's package entry and data at that boot when it finds
+the system app gone. Anything Betta itself writes (for example secure
+settings, once it has `WRITE_SECURE_SETTINGS`) is Betta's job to undo.
+
+## Before the first install
+
+- Run `preflight.sh` (above) and keep its output. It answers:
+  - `ro.control_privapp_permissions`: with `enforce`, a privileged platform
+    permission missing from the list stops system_server at boot. The list
+    is generated, so this can't happen, but it says how strict the headset is.
+  - the protection level and declaring package of every `com.oculus.*`
+    permission: which of Meta's permissions a priv-app can get. Only those
+    declared by `android` with `privileged` are covered by the list.
+  - the Magisk version (the safe flag relies on Magisk reading `skip_mount`
+    after `post-fs-data.sh` runs).
+- Uninstall the normal Betta app first (`customize.sh` refuses otherwise).
+  Its pins and settings go with it.
+- Have adb on port 5555 working before the reboot.
+
+## Known limits
+
+- **Signing key.** CI signs with a debug key that changes every build. A
+  system app whose key changes between module versions is a risk at boot
+  (what Android 10 does was not checked). Betta needs a fixed key before
+  the module is updated in place.
+- **Updates go through a new module zip**, not `adb install`: an `adb
+  install` over a system app becomes a data copy that stays as a normal app
+  when the module is removed.
+
+## Swapping Meta's SystemUX and Betta
+
+Not in this module, because there is nothing to swap to yet. Read from the
+v50 decompiles (quest1-DECOMP `meta-apps/*/NOTES.md`, `research/meta-os/ipc-map.md`):
+
+- VrShell's native `libshell.so` has a table of ~20 **well-known panels**
+  (the dock bar `AnytimeUIAndroidPanelService`, Library, Settings, Quick
+  settings, Notifications, Profile...) pairing each panel type with a class
+  under SystemUX's package name. No manifest key, property or preference
+  that overrides it was found.
+- So for the **dock bar and the well-known panels**, Betta must either be
+  `com.oculus.systemux` (plan step 6) or VrShell must be redirected (step 4:
+  a hook on `ShellApplication.getPanelAppConfiguration`, unproven, or a
+  native hook in `libshell.so`).
+- Everything else works under Betta's own name: its own Library, Settings
+  and notification list (VrShell's `VrNotificationServicePermission` is
+  `signatureOrSystem`, which a priv-app gets).
+- Other hard-coded uses of `com.oculus.systemux` (they matter only once
+  Meta's is gone): VrShell sends `com.oculus.systemux.action.SET_SCREENSHOT`
+  to it and allows it in two notification lists; Store opens its
+  `ActiveTaskBarActivity` by component name; OCMS leaves it out of library
+  queries.
+
+When step 4 or 6 has something to switch to, the switch belongs in
+`post-fs-data.sh`, beside the safe flag, so the same no-UI rollback covers
+it: the safe flag and the automatic trip would also put Meta's SystemUX back.
