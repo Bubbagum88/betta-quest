@@ -24,6 +24,9 @@ android {
             keyPassword 'android'
         }
     }
+    lint {
+        disable 'ExpiredTargetSdkVersion'
+    }
 }
 
 dependencies {
