@@ -25,6 +25,14 @@ public class PanelSocketTest {
     }
 
     @Test
+    public void layerCommandsResizeAndShowMain() {
+        assertArrayEquals(new String[] {
+                "layerResize #main 1024 640 0 0",
+                "layerVisibility #main 1",
+        }, PanelSocket.layer(1024, 640));
+    }
+
+    @Test
     public void inputWordsAreRecognised() {
         assertTrue(PanelSocket.isInput("inputFrame {\"devices\":[]}"));
         assertTrue(PanelSocket.isInput("layeredInput #main 0.0 1.0 0 12 0.0 0.0 0.0"));
