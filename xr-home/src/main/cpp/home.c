@@ -1,0 +1,693 @@
+// Betta Home, native side: the OpenXR session, a room, a pointer and one
+// panel. Written from the OpenXR 1.0 specification and the Khronos headers
+// only; no Meta code, headers or extensions. Every extension used here is
+// optional and checked first, so it runs on any conformant runtime (Meta's
+// today, Monado later).
+//
+// The panel: Java draws Betta's views on a VirtualDisplay whose Surface feeds
+// a SurfaceTexture (an OES texture made here). Each frame we copy that texture
+// into a quad layer's swapchain and draw the cursor on it. The compositor
+// shows the quad as its own layer, so text stays sharp.
+#include <jni.h>
+#include <math.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <android/log.h>
+#include <EGL/egl.h>
+#include <EGL/eglext.h>
+#include <GLES3/gl3.h>
+#include <GLES2/gl2ext.h>
+
+#ifndef XR_USE_PLATFORM_ANDROID
+#define XR_USE_PLATFORM_ANDROID
+#endif
+#ifndef XR_USE_GRAPHICS_API_OPENGL_ES
+#define XR_USE_GRAPHICS_API_OPENGL_ES
+#endif
+#include <openxr/openxr.h>
+#include <openxr/openxr_platform.h>
+
+#define TAG "BettaHome"
+#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
+#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, TAG, __VA_ARGS__)
+#define CHECK(call)                                                          \
+    do {                                                                     \
+        XrResult r_ = (call);                                                \
+        if (XR_FAILED(r_)) { LOGE("%s failed: %d", #call, r_); goto fail; } \
+    } while (0)
+
+// The panel, in pixels and metres. Java uses the same pixel size.
+#define PANEL_W 1280
+#define PANEL_H 800
+#define PANEL_M_W 1.6f
+#define PANEL_M_H (PANEL_M_W * PANEL_H / PANEL_W)
+
+enum { HAND_LEFT, HAND_RIGHT, HANDS };
+
+typedef struct {
+    XrSwapchain handle;
+    uint32_t count, width, height;
+    XrSwapchainImageOpenGLESKHR *images;
+    GLuint *fbos;
+} Chain;
+
+typedef struct {
+    // OpenXR
+    XrInstance instance;
+    XrSystemId system;
+    XrSession session;
+    XrSpace space;          // STAGE if the runtime has it, else LOCAL
+    bool stage;
+    XrSpace aim[HANDS];
+    XrActionSet actions;
+    XrAction aimAction, selectAction;
+    XrPath handPath[HANDS];
+    XrSessionState state;
+    bool running, exitRequested, quit;
+    uint32_t viewCount;
+    XrViewConfigurationView configViews[2];
+    Chain eye[2], panel;
+    // EGL / GL
+    EGLDisplay display;
+    EGLContext context;
+    EGLSurface pbuffer;
+    GLuint oesTexture;
+    GLuint lineProgram, panelProgram, vbo;
+    // Pointer
+    int activeHand;
+    bool hit, pressed;
+    float u, v;
+    XrPosef panelPose;
+} Home;
+
+// ---- small maths --------------------------------------------------------
+
+static XrVector3f qrot(XrQuaternionf q, XrVector3f v) {
+    // v' = v + 2 w (q x v) + 2 q x (q x v)
+    XrVector3f u = {q.x, q.y, q.z};
+    XrVector3f t = {2 * (u.y * v.z - u.z * v.y), 2 * (u.z * v.x - u.x * v.z),
+                    2 * (u.x * v.y - u.y * v.x)};
+    XrVector3f c = {u.y * t.z - u.z * t.y, u.z * t.x - u.x * t.z, u.x * t.y - u.y * t.x};
+    return (XrVector3f){v.x + q.w * t.x + c.x, v.y + q.w * t.y + c.y, v.z + q.w * t.z + c.z};
+}
+
+// Column-major 4x4, as GL wants.
+static void mat_mul(float *out, const float *a, const float *b) {
+    float r[16];
+    for (int c = 0; c < 4; c++)
+        for (int row = 0; row < 4; row++) {
+            float s = 0;
+            for (int k = 0; k < 4; k++) s += a[k * 4 + row] * b[c * 4 + k];
+            r[c * 4 + row] = s;
+        }
+    memcpy(out, r, sizeof r);
+}
+
+static void mat_projection(float *m, XrFovf fov, float nearZ, float farZ) {
+    float l = tanf(fov.angleLeft), r = tanf(fov.angleRight);
+    float d = tanf(fov.angleDown), u = tanf(fov.angleUp);
+    float w = r - l, h = u - d;
+    memset(m, 0, 16 * sizeof *m);
+    m[0] = 2 / w;
+    m[5] = 2 / h;
+    m[8] = (r + l) / w;
+    m[9] = (u + d) / h;
+    m[10] = -(farZ + nearZ) / (farZ - nearZ);
+    m[11] = -1;
+    m[14] = -2 * farZ * nearZ / (farZ - nearZ);
+}
+
+// The view matrix: the inverse of the eye's pose.
+static void mat_view(float *m, XrPosef p) {
+    XrQuaternionf q = p.orientation;
+    float x = q.x, y = q.y, z = q.z, w = q.w;
+    float r[9] = {1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y),
+                  2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x),
+                  2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y)};
+    // r is the rotation, column-major. Inverse = transpose; translation = -R^T t.
+    XrVector3f t = p.position;
+    memset(m, 0, 16 * sizeof *m);
+    for (int c = 0; c < 3; c++)
+        for (int row = 0; row < 3; row++) m[c * 4 + row] = r[row * 3 + c];
+    m[12] = -(m[0] * t.x + m[4] * t.y + m[8] * t.z);
+    m[13] = -(m[1] * t.x + m[5] * t.y + m[9] * t.z);
+    m[14] = -(m[2] * t.x + m[6] * t.y + m[10] * t.z);
+    m[15] = 1;
+}
+
+// ---- GL -----------------------------------------------------------------
+
+static GLuint shader(GLenum type, const char *src) {
+    GLuint s = glCreateShader(type);
+    glShaderSource(s, 1, &src, NULL);
+    glCompileShader(s);
+    GLint ok = 0;
+    glGetShaderiv(s, GL_COMPILE_STATUS, &ok);
+    if (!ok) {
+        char log[512];
+        glGetShaderInfoLog(s, sizeof log, NULL, log);
+        LOGE("shader: %s", log);
+    }
+    return s;
+}
+
+static GLuint program(const char *vs, const char *fs) {
+    GLuint p = glCreateProgram();
+    glAttachShader(p, shader(GL_VERTEX_SHADER, vs));
+    glAttachShader(p, shader(GL_FRAGMENT_SHADER, fs));
+    glLinkProgram(p);
+    GLint ok = 0;
+    glGetProgramiv(p, GL_LINK_STATUS, &ok);
+    if (!ok) LOGE("program link failed");
+    return p;
+}
+
+static const char *kLineVs =
+    "#version 300 es\n"
+    "uniform mat4 mvp;\n"
+    "layout(location=0) in vec3 pos;\n"
+    "layout(location=1) in vec4 col;\n"
+    "out vec4 c;\n"
+    "void main(){ c = col; gl_Position = mvp * vec4(pos, 1.0); }\n";
+static const char *kLineFs =
+    "#version 300 es\n"
+    "precision mediump float;\n"
+    "in vec4 c; out vec4 o;\n"
+    "void main(){ o = c; }\n";
+// Full-screen copy of the OES texture, plus a round cursor.
+static const char *kPanelVs =
+    "#version 300 es\n"
+    "out vec2 uv;\n"
+    "void main(){\n"
+    "  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));\n"
+    "  uv = p; gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);\n"
+    "}\n";
+static const char *kPanelFs =
+    "#version 300 es\n"
+    "#extension GL_OES_EGL_image_external_essl3 : require\n"
+    "precision mediump float;\n"
+    "uniform samplerExternalOES tex;\n"
+    "uniform mat4 stMatrix;\n"
+    "uniform vec3 cursor;\n"  // u, v (top-left origin), visible
+    "in vec2 uv; out vec4 o;\n"
+    "void main(){\n"
+    "  vec2 t = (stMatrix * vec4(uv, 0.0, 1.0)).xy;\n"
+    "  vec4 c = texture(tex, t);\n"
+    "  vec2 d = (vec2(uv.x, 1.0 - uv.y) - cursor.xy) * vec2(" "1280.0, 800.0);\n"
+    "  float r = length(d);\n"
+    "  if (cursor.z > 0.5 && r < 9.0) c = (r < 6.0) ? vec4(1.0) : vec4(0.1, 0.4, 1.0, 1.0);\n"
+    "  o = vec4(c.rgb, 1.0);\n"
+    "}\n";
+
+static bool gl_setup(Home *h) {
+    h->display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+    if (!eglInitialize(h->display, NULL, NULL)) { LOGE("eglInitialize"); return false; }
+    const EGLint attrs[] = {EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT_KHR, EGL_SURFACE_TYPE,
+                            EGL_PBUFFER_BIT, EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8,
+                            EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8, EGL_NONE};
+    EGLConfig config;
+    EGLint n = 0;
+    if (!eglChooseConfig(h->display, attrs, &config, 1, &n) || n < 1) { LOGE("eglChooseConfig"); return false; }
+    const EGLint ctx[] = {EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE};
+    h->context = eglCreateContext(h->display, config, EGL_NO_CONTEXT, ctx);
+    const EGLint pb[] = {EGL_WIDTH, 16, EGL_HEIGHT, 16, EGL_NONE};
+    h->pbuffer = eglCreatePbufferSurface(h->display, config, pb);
+    if (h->context == EGL_NO_CONTEXT || !eglMakeCurrent(h->display, h->pbuffer, h->pbuffer, h->context)) {
+        LOGE("EGL context");
+        return false;
+    }
+    h->lineProgram = program(kLineVs, kLineFs);
+    h->panelProgram = program(kPanelVs, kPanelFs);
+    glGenBuffers(1, &h->vbo);
+    glGenTextures(1, &h->oesTexture);
+    glBindTexture(GL_TEXTURE_EXTERNAL_OES, h->oesTexture);
+    glTexParameteri(GL_TEXTURE_EXTERNAL_OES, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_EXTERNAL_OES, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_EXTERNAL_OES, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_EXTERNAL_OES, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    return true;
+}
+
+// ---- OpenXR setup -------------------------------------------------------
+
+static bool chain_create(Home *h, Chain *c, uint32_t w, uint32_t hgt, int64_t format) {
+    XrSwapchainCreateInfo ci = {XR_TYPE_SWAPCHAIN_CREATE_INFO};
+    ci.usageFlags = XR_SWAPCHAIN_USAGE_COLOR_ATTACHMENT_BIT | XR_SWAPCHAIN_USAGE_SAMPLED_BIT;
+    ci.format = format;
+    ci.sampleCount = 1;
+    ci.width = w;
+    ci.height = hgt;
+    ci.faceCount = 1;
+    ci.arraySize = 1;
+    ci.mipCount = 1;
+    if (XR_FAILED(xrCreateSwapchain(h->session, &ci, &c->handle))) { LOGE("xrCreateSwapchain"); return false; }
+    c->width = w;
+    c->height = hgt;
+    xrEnumerateSwapchainImages(c->handle, 0, &c->count, NULL);
+    c->images = calloc(c->count, sizeof *c->images);
+    c->fbos = calloc(c->count, sizeof *c->fbos);
+    if (!c->images || !c->fbos) return false;
+    for (uint32_t i = 0; i < c->count; i++) c->images[i].type = XR_TYPE_SWAPCHAIN_IMAGE_OPENGL_ES_KHR;
+    xrEnumerateSwapchainImages(c->handle, c->count, &c->count,
+                               (XrSwapchainImageBaseHeader *)c->images);
+    glGenFramebuffers((GLsizei)c->count, c->fbos);
+    for (uint32_t i = 0; i < c->count; i++) {
+        glBindFramebuffer(GL_FRAMEBUFFER, c->fbos[i]);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, c->images[i].image, 0);
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    return true;
+}
+
+static int64_t pick_format(Home *h) {
+    uint32_t n = 0;
+    xrEnumerateSwapchainFormats(h->session, 0, &n, NULL);
+    int64_t *f = calloc(n ? n : 1, sizeof *f);
+    if (!f) return GL_RGBA8;
+    xrEnumerateSwapchainFormats(h->session, n, &n, f);
+    // Plain RGBA8: the panel's pixels are already display-encoded, so an sRGB
+    // target would encode them twice and wash them out.
+    int64_t pick = n ? f[0] : GL_RGBA8;
+    for (uint32_t i = 0; i < n; i++)
+        if (f[i] == GL_RGBA8) pick = GL_RGBA8;
+    free(f);
+    return pick;
+}
+
+static bool actions_setup(Home *h) {
+    XrActionSetCreateInfo si = {XR_TYPE_ACTION_SET_CREATE_INFO};
+    strcpy(si.actionSetName, "home");
+    strcpy(si.localizedActionSetName, "Home");
+    if (XR_FAILED(xrCreateActionSet(h->instance, &si, &h->actions))) return false;
+    xrStringToPath(h->instance, "/user/hand/left", &h->handPath[HAND_LEFT]);
+    xrStringToPath(h->instance, "/user/hand/right", &h->handPath[HAND_RIGHT]);
+
+    XrActionCreateInfo ai = {XR_TYPE_ACTION_CREATE_INFO};
+    ai.countSubactionPaths = HANDS;
+    ai.subactionPaths = h->handPath;
+    ai.actionType = XR_ACTION_TYPE_POSE_INPUT;
+    strcpy(ai.actionName, "aim");
+    strcpy(ai.localizedActionName, "Aim");
+    if (XR_FAILED(xrCreateAction(h->actions, &ai, &h->aimAction))) return false;
+    ai.actionType = XR_ACTION_TYPE_BOOLEAN_INPUT;
+    strcpy(ai.actionName, "select");
+    strcpy(ai.localizedActionName, "Select");
+    if (XR_FAILED(xrCreateAction(h->actions, &ai, &h->selectAction))) return false;
+
+    // Touch controllers (Quest 1), plus the generic profile so any runtime works.
+    struct { const char *profile, *select; } profiles[] = {
+        {"/interaction_profiles/oculus/touch_controller", "trigger/value"},
+        {"/interaction_profiles/khr/simple_controller", "select/click"},
+    };
+    for (size_t p = 0; p < sizeof profiles / sizeof *profiles; p++) {
+        XrActionSuggestedBinding b[4];
+        char path[128];
+        for (int hand = 0; hand < HANDS; hand++) {
+            const char *side = hand == HAND_LEFT ? "left" : "right";
+            snprintf(path, sizeof path, "/user/hand/%s/input/aim/pose", side);
+            b[hand * 2].action = h->aimAction;
+            xrStringToPath(h->instance, path, &b[hand * 2].binding);
+            snprintf(path, sizeof path, "/user/hand/%s/input/%s", side, profiles[p].select);
+            b[hand * 2 + 1].action = h->selectAction;
+            xrStringToPath(h->instance, path, &b[hand * 2 + 1].binding);
+        }
+        XrInteractionProfileSuggestedBinding sb = {XR_TYPE_INTERACTION_PROFILE_SUGGESTED_BINDING};
+        xrStringToPath(h->instance, profiles[p].profile, &sb.interactionProfile);
+        sb.suggestedBindings = b;
+        sb.countSuggestedBindings = 4;
+        XrResult r = xrSuggestInteractionProfileBindings(h->instance, &sb);
+        LOGI("bindings %s: %d", profiles[p].profile, r);
+    }
+
+    for (int hand = 0; hand < HANDS; hand++) {
+        XrActionSpaceCreateInfo asi = {XR_TYPE_ACTION_SPACE_CREATE_INFO};
+        asi.action = h->aimAction;
+        asi.subactionPath = h->handPath[hand];
+        asi.poseInActionSpace.orientation.w = 1;
+        if (XR_FAILED(xrCreateActionSpace(h->session, &asi, &h->aim[hand]))) return false;
+    }
+    XrSessionActionSetsAttachInfo at = {XR_TYPE_SESSION_ACTION_SETS_ATTACH_INFO};
+    at.countActionSets = 1;
+    at.actionSets = &h->actions;
+    return XR_SUCCEEDED(xrAttachSessionActionSets(h->session, &at));
+}
+
+static Home *home_create(JNIEnv *env, jobject activity) {
+    Home *h = calloc(1, sizeof *h);
+    if (!h) return NULL;
+    h->activeHand = HAND_RIGHT;
+    JavaVM *vm = NULL;
+    (*env)->GetJavaVM(env, &vm);
+
+    PFN_xrInitializeLoaderKHR initLoader = NULL;
+    xrGetInstanceProcAddr(XR_NULL_HANDLE, "xrInitializeLoaderKHR", (PFN_xrVoidFunction *)&initLoader);
+    if (!initLoader) { LOGE("no xrInitializeLoaderKHR"); goto fail; }
+    XrLoaderInitInfoAndroidKHR li = {XR_TYPE_LOADER_INIT_INFO_ANDROID_KHR};
+    li.applicationVM = vm;
+    li.applicationContext = activity;
+    CHECK(initLoader((const XrLoaderInitInfoBaseHeaderKHR *)&li));
+
+    const char *ext[] = {XR_KHR_ANDROID_CREATE_INSTANCE_EXTENSION_NAME,
+                         XR_KHR_OPENGL_ES_ENABLE_EXTENSION_NAME};
+    XrInstanceCreateInfoAndroidKHR ai = {XR_TYPE_INSTANCE_CREATE_INFO_ANDROID_KHR};
+    ai.applicationVM = vm;
+    ai.applicationActivity = activity;
+    XrInstanceCreateInfo ci = {XR_TYPE_INSTANCE_CREATE_INFO};
+    ci.next = &ai;
+    strcpy(ci.applicationInfo.applicationName, "Betta Home");
+    ci.applicationInfo.applicationVersion = 1;
+    strcpy(ci.applicationInfo.engineName, "Betta");
+    ci.applicationInfo.apiVersion = XR_MAKE_VERSION(1, 0, 34);
+    ci.enabledExtensionCount = 2;
+    ci.enabledExtensionNames = ext;
+    CHECK(xrCreateInstance(&ci, &h->instance));
+
+    XrSystemGetInfo sg = {XR_TYPE_SYSTEM_GET_INFO};
+    sg.formFactor = XR_FORM_FACTOR_HEAD_MOUNTED_DISPLAY;
+    CHECK(xrGetSystem(h->instance, &sg, &h->system));
+
+    PFN_xrGetOpenGLESGraphicsRequirementsKHR glReq = NULL;
+    CHECK(xrGetInstanceProcAddr(h->instance, "xrGetOpenGLESGraphicsRequirementsKHR",
+                                (PFN_xrVoidFunction *)&glReq));
+    XrGraphicsRequirementsOpenGLESKHR req = {XR_TYPE_GRAPHICS_REQUIREMENTS_OPENGL_ES_KHR};
+    CHECK(glReq(h->instance, h->system, &req));  // required before xrCreateSession
+
+    if (!gl_setup(h)) goto fail;
+
+    XrGraphicsBindingOpenGLESAndroidKHR gb = {XR_TYPE_GRAPHICS_BINDING_OPENGL_ES_ANDROID_KHR};
+    gb.display = h->display;
+    gb.context = h->context;
+    EGLint configId = 0;
+    eglQueryContext(h->display, h->context, EGL_CONFIG_ID, &configId);
+    EGLint cattr[] = {EGL_CONFIG_ID, configId, EGL_NONE};
+    EGLint n = 0;
+    eglChooseConfig(h->display, cattr, &gb.config, 1, &n);
+    XrSessionCreateInfo sci = {XR_TYPE_SESSION_CREATE_INFO};
+    sci.next = &gb;
+    sci.systemId = h->system;
+    CHECK(xrCreateSession(h->instance, &sci, &h->session));
+
+    // STAGE puts the floor at y = 0. Fall back to LOCAL (floor guessed).
+    XrReferenceSpaceCreateInfo rs = {XR_TYPE_REFERENCE_SPACE_CREATE_INFO};
+    rs.poseInReferenceSpace.orientation.w = 1;
+    rs.referenceSpaceType = XR_REFERENCE_SPACE_TYPE_STAGE;
+    h->stage = XR_SUCCEEDED(xrCreateReferenceSpace(h->session, &rs, &h->space));
+    if (!h->stage) {
+        rs.referenceSpaceType = XR_REFERENCE_SPACE_TYPE_LOCAL;
+        CHECK(xrCreateReferenceSpace(h->session, &rs, &h->space));
+    }
+    LOGI("reference space %s", h->stage ? "STAGE" : "LOCAL");
+    h->panelPose.orientation.w = 1;
+    h->panelPose.position = (XrVector3f){0, h->stage ? 1.4f : -0.2f, -1.8f};
+
+    if (!actions_setup(h)) { LOGE("actions"); goto fail; }
+
+    for (int i = 0; i < 2; i++) h->configViews[i].type = XR_TYPE_VIEW_CONFIGURATION_VIEW;
+    CHECK(xrEnumerateViewConfigurationViews(h->instance, h->system,
+                                            XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO, 2,
+                                            &h->viewCount, h->configViews));
+    int64_t format = pick_format(h);
+    for (uint32_t i = 0; i < h->viewCount; i++)
+        if (!chain_create(h, &h->eye[i], h->configViews[i].recommendedImageRectWidth,
+                          h->configViews[i].recommendedImageRectHeight, format))
+            goto fail;
+    if (!chain_create(h, &h->panel, PANEL_W, PANEL_H, format)) goto fail;
+    LOGI("ready: %u views %ux%u, format 0x%llx", h->viewCount, h->eye[0].width,
+         h->eye[0].height, (long long)format);
+    return h;
+fail:
+    // The process ends when the activity finishes; the runtime cleans up
+    // after it. Only the instance is destroyed here, which frees the rest.
+    if (h->instance) xrDestroyInstance(h->instance);
+    free(h);
+    return NULL;
+}
+
+// ---- per frame ----------------------------------------------------------
+
+static void poll_events(Home *h) {
+    XrEventDataBuffer ev = {XR_TYPE_EVENT_DATA_BUFFER};
+    while (xrPollEvent(h->instance, &ev) == XR_SUCCESS) {
+        if (ev.type == XR_TYPE_EVENT_DATA_SESSION_STATE_CHANGED) {
+            const XrEventDataSessionStateChanged *s = (const void *)&ev;
+            h->state = s->state;
+            LOGI("session state %d", h->state);
+            if (h->state == XR_SESSION_STATE_READY) {
+                XrSessionBeginInfo bi = {XR_TYPE_SESSION_BEGIN_INFO};
+                bi.primaryViewConfigurationType = XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO;
+                h->running = XR_SUCCEEDED(xrBeginSession(h->session, &bi));
+            } else if (h->state == XR_SESSION_STATE_STOPPING) {
+                xrEndSession(h->session);
+                h->running = false;
+            } else if (h->state == XR_SESSION_STATE_EXITING ||
+                       h->state == XR_SESSION_STATE_LOSS_PENDING) {
+                h->quit = true;
+            }
+        } else if (ev.type == XR_TYPE_EVENT_DATA_INSTANCE_LOSS_PENDING) {
+            h->quit = true;
+        }
+        ev = (XrEventDataBuffer){XR_TYPE_EVENT_DATA_BUFFER};
+    }
+}
+
+// Ray from a hand's aim pose against the panel's plane (facing +z).
+static bool ray_panel(Home *h, XrPosef aim, float *u, float *v, XrVector3f *hitPoint) {
+    XrVector3f d = qrot(aim.orientation, (XrVector3f){0, 0, -1});
+    XrVector3f c = h->panelPose.position;
+    if (d.z > -1e-4f) return false;
+    float t = (c.z - aim.position.z) / d.z;
+    if (t <= 0) return false;
+    XrVector3f p = {aim.position.x + d.x * t, aim.position.y + d.y * t, c.z};
+    float uu = (p.x - c.x) / PANEL_M_W + 0.5f, vv = 0.5f - (p.y - c.y) / PANEL_M_H;
+    if (uu < 0 || uu > 1 || vv < 0 || vv > 1) return false;
+    *u = uu;
+    *v = vv;
+    *hitPoint = p;
+    return true;
+}
+
+typedef struct { float x, y, z, r, g, b, a; } Vertex;
+
+static int build_lines(Home *h, Vertex *out, int max, const XrPosef *aim, const bool *aimValid,
+                       XrVector3f hitPoint) {
+    int n = 0;
+    float floorY = h->stage ? 0.0f : -1.6f;
+    // A floor grid, 10 m square, every 50 cm.
+    for (int i = -10; i <= 10 && n + 4 <= max; i++) {
+        float k = i * 0.5f, a = i == 0 ? 0.6f : 0.25f;
+        out[n++] = (Vertex){k, floorY, -5, 0.3f, 0.5f, 0.9f, a};
+        out[n++] = (Vertex){k, floorY, 5, 0.3f, 0.5f, 0.9f, a};
+        out[n++] = (Vertex){-5, floorY, k, 0.3f, 0.5f, 0.9f, a};
+        out[n++] = (Vertex){5, floorY, k, 0.3f, 0.5f, 0.9f, a};
+    }
+    // The laser from each tracked hand; the active one is brighter and stops at the panel.
+    for (int hand = 0; hand < HANDS && n + 2 <= max; hand++) {
+        if (!aimValid[hand]) continue;
+        XrVector3f o = aim[hand].position;
+        XrVector3f d = qrot(aim[hand].orientation, (XrVector3f){0, 0, -1});
+        bool active = hand == h->activeHand;
+        XrVector3f e = (active && h->hit) ? hitPoint
+                                          : (XrVector3f){o.x + d.x * 3, o.y + d.y * 3, o.z + d.z * 3};
+        float a = active ? 0.9f : 0.3f;
+        out[n++] = (Vertex){o.x, o.y, o.z, 0.6f, 0.8f, 1.0f, a};
+        out[n++] = (Vertex){e.x, e.y, e.z, 0.6f, 0.8f, 1.0f, a * 0.4f};
+    }
+    return n;
+}
+
+static uint32_t acquire(Chain *c) {
+    uint32_t index = 0;
+    XrSwapchainImageAcquireInfo ai = {XR_TYPE_SWAPCHAIN_IMAGE_ACQUIRE_INFO};
+    xrAcquireSwapchainImage(c->handle, &ai, &index);
+    XrSwapchainImageWaitInfo wi = {XR_TYPE_SWAPCHAIN_IMAGE_WAIT_INFO};
+    wi.timeout = XR_INFINITE_DURATION;
+    xrWaitSwapchainImage(c->handle, &wi);
+    glBindFramebuffer(GL_FRAMEBUFFER, c->fbos[index]);
+    glViewport(0, 0, (GLsizei)c->width, (GLsizei)c->height);
+    return index;
+}
+
+static void release(Chain *c) {
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    XrSwapchainImageReleaseInfo ri = {XR_TYPE_SWAPCHAIN_IMAGE_RELEASE_INFO};
+    xrReleaseSwapchainImage(c->handle, &ri);
+}
+
+static void frame(Home *h, const float *stMatrix) {
+    XrFrameWaitInfo fwi = {XR_TYPE_FRAME_WAIT_INFO};
+    XrFrameState fs = {XR_TYPE_FRAME_STATE};
+    if (XR_FAILED(xrWaitFrame(h->session, &fwi, &fs))) return;
+    XrFrameBeginInfo fbi = {XR_TYPE_FRAME_BEGIN_INFO};
+    if (XR_FAILED(xrBeginFrame(h->session, &fbi))) return;
+
+    // Input
+    const XrActiveActionSet active = {h->actions, XR_NULL_PATH};
+    XrActionsSyncInfo sync = {XR_TYPE_ACTIONS_SYNC_INFO};
+    sync.countActiveActionSets = 1;
+    sync.activeActionSets = &active;
+    xrSyncActions(h->session, &sync);
+    XrPosef aim[HANDS];
+    bool aimValid[HANDS] = {false, false};
+    for (int hand = 0; hand < HANDS; hand++) {
+        XrActionStateGetInfo gi = {XR_TYPE_ACTION_STATE_GET_INFO};
+        gi.action = h->selectAction;
+        gi.subactionPath = h->handPath[hand];
+        XrActionStateBoolean b = {XR_TYPE_ACTION_STATE_BOOLEAN};
+        if (XR_SUCCEEDED(xrGetActionStateBoolean(h->session, &gi, &b)) && b.isActive &&
+            b.changedSinceLastSync && b.currentState)
+            h->activeHand = hand;  // the hand that last pulled its trigger points
+        if (hand == h->activeHand) h->pressed = b.isActive && b.currentState;
+
+        XrSpaceLocation loc = {XR_TYPE_SPACE_LOCATION};
+        if (XR_SUCCEEDED(xrLocateSpace(h->aim[hand], h->space, fs.predictedDisplayTime, &loc)) &&
+            (loc.locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT) &&
+            (loc.locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT)) {
+            aim[hand] = loc.pose;
+            aimValid[hand] = true;
+        }
+    }
+    XrVector3f hitPoint = {0, 0, 0};
+    h->hit = aimValid[h->activeHand] &&
+             ray_panel(h, aim[h->activeHand], &h->u, &h->v, &hitPoint);
+    if (!h->hit) h->pressed = false;
+
+    const XrCompositionLayerBaseHeader *layers[2];
+    uint32_t layerCount = 0;
+    XrCompositionLayerProjection proj = {XR_TYPE_COMPOSITION_LAYER_PROJECTION};
+    XrCompositionLayerProjectionView pv[2];
+    XrCompositionLayerQuad quad = {XR_TYPE_COMPOSITION_LAYER_QUAD};
+
+    if (fs.shouldRender) {
+        XrViewLocateInfo vli = {XR_TYPE_VIEW_LOCATE_INFO};
+        vli.viewConfigurationType = XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO;
+        vli.displayTime = fs.predictedDisplayTime;
+        vli.space = h->space;
+        XrViewState vs = {XR_TYPE_VIEW_STATE};
+        XrView views[2] = {{XR_TYPE_VIEW}, {XR_TYPE_VIEW}};
+        uint32_t nv = 0;
+        xrLocateViews(h->session, &vli, &vs, 2, &nv, views);
+
+        Vertex lines[100];
+        int lineCount = build_lines(h, lines, 100, aim, aimValid, hitPoint);
+        glBindBuffer(GL_ARRAY_BUFFER, h->vbo);
+        glBufferData(GL_ARRAY_BUFFER, lineCount * (GLsizeiptr)sizeof(Vertex), lines, GL_STREAM_DRAW);
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void *)0);
+        glEnableVertexAttribArray(1);
+        glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void *)(3 * sizeof(float)));
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+        for (uint32_t i = 0; i < nv && i < h->viewCount; i++) {
+            acquire(&h->eye[i]);
+            glClearColor(0.02f, 0.03f, 0.06f, 1);  // a dark room
+            glClear(GL_COLOR_BUFFER_BIT);
+            float p[16], v[16], mvp[16];
+            mat_projection(p, views[i].fov, 0.05f, 100);
+            mat_view(v, views[i].pose);
+            mat_mul(mvp, p, v);
+            glUseProgram(h->lineProgram);
+            glUniformMatrix4fv(glGetUniformLocation(h->lineProgram, "mvp"), 1, GL_FALSE, mvp);
+            glDrawArrays(GL_LINES, 0, lineCount);
+            release(&h->eye[i]);
+            pv[i] = (XrCompositionLayerProjectionView){XR_TYPE_COMPOSITION_LAYER_PROJECTION_VIEW};
+            pv[i].pose = views[i].pose;
+            pv[i].fov = views[i].fov;
+            pv[i].subImage.swapchain = h->eye[i].handle;
+            pv[i].subImage.imageRect.extent.width = (int32_t)h->eye[i].width;
+            pv[i].subImage.imageRect.extent.height = (int32_t)h->eye[i].height;
+        }
+        glDisable(GL_BLEND);
+        proj.space = h->space;
+        proj.viewCount = nv < h->viewCount ? nv : h->viewCount;
+        proj.views = pv;
+        layers[layerCount++] = (const XrCompositionLayerBaseHeader *)&proj;
+
+        // The panel: copy Betta's views and draw the cursor on top.
+        acquire(&h->panel);
+        glUseProgram(h->panelProgram);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_EXTERNAL_OES, h->oesTexture);
+        glUniform1i(glGetUniformLocation(h->panelProgram, "tex"), 0);
+        glUniformMatrix4fv(glGetUniformLocation(h->panelProgram, "stMatrix"), 1, GL_FALSE, stMatrix);
+        glUniform3f(glGetUniformLocation(h->panelProgram, "cursor"), h->u, h->v, h->hit ? 1.0f : 0.0f);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+        release(&h->panel);
+        quad.space = h->space;
+        quad.eyeVisibility = XR_EYE_VISIBILITY_BOTH;
+        quad.subImage.swapchain = h->panel.handle;
+        quad.subImage.imageRect.extent.width = PANEL_W;
+        quad.subImage.imageRect.extent.height = PANEL_H;
+        quad.pose = h->panelPose;
+        quad.size = (XrExtent2Df){PANEL_M_W, PANEL_M_H};
+        layers[layerCount++] = (const XrCompositionLayerBaseHeader *)&quad;
+    }
+
+    XrFrameEndInfo fei = {XR_TYPE_FRAME_END_INFO};
+    fei.displayTime = fs.predictedDisplayTime;
+    fei.environmentBlendMode = XR_ENVIRONMENT_BLEND_MODE_OPAQUE;
+    fei.layerCount = layerCount;
+    fei.layers = layers;
+    xrEndFrame(h->session, &fei);
+}
+
+// ---- JNI ------------------------------------------------------------------
+
+#define JNI(name) Java_io_github_bubbagum88_betta_home_HomeRenderer_##name
+
+JNIEXPORT jlong JNICALL JNI(nativeCreate)(JNIEnv *env, jclass cls, jobject activity) {
+    (void)cls;
+    return (jlong)(intptr_t)home_create(env, activity);
+}
+
+JNIEXPORT jint JNICALL JNI(nativeTexture)(JNIEnv *env, jclass cls, jlong handle) {
+    (void)env; (void)cls;
+    return (jint)((Home *)(intptr_t)handle)->oesTexture;
+}
+
+// One step: events, then a frame if the session runs. out = {hit, u, v,
+// pressed}. Returns false when the app should close.
+JNIEXPORT jboolean JNICALL JNI(nativeFrame)(JNIEnv *env, jclass cls, jlong handle,
+                                            jfloatArray stMatrix, jfloatArray out) {
+    (void)cls;
+    Home *h = (Home *)(intptr_t)handle;
+    poll_events(h);
+    if (h->exitRequested && h->running && !h->quit) {
+        xrRequestExitSession(h->session);
+        h->exitRequested = false;
+    }
+    if (h->exitRequested && !h->running) h->quit = true;  // nothing to end
+    if (h->running) {
+        float m[16];
+        (*env)->GetFloatArrayRegion(env, stMatrix, 0, 16, m);
+        frame(h, m);
+    } else {
+        usleep(10000);  // idle until the runtime says READY; xrWaitFrame paces us otherwise
+    }
+    float o[4] = {h->hit ? 1.0f : 0.0f, h->u, h->v, h->pressed ? 1.0f : 0.0f};
+    (*env)->SetFloatArrayRegion(env, out, 0, 4, o);
+    return h->quit ? JNI_FALSE : JNI_TRUE;
+}
+
+JNIEXPORT void JNICALL JNI(nativeRequestExit)(JNIEnv *env, jclass cls, jlong handle) {
+    (void)env; (void)cls;
+    ((Home *)(intptr_t)handle)->exitRequested = true;
+}
+
+JNIEXPORT void JNICALL JNI(nativeDestroy)(JNIEnv *env, jclass cls, jlong handle) {
+    (void)env; (void)cls;
+    Home *h = (Home *)(intptr_t)handle;
+    if (!h) return;
+    xrDestroyInstance(h->instance);  // frees the session, spaces and swapchains
+    eglMakeCurrent(h->display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+    eglDestroySurface(h->display, h->pbuffer);
+    eglDestroyContext(h->display, h->context);
+    free(h->eye[0].images); free(h->eye[0].fbos);
+    free(h->eye[1].images); free(h->eye[1].fbos);
+    free(h->panel.images); free(h->panel.fbos);
+    free(h);
+}
