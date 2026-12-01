@@ -148,3 +148,29 @@ quest1-DECOMP `meta-apps/*/NOTES.md`, `research/meta-os/ipc-map.md`,
   `com.oculus.systemux.action.SET_SCREENSHOT` and allows the package in two
   notification lists; Store opens `ActiveTaskBarActivity` by component name;
   OCMS leaves it out of library queries. Betta's build answers what it needs.
+
+## Betta Home as Android's home (experimental, plan step 6a)
+
+Meta's home is ShellEnv (`com.oculus.shellenv`, Android's HOME activity).
+`home-slot.sh` (in the module, or pushed anywhere) makes Betta Home the
+home and gives it back. It works with Betta as a user app too.
+
+```
+cd E:\Projects\quest1-root-project\tools\platform-tools
+.\adb -s 192.168.1.95:5555 push home-slot.sh /data/local/tmp/
+.\adb -s 192.168.1.95:5555 shell su -c 'sh /data/local/tmp/home-slot.sh status'
+.\adb -s 192.168.1.95:5555 shell su -c 'sh /data/local/tmp/home-slot.sh on'
+.\adb -s 192.168.1.95:5555 shell su -c 'sh /data/local/tmp/home-slot.sh off'
+```
+
+- `on` turns on Betta's hidden HOME entry (`HomeSlot`, off in the APK) and
+  makes it the preferred home in the same step, so Android's home chooser
+  (invisible in VR) never shows. If Android doesn't then pick Betta Home,
+  it undoes itself. It refuses if ShellEnv isn't installed.
+- Undo with no root: `.\adb -s 192.168.1.95:5555 shell pm disable io.github.bubbagum88.betta/io.github.bubbagum88.questshell.HomeSlot`
+  (not yet tried on the headset), or uninstall Betta.
+- With the module installed, the safe flag (`/data/local/tmp/betta-safe`)
+  also gives the home back to ShellEnv at the next boot.
+- Not known yet: whether Meta's VrShell panels (dock, Library) still appear
+  without ShellEnv. ShellEnv starts VrShell's home service (spec 32); Betta
+  Home doesn't do that yet. Try `on` only with adb connected.

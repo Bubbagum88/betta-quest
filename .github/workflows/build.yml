@@ -38,6 +38,7 @@ jobs:
       - name: Magisk module
         run: |
           sh magisk/test/run.sh
+          sh magisk/test/home-slot.sh
           sh magisk/build-zip.sh "out/${{ steps.name.outputs.name }}.apk" "out/${{ steps.name.outputs.name }}-system.zip" "out/${{ steps.name.outputs.sux }}.apk"
       - uses: actions/upload-artifact@v4
         with:
