@@ -65,6 +65,30 @@ settings, once it has `WRITE_SECURE_SETTINGS`) is Betta's job to undo.
   Its pins and settings go with it.
 - Have adb on port 5555 working before the reboot.
 
+## Preflight result (isaac's Quest 1, 2026-12-01, read-only)
+
+- `ro.control_privapp_permissions=enforce`. A privileged permission from
+  `android` that's missing from the list would stop the boot, which is why
+  the list is generated from the APK.
+- Magisk 30.7 (30700). It reads `skip_mount` and `system/` again after
+  `post-fs-data.sh`, so the safe flag and the mode take effect the same boot.
+- Meta's own permissions are declared by `oculus.platform`, not `android`, so
+  the privapp list doesn't gate them. A priv-app gets every
+  `signature|privileged` one, and any system app gets every
+  `signature|preinstalled` one (`READ_SETTINGS`, `WRITE_SETTINGS`,
+  `MANAGE_LOCKSCREEN`, `RENDER_SYSTEM_UI`...).
+- Every `com.oculus.*` permission Meta's SystemUX asks for (34) is
+  `signature|privileged`, `signature|preinstalled` or `normal`. None is
+  signature-only, so Betta's build in SystemUX's place can hold all of them.
+  The signature-only ones it can't get are `MANAGE_CUSTOM_PIN`,
+  `OBSERVE_PRIVACY_INDICATORS`, `BIND_VR2D_DISPLAY_RESOLVER_SERVICE`,
+  `com.oculus.horizon.permission.ACCESS` and `GUARDIAN_USER_CONTROL`, and
+  SystemUX asks for none of them.
+- Stock SystemUX: uid 10037, no shared user, `/system/priv-app/SystemUX`
+  (with an `oat/` folder, which `.replace` hides too).
+- Betta is installed as a normal app (`/data/app`). It has to be uninstalled
+  before the module is flashed.
+
 ## Known limits
 
 - **Signing key.** CI signs with a debug key that changes every build. A
@@ -75,29 +99,52 @@ settings, once it has `WRITE_SECURE_SETTINGS`) is Betta's job to undo.
   install` over a system app becomes a data copy that stays as a normal app
   when the module is removed.
 
-## Swapping Meta's SystemUX and Betta
+## Swapping Meta's SystemUX and Betta (betta mode)
 
-Not in this module, because there is nothing to swap to yet. Read from the
-v50 decompiles (quest1-DECOMP `meta-apps/*/NOTES.md`, `research/meta-os/ipc-map.md`):
+The module has two modes, in `/data/adb/modules/betta_system/mode`:
 
-- VrShell's native `libshell.so` has a table of ~20 **well-known panels**
-  (the dock bar `AnytimeUIAndroidPanelService`, Library, Settings, Quick
-  settings, Notifications, Profile...) pairing each panel type with a class
-  under SystemUX's package name. No manifest key, property or preference
-  that overrides it was found.
-- So for the **dock bar and the well-known panels**, Betta must either be
-  `com.oculus.systemux` (plan step 6) or VrShell must be redirected (step 4:
-  a hook on `ShellApplication.getPanelAppConfiguration`, unproven, or a
-  native hook in `libshell.so`).
-- Everything else works under Betta's own name: its own Library, Settings
-  and notification list (VrShell's `VrNotificationServicePermission` is
-  `signatureOrSystem`, which a priv-app gets).
-- Other hard-coded uses of `com.oculus.systemux` (they matter only once
-  Meta's is gone): VrShell sends `com.oculus.systemux.action.SET_SCREENSHOT`
-  to it and allows it in two notification lists; Store opens its
-  `ActiveTaskBarActivity` by component name; OCMS leaves it out of library
-  queries.
+- **meta** (default, and after every module install): Betta in
+  `/system/priv-app/Betta`, next to Meta's SystemUX.
+- **betta**: Meta's `/system/priv-app/SystemUX` is hidden (`.replace`) and
+  Betta's system build, package `com.oculus.systemux`, is mounted there with
+  its own generated permission list. Only when the zip was built with that
+  build (`build-zip.sh BETTA.apk OUT.zip BETTA-SYSTEMUX.apk`); without it,
+  betta mode falls back to meta.
 
-When step 4 or 6 has something to switch to, the switch belongs in
-`post-fs-data.sh`, beside the safe flag, so the same no-UI rollback covers
-it: the safe flag and the automatic trip would also put Meta's SystemUX back.
+```
+.\adb shell su -c "echo betta > /data/adb/modules/betta_system/mode"
+.\adb reboot
+```
+
+Back to Meta's SystemUX with no UI: the safe flag (Rollback, 1). The module
+also goes back by itself: in betta mode `service.sh` checks, after the boot,
+that `com.oculus.systemux` is running and kept the same pid for 30 s; if not,
+it writes `tripped`, and the **next** boot is Meta's. It never reboots on
+its own: hold the power button, or `.\adb reboot`.
+
+**Contract with Betta's system build.** It keeps its files in
+`app_betta/` and `shared_prefs/betta_*.xml` inside `com.oculus.systemux`'s
+data folder and nowhere else there. Meta's files in that folder stay as
+they are. In meta mode, and after the module is removed, those Betta files
+are deleted, so Meta's SystemUX gets its folder back as it was.
+
+What the takeover can't do on its own (read from the v50 decompiles,
+quest1-DECOMP `meta-apps/*/NOTES.md`, `research/meta-os/ipc-map.md`,
+`research/shell/vrshell-dock-host.md`):
+
+- VrShell's native `libshell.so` names ~20 **well-known panels** (the dock bar
+  `AnytimeUIAndroidPanelService`, Library, Settings, Quick settings,
+  Notifications...) by class under `com.oculus.systemux`. Taking the package
+  name is what lets Betta answer those names.
+- VrShell then accepts a well-known panel only from uid 1000 or a
+  Meta-signed APK. Stock SystemUX has no `sharedUserId` (manifest), so it
+  passes by Meta's signature, which our build can't have. **The VrShell
+  hook (dock thread, QuestEnhancer) must allow Betta's build**, or VrShell
+  disconnects every replaced panel.
+- Android 10 accepting a system app whose signature changed at boot is
+  expected (it is how OTAs replace system apps) but not checked on this
+  headset.
+- Other hard-coded uses of the name (Meta's apps only): VrShell sends
+  `com.oculus.systemux.action.SET_SCREENSHOT` and allows the package in two
+  notification lists; Store opens `ActiveTaskBarActivity` by component name;
+  OCMS leaves it out of library queries. Betta's build answers what it needs.

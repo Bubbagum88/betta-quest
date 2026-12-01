@@ -13,7 +13,8 @@ check() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; fail=1; fi; }
 cat > "$B/aapt2" <<'X'
 #!/bin/sh
 case "$2" in
-  badging) echo "package: name='${STUB_PKG:-io.github.bubbagum88.betta}' versionCode='11' versionName='0.11' platformBuildVersionName='14'" ;;
+  badging) case "$3" in *systemux*) STUB_PKG=${STUB_SUX_PKG:-com.oculus.systemux} ;; esac
+    echo "package: name='${STUB_PKG:-io.github.bubbagum88.betta}' versionCode='11' versionName='0.11' platformBuildVersionName='14'" ;;
   permissions) echo "package: io.github.bubbagum88.betta"
     echo "uses-permission: name='android.permission.PACKAGE_USAGE_STATS'"
     echo "uses-permission: name='android.permission.REQUEST_DELETE_PACKAGES'"
@@ -28,8 +29,13 @@ cat > "$B/getprop" <<'X'
 exit 0
 X
 printf '#!/bin/sh\nexit 0\n' > "$B/sleep"
+# pidof: prints the next line of $PIDS each call (empty = not running).
+cat > "$B/pidof" <<'X'
+#!/bin/sh
+n=$(cat "$PIDS.n" 2>/dev/null || echo 1); sed -n "${n}p" "$PIDS"; echo $((n + 1)) > "$PIDS.n"
+X
 chmod +x "$B"/*
-export PATH="$B:$PATH" AAPT2=$B/aapt2 BOOTED=$T/booted
+export PATH="$B:$PATH" AAPT2=$B/aapt2 BOOTED=$T/booted PIDS=$T/pids
 
 echo "== the source module"
 check "no state files in the source" '[ -z "$(ls "$MOD" | grep -E "^(remove|disable|skip_mount|boot_tries|tripped)$")" ]'
@@ -49,11 +55,20 @@ check "nothing under system/ touches SystemUX" '[ -z "$(find "$Z/system" -iname 
 STUB_PKG=com.example.other sh "$HERE/../build-zip.sh" "$T/betta.apk" "$T/out/bad.zip" >/dev/null 2>&1
 check "refuses an APK that isn't Betta" '[ ! -f "$T/out/bad.zip" ]'
 
+echo apk > "$T/betta-systemux.apk"
+sh "$HERE/../build-zip.sh" "$T/betta.apk" "$T/out/full.zip" "$T/betta-systemux.apk" >/dev/null
+F=$T/f; mkdir -p "$F"; (cd "$F" && unzip -q "$T/out/full.zip")
+check "SystemUX build kept outside system/" '[ -f "$F/systemux/SystemUX.apk" ] && [ -z "$(find "$F/system" -iname "*systemux*")" ]'
+check "its own permission list, for com.oculus.systemux" 'grep -q "package=\"com.oculus.systemux\"" "$F/systemux/privapp-permissions-betta-systemux.xml"'
+STUB_SUX_PKG=com.example.other sh "$HERE/../build-zip.sh" "$T/betta.apk" "$T/out/bad2.zip" "$T/betta-systemux.apk" >/dev/null 2>&1
+check "refuses a SystemUX build with another package" '[ ! -f "$T/out/bad2.zip" ]'
+
 echo "== boot decisions"
 M=$T/modules/betta_system
 export BETTA_SAFE_FLAG=$T/local-tmp/betta-safe
 mkdir -p "$T/local-tmp"
-fresh() { rm -rf "$M"; mkdir -p "$M"; cp "$MOD"/*.sh "$M/"; rm -f "$BETTA_SAFE_FLAG" "$BOOTED"; }
+fresh() { rm -rf "$M"; mkdir -p "$M"; cp "$MOD"/*.sh "$M/"; rm -f "$BETTA_SAFE_FLAG" "$BOOTED" "$PIDS.n"; : > "$PIDS"; }
+with_sux() { cp -r "$F/systemux" "$M/"; }
 boot() { sh "$M/post-fs-data.sh"; }          # a boot that never completes
 booted() { echo 1 > "$BOOTED"; sh "$M/service.sh"; }
 
@@ -79,16 +94,50 @@ check "tripped removed: on again" '[ ! -e "$M/skip_mount" ]'
 fresh; echo garbage > "$M/boot_tries"; boot
 check "a bad count file reads as 0" '[ ! -e "$M/skip_mount" ] && [ "$(cat "$M/boot_tries")" = 1 ]'
 
+echo "== betta mode (replace Meta's SystemUX)"
+fresh; boot
+check "meta by default: SystemUX untouched" '[ ! -e "$M/system/priv-app/SystemUX" ] && [ "$(cat "$M/active_mode")" = meta ]'
+fresh; echo betta > "$M/mode"; boot
+check "betta mode without the build: falls back to meta" '[ ! -e "$M/system/priv-app/SystemUX" ] && [ "$(cat "$M/active_mode")" = meta ]'
+fresh; with_sux; echo betta > "$M/mode"; boot
+check "betta mode: Meta's folder replaced (.replace)" '[ -f "$M/system/priv-app/SystemUX/.replace" ]'
+check "betta mode: Betta's build in its place" '[ -f "$M/system/priv-app/SystemUX/SystemUX.apk" ] && [ -f "$M/system/etc/permissions/privapp-permissions-betta-systemux.xml" ]'
+touch "$BETTA_SAFE_FLAG"; boot
+check "safe flag in betta mode: nothing mounted, Meta's back" '[ -e "$M/skip_mount" ] && [ ! -e "$M/system/priv-app/SystemUX" ]'
+rm -f "$BETTA_SAFE_FLAG"; echo meta > "$M/mode"; boot
+check "mode back to meta: takeover removed" '[ ! -e "$M/system/priv-app/SystemUX" ] && [ ! -e "$M/system/etc/permissions/privapp-permissions-betta-systemux.xml" ]'
+
+fresh; with_sux; echo betta > "$M/mode"; boot; printf '1234\n1234\n' > "$PIDS"; booted
+check "SystemUX stays up: not tripped" '[ ! -f "$M/tripped" ]'
+fresh; with_sux; echo betta > "$M/mode"; boot; printf '1234\n5678\n' > "$PIDS"; booted
+check "SystemUX restarting: tripped" '[ -f "$M/tripped" ]'
+boot
+check "next boot after that: Meta's SystemUX" '[ -e "$M/skip_mount" ] && [ ! -e "$M/system/priv-app/SystemUX" ]'
+fresh; with_sux; echo betta > "$M/mode"; boot; : > "$PIDS"; booted
+check "SystemUX not running: tripped" '[ -f "$M/tripped" ]'
+
+D=$T/sux-data; export BETTA_SYSTEMUX_DATA=$D
+mkdir -p "$D/app_betta" "$D/shared_prefs"; touch "$D/shared_prefs/betta_pins.xml" "$D/shared_prefs/meta_own.xml"
+fresh; boot; booted
+check "meta mode: Betta's files gone from SystemUX's data" '[ ! -e "$D/app_betta" ] && [ ! -e "$D/shared_prefs/betta_pins.xml" ]'
+check "meta mode: Meta's own files kept" '[ -f "$D/shared_prefs/meta_own.xml" ]'
+
 echo "== uninstall leaves nothing"
 fresh; touch "$BETTA_SAFE_FLAG"
 export BETTA_DALVIK_CACHE=$T/dalvik-cache
 mkdir -p "$BETTA_DALVIK_CACHE/arm64" "$BETTA_DALVIK_CACHE/arm"
 touch "$BETTA_DALVIK_CACHE/arm64/system@priv-app@Betta@Betta.apk@classes.dex" \
       "$BETTA_DALVIK_CACHE/arm64/system@priv-app@Betta@Betta.apk@classes.vdex" \
-      "$BETTA_DALVIK_CACHE/arm/system@priv-app@VrShell@VrShell.apk@classes.dex"
+      "$BETTA_DALVIK_CACHE/arm/system@priv-app@VrShell@VrShell.apk@classes.dex" \
+      "$BETTA_DALVIK_CACHE/arm64/system@priv-app@SystemUX@SystemUX.apk@classes.dex"
 sh "$M/uninstall.sh"
 check "safe flag deleted" '[ ! -e "$BETTA_SAFE_FLAG" ]'
 check "Betta's compiled code deleted" '[ -z "$(ls "$BETTA_DALVIK_CACHE"/*/ | grep Betta)" ]'
+check "SystemUX's compiled code kept when betta mode was never used" '[ -f "$BETTA_DALVIK_CACHE/arm64/system@priv-app@SystemUX@SystemUX.apk@classes.dex" ]'
+fresh; touch "$M/took_over"; mkdir -p "$D/app_betta"; touch "$D/shared_prefs/betta_pins.xml"; echo 1 > "$BOOTED"
+sh "$M/uninstall.sh"; sleep_real=$(command -v -p sleep); "$sleep_real" 1 2>/dev/null || /bin/sleep 1
+check "after betta mode: Betta's SystemUX compiled code deleted" '[ ! -e "$BETTA_DALVIK_CACHE/arm64/system@priv-app@SystemUX@SystemUX.apk@classes.dex" ]'
+check "after betta mode: Betta's files gone from SystemUX's data" '[ ! -e "$D/app_betta" ] && [ ! -e "$D/shared_prefs/betta_pins.xml" ] && [ -f "$D/shared_prefs/meta_own.xml" ]'
 check "other apps' compiled code kept" '[ -f "$BETTA_DALVIK_CACHE/arm/system@priv-app@VrShell@VrShell.apk@classes.dex" ]'
 
 [ $fail = 0 ] && echo "RESULT: all passed" || echo "RESULT: FAILED"
