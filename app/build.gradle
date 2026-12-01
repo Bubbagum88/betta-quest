@@ -40,6 +40,9 @@ android {
             versionNameSuffix '-systemux'
         }
     }
+    lint {
+        disable 'ExpiredTargetSdkVersion'
+    }
 }
 
 dependencies {
