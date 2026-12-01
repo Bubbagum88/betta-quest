@@ -26,7 +26,7 @@ public final class AppCustom {
     private final SharedPreferences prefs;
 
     public AppCustom(Context context) {
-        prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE);
+        prefs = Storage.prefs(context, FILE);
     }
 
     public boolean isHidden(String pkg) {

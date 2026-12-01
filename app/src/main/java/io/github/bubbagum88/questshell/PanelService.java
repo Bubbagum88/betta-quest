@@ -4,20 +4,17 @@ import android.app.Presentation;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
-import android.graphics.Color;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
 import android.os.Bundle;
-import android.os.Handler;
 import android.os.IBinder;
-import android.os.Looper;
 import android.util.Log;
-import android.view.Gravity;
 import android.view.Surface;
-import android.widget.TextView;
 
 import io.github.bubbagum88.questshell.core.PanelEnvironment;
+import io.github.bubbagum88.questshell.core.PanelInput;
 import io.github.bubbagum88.questshell.core.PanelLink;
+import io.github.bubbagum88.questshell.core.ShellScreen;
 
 /**
  * Betta as a VrShell panel service (spec 11): the form SystemUX's screens
@@ -27,26 +24,18 @@ import io.github.bubbagum88.questshell.core.PanelLink;
  * display on #main's surface and show a Presentation on it; Android then
  * draws into #main for us (one producer, unlike 0.17's crash).
  *
- * <p>Shows plain test content (a title and a clock) until it is seen on the
- * headset; logs under Betta/PanelSvc.
+ * <p>Shows Betta's screen ({@link ShellScreen}); VrShell's inputFrame
+ * commands become touches on it ({@link PanelInput}). Logs under
+ * Betta/PanelSvc and Betta/PanelInput.
  */
 public class PanelService extends Service implements PanelLink.Listener {
     private static final String TAG = "Betta/PanelSvc";
 
-    private final Handler main = new Handler(Looper.getMainLooper());
     private PanelLink link;
     private VirtualDisplay display;
     private Presentation presentation;
-    private TextView clock;
-
-    private final Runnable tick = new Runnable() {
-        @Override
-        public void run() {
-            if (clock == null) return;
-            clock.setText(android.text.format.DateFormat.format("HH:mm:ss", System.currentTimeMillis()));
-            main.postDelayed(this, 1000);
-        }
-    };
+    private ShellScreen screen;
+    private PanelInput input;
 
     @Override
     public IBinder onBind(Intent intent) {
@@ -74,39 +63,41 @@ public class PanelService extends Service implements PanelLink.Listener {
         Log.i(TAG, "panel display " + display.getDisplay().getDisplayId() + " " + width + "x" + height
                 + " @" + density + " on #main");
         try {
+            final int w = width, h = height;
             presentation = new Presentation(this, display.getDisplay()) {
                 @Override
                 protected void onCreate(Bundle state) {
                     super.onCreate(state);
-                    android.widget.LinearLayout root = new android.widget.LinearLayout(getContext());
-                    root.setOrientation(android.widget.LinearLayout.VERTICAL);
-                    root.setGravity(Gravity.CENTER);
-                    root.setBackgroundColor(0xFF1E3A5F);
-                    TextView name = new TextView(getContext());
-                    name.setText("Betta panel service");
-                    name.setTextColor(Color.WHITE);
-                    name.setTextSize(48);
-                    name.setGravity(Gravity.CENTER);
-                    root.addView(name);
-                    clock = new TextView(getContext());
-                    clock.setTextColor(Color.WHITE);
-                    clock.setTextSize(40);
-                    clock.setGravity(Gravity.CENTER);
-                    root.addView(clock);
-                    setContentView(root);
+                    // Betta's screen: views in the presentation, apps started
+                    // from the service so they open on the headset's display.
+                    screen = new ShellScreen(getContext(), PanelService.this, Features.create());
+                    setContentView(screen.view());
+                    input = new PanelInput(getWindow().getDecorView(), w, h);
+                    screen.onShow();
                 }
             };
             presentation.show();
             Log.i(TAG, "presentation shown");
-            main.post(tick);
         } catch (RuntimeException e) {
             Log.w(TAG, "can't show the presentation", e);
         }
     }
 
+    @Override
+    public void onCommand(String command) {
+        if (input != null) input.onCommand(command);
+    }
+
     private void hide() {
-        main.removeCallbacks(tick);
-        clock = null;
+        if (input != null) {
+            input.cancel();
+            input = null;
+        }
+        if (screen != null) {
+            screen.onHide();
+            screen.destroy();
+            screen = null;
+        }
         if (presentation != null) {
             presentation.dismiss();
             presentation = null;

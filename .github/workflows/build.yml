@@ -26,17 +26,20 @@ jobs:
           short=$(echo "${{ github.event.pull_request.head.sha || github.sha }}" | cut -c1-7)
           name="betta-r${{ github.run_number }}-$short"
           mkdir -p out
-          cp app/build/outputs/apk/debug/app-debug.apk "out/$name.apk"
+          cp app/build/outputs/apk/betta/debug/app-betta-debug.apk "out/$name.apk"
+          # The build that replaces Meta's SystemUX (package com.oculus.systemux).
+          cp app/build/outputs/apk/systemux/debug/app-systemux-debug.apk "out/betta-systemux-r${{ github.run_number }}-$short.apk"
           # VrShell rewrite step 1: the OpenXR probe, a separate small app.
           cp xr-probe/build/outputs/apk/debug/xr-probe-debug.apk "out/betta-xr-probe-r${{ github.run_number }}-$short.apk"
           echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "sux=betta-systemux-r${{ github.run_number }}-$short" >> "$GITHUB_OUTPUT"
           ls -l out
       # The Magisk module that installs this APK as a system app (magisk/README.md).
       - name: Magisk module
         run: |
           sh magisk/test/run.sh
           sh magisk/test/home-slot.sh
-          sh magisk/build-zip.sh "out/${{ steps.name.outputs.name }}.apk" "out/${{ steps.name.outputs.name }}-system.zip"
+          sh magisk/build-zip.sh "out/${{ steps.name.outputs.name }}.apk" "out/${{ steps.name.outputs.name }}-system.zip" "out/${{ steps.name.outputs.sux }}.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.name.outputs.name }}

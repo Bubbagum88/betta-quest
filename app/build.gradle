@@ -7,8 +7,8 @@ android {
         applicationId 'io.github.bubbagum88.betta'
         minSdk 29
         targetSdk 29          // the Quest 1 is Android 10
-        versionCode 24
-        versionName '0.24'
+        versionCode 26
+        versionName '0.26'
     }
     // A fixed key, so each CI build installs over the last one (the runner's
     // own debug key is new every run) and the system-app module can update
@@ -24,6 +24,21 @@ android {
     }
     buildTypes {
         release { signingConfig signingConfigs.debug }
+    }
+    // betta: the normal app (unchanged). systemux: the build that replaces
+    // Meta's SystemUX (package com.oculus.systemux), installed only by the
+    // Magisk module in betta mode (magisk/README.md). Its versionCode is
+    // above Meta's v50 SystemUX (455910822), so Android never sees a
+    // downgrade of the system package.
+    flavorDimensions 'target'
+    productFlavors {
+        betta { dimension 'target'; isDefault true }
+        systemux {
+            dimension 'target'
+            applicationId 'com.oculus.systemux'
+            versionCode 500000000 + defaultConfig.versionCode
+            versionNameSuffix '-systemux'
+        }
     }
 }
 

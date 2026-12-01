@@ -39,7 +39,7 @@ final class PanelSocket implements Runnable {
     private static final String TAG = "Betta/PanelSocket";
     private static final int LOG_FIRST = 60;
     private static final int LOG_EVERY = 500;
-    private static final int MAX_CHARS = 300;
+    private static final int MAX_CHARS = 4096;
     static final String MAIN_LAYER = "#main";
 
     private final ParcelFileDescriptor descriptor;
@@ -51,6 +51,17 @@ final class PanelSocket implements Runnable {
     private volatile boolean stopped;
     private boolean configured;
     private long flushes;
+
+    /** Every whole command VrShell sends, on the socket thread. */
+    interface Commands {
+        void onCommand(String command);
+    }
+
+    private Commands commands;
+
+    void setCommands(Commands commands) {
+        this.commands = commands;
+    }
 
     PanelSocket(ParcelFileDescriptor descriptor, int width, int height) {
         this.descriptor = descriptor;
@@ -162,8 +173,10 @@ final class PanelSocket implements Runnable {
                     if (b == 0) {
                         messages++;
                         if (messages <= LOG_FIRST || messages % LOG_EVERY == 0) {
-                            Log.i(TAG, "#" + messages + " (" + bytes + " bytes so far): " + current);
+                            Log.i(TAG, "#" + messages + " (" + bytes + " bytes so far): "
+                                    + (current.length() > 300 ? current.substring(0, 300) + "..." : current));
                         }
+                        if (commands != null) commands.onCommand(current.toString());
                         if (isInput(current)) sawInput = true;
                         if (firstWord(current).equals("foreground")) sawForeground = true;
                         current.setLength(0);

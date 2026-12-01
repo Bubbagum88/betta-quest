@@ -53,7 +53,12 @@ public final class PanelLink {
     /** Told on the main thread when VrShell hands over #main's surface. */
     public interface Listener {
         void onMainSurface(Surface surface, PanelEnvironment environment);
+
+        /** A command from VrShell (for example inputFrame), on the main thread. */
+        default void onCommand(String command) {}
     }
+
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     private final Messenger ours;
     private Listener listener;
@@ -210,6 +215,9 @@ public final class PanelLink {
             int width = environment != null && environment.widthPx > 0 ? environment.widthPx : DEFAULT_WIDTH;
             int height = environment != null && environment.heightPx > 0 ? environment.heightPx : DEFAULT_HEIGHT;
             socket = new PanelSocket(pfd, width, height);
+            socket.setCommands(command -> mainHandler.post(() -> {
+                if (listener != null) listener.onCommand(command);
+            }));
             socket.start();
         }
         for (String key : data.keySet()) {
