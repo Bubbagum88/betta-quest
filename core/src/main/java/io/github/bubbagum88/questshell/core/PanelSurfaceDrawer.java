@@ -72,6 +72,7 @@ public final class PanelSurfaceDrawer implements Choreographer.FrameCallback,
     public void doFrame(long frameTimeNanos) {
         posted = false;
         if (stopped || !dirty || !surface.isValid()) return;
+        if (view.getWidth() == 0 || view.getHeight() == 0) return; // not laid out yet: wait for onDraw
         dirty = false;
         Canvas canvas;
         try {
