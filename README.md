@@ -191,9 +191,25 @@ Bubbagum88.
 ## Licence
 
 GPL-3.0, see [LICENSE](LICENSE).
+Copyright (C) 2026 the Betta contributors; the git history shows who wrote
+what. The Gradle wrapper (`gradlew`, `gradlew.bat`, `gradle/wrapper/`) is
+Gradle's, under the Apache License 2.0 as its own headers say.
+
+Betta is not affiliated with or endorsed by Meta. "Meta", "Oculus" and
+"Quest" are Meta's trademarks, used here only to say what Betta runs on.
+It contains no Meta code or binaries: features are written from behaviour
+specs (clean room), not from Meta's code.
 
 ## Credits
 
+- [QuestEnhancer](https://github.com/Bubbagum88/QuestEnhancer), made by
+  Anonymous950 (GitHub [Anonymous941](https://github.com/Anonymous941/QuestEnhancer)),
+  GPL-3.0. Betta began as a
+  branch of Bubbagum88's QuestEnhancer fork, so this repository's history
+  includes QuestEnhancer's commits up to the split, Anonymous950's among
+  them. None of QuestEnhancer's code is in Betta's files today; Betta's root
+  settings drive QuestEnhancer's tools (`questled`, `qebacklight`) when
+  they are installed.
 - [Lightning Launcher](https://github.com/threethan/LightningLauncher) by
   Ethan Medeiros (threethan), GPL-3.0: the design of hiding and renaming
   apps, time used in Details, Enter in search opening the first result,
