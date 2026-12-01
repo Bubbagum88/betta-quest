@@ -11,6 +11,7 @@ import android.os.Message;
 import android.os.Messenger;
 import android.os.ParcelFileDescriptor;
 import android.os.RemoteException;
+import android.text.TextUtils;
 import android.util.Log;
 import android.view.Surface;
 
@@ -158,7 +159,7 @@ public final class PanelLink {
             return;
         }
         data.setClassLoader(Surface.class.getClassLoader());
-        Log.i(TAG, "message 2 from uid " + uid + ", keys " + data.keySet());
+        Log.i(TAG, "message 2 from uid " + uid + ", keys " + TextUtils.join(",", data.keySet()));
         ParcelFileDescriptor pfd = data.getParcelable(KEY_DESCRIPTOR);
         if (pfd != null) {
             close();
@@ -168,11 +169,15 @@ public final class PanelLink {
         Bundle env = data.getBundle(KEY_ENVIRONMENT);
         if (env != null) {
             environment = PanelEnvironment.from(env);
-            Log.i(TAG, "environment " + env.keySet() + " -> " + environment);
+            Log.i(TAG, "environment " + TextUtils.join(",", env.keySet()) + " -> " + environment);
         }
         for (String key : data.keySet()) {
             if (key.startsWith(KEY_SURFACE)) {
-                Log.i(TAG, "surface " + key + ": " + data.getParcelable(key));
+                // A reprojected panel is drawn by Android, so we only log the
+                // surface and release our copy (an unreleased one leaks).
+                Object surface = data.getParcelable(key);
+                Log.i(TAG, "surface " + key + ": " + surface);
+                if (surface instanceof Surface) ((Surface) surface).release();
             }
         }
     }
