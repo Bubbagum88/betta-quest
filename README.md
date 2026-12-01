@@ -123,8 +123,8 @@ Planned, in rough order; nothing below is built yet.
    module of its own. Plain-Android ones come first (brightness, status LED,
    sounds), then settings pages. QuestEnhancer's hooks keep doing those jobs
    on Meta's shell until the module replacing them works.
-3. Read how VrShell hosts panels and picks the dock, to see whether Quest
-   Shell can sit in the dock's place on stock firmware.
+3. Read how VrShell hosts panels and picks the dock, to see whether
+   Betta can sit in the dock's place on stock firmware.
 4. For a future open OS (LineageOS with an open VR runtime, where Meta's
    shell doesn't exist), the same core with a VR front end.
 
