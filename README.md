@@ -84,16 +84,16 @@ module and Quest 1 fixes) stays in its own repository.
     - *Controllers*: pair a right or left Touch controller with the
       firmware's `pairing_ctl`.
     - *Wireless adb*: adb over Wi-Fi on port 5555 from the next restart
-      (`persist.adb.tcp.port`; a system setting, so it stays if Quest
-      Shell is uninstalled).
+      (`persist.adb.tcp.port`; a system setting, so it stays if Betta
+      is uninstalled).
     - *Telemetry*: Meta's own telemetry switches (the managed-device
       telemetry switch, Share additional data, Browser analytics, Crash
       reports), read and set in Meta's preferences store with
       `oculuspreferences`. Meta's settings, so they stay if Betta is
       uninstalled.
 - **Meta's Library** button (stock Quest firmware only) opens Meta's own
-  Library. QuestEnhancer can make the dock's Library button open Quest
-  Shell instead (Manager > Library tiles); this button keeps Meta's one
+  Library. QuestEnhancer can make the dock's Library button open Betta
+  instead (Manager > Library tiles); this button keeps Meta's one
   click away.
 - **Quick settings**: clock, headset battery, a media volume slider (it
   follows the volume buttons), and Wi-Fi and Bluetooth status with a
