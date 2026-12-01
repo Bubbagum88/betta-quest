@@ -15,11 +15,13 @@ import java.nio.charset.StandardCharsets;
  * protocol). Every command, in both directions, is UTF-8 text ending in one
  * NUL byte; one flush is one write().
  *
- * <p>Trial 0.14 (spec 17, "The minimum a live panel must send"): after the
- * first input from VrShell we send once {@code configure 3 w h 0 0 0},
- * {@code layerResize #main w h 0 0} and {@code layerVisibility #main 1}, and
- * we answer every read that carried input with {@code commitFrame}. The
- * configure fields after w and h are unknown; 0 is a guess to test.
+ * <p>After the first input from VrShell we send once
+ * {@code configure 3 w h 0 0 0}, {@code layerResize #main w h 0 0} and
+ * {@code layerVisibility #main 1}. On the headset (0.14) VrShell accepted all
+ * three and sized #main, but closed the panel with "Unknown Command" on
+ * {@code commitFrame}, so 0.15 sends no per-frame command: Android draws a
+ * reprojected panel's surface. The configure fields after w and h are
+ * unknown; 0 is a guess.
  *
  * <p>Everything is logged under Betta/PanelSocket: incoming commands (first
  * 60 whole, cut to 300 characters, then one in 500), every sent flush up to
@@ -121,12 +123,9 @@ final class PanelSocket implements Runnable {
                         else current.append(String.format("\\x%02x", b));
                     }
                 }
-                if (sawInput && !stopped) {
-                    if (!configured) {
-                        configured = true;
-                        send(startup(width, height));
-                    }
-                    send("commitFrame");
+                if (sawInput && !configured && !stopped) {
+                    configured = true;
+                    send(startup(width, height));
                 }
             }
             Log.i(TAG, "socket closed after " + messages + " messages in, " + bytes
