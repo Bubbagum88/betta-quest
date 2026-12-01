@@ -1,6 +1,7 @@
 # Betta system app: install checks. Magisk sources this while flashing.
 # Puts Betta in /system/priv-app/Betta (systemless) with its
-# privapp-permissions list. Meta's SystemUX is not touched.
+# privapp-permissions list. Starts in meta mode: Meta's SystemUX is not
+# touched until someone chooses betta mode (post-fs-data.sh).
 SKIPUNZIP=0
 PKG=io.github.bubbagum88.betta
 
@@ -24,10 +25,17 @@ for f in system/priv-app/Betta/Betta.apk system/etc/permissions/privapp-permissi
 done
 
 set_perm_recursive "$MODPATH/system" 0 0 0755 0644
-rm -f "$MODPATH/skip_mount" "$MODPATH/boot_tries" "$MODPATH/tripped"
+rm -f "$MODPATH/skip_mount" "$MODPATH/boot_tries" "$MODPATH/tripped" "$MODPATH/mode"
 
 ui_print "- Betta goes in /system/priv-app/Betta at the next boot."
-ui_print "- Meta's SystemUX is not changed."
+ui_print "- Starts in meta mode: Meta's SystemUX is not changed."
+if [ -f "$MODPATH/systemux/SystemUX.apk" ]; then
+  ui_print "- Betta's SystemUX build is included. To replace Meta's (root):"
+  ui_print "    su -c 'echo betta > /data/adb/modules/betta_system/mode'"
+  ui_print "  then reboot."
+else
+  ui_print "- No Betta SystemUX build in this zip: betta mode is not available."
+fi
 ui_print "- To turn it off with no UI: adb shell touch /data/local/tmp/betta-safe"
 ui_print "  then adb reboot. Remove the file to turn it back on."
 ui_print "- It also turns itself off after 2 boots in a row that don't finish."
