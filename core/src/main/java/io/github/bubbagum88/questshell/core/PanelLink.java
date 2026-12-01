@@ -26,9 +26,9 @@ import java.io.IOException;
  * messenger; VrShell then sends message 2 (the socket descriptor, surfaces
  * and the launch environment) and, for a few panels, message 3 (a token).
  *
- * <p>For a {@code reprojected} panel Android draws the activity itself, so
- * nothing here draws. We keep the descriptor open in case VrShell expects
- * the socket to stay up, and log what arrives (spec 11, headset check 4).
+ * <p>The panel draws into {@code panelSurface} (#main) itself; see
+ * {@link PanelSurfaceDrawer}. We keep the descriptor open and log what
+ * arrives (spec 11, headset check 4).
  * The socket itself is {@link PanelSocket} (spec 17, tag Betta/PanelSocket).
  */
 public final class PanelLink {
@@ -46,7 +46,14 @@ public final class PanelLink {
     static final int MSG_SESSION = 2;
     static final int MSG_TOKEN = 3;
 
+    /** Told on the main thread when VrShell hands over #main's surface. */
+    public interface Listener {
+        void onMainSurface(Surface surface, PanelEnvironment environment);
+    }
+
     private final Messenger ours;
+    private Listener listener;
+    private Surface mainSurface;
     private final int shellUid;
     private ParcelFileDescriptor descriptor;
     private PanelSocket socket;
@@ -97,6 +104,10 @@ public final class PanelLink {
         }
     }
 
+    public void setListener(Listener listener) {
+        this.listener = listener;
+    }
+
     public boolean isLinked() {
         return linked;
     }
@@ -108,6 +119,10 @@ public final class PanelLink {
 
     /** Closes our end of the socket. Call from onDestroy. */
     public void close() {
+        if (mainSurface != null) {
+            mainSurface.release();
+            mainSurface = null;
+        }
         if (socket != null) {
             socket.stop();
             socket = null;
@@ -182,13 +197,21 @@ public final class PanelLink {
             socket.start();
         }
         for (String key : data.keySet()) {
-            if (key.startsWith(KEY_SURFACE)) {
-                // A reprojected panel is drawn by Android, so we only log the
-                // surface and release our copy (an unreleased one leaks).
-                Object surface = data.getParcelable(key);
-                Log.i(TAG, "surface " + key + ": " + surface);
-                if (surface instanceof Surface) ((Surface) surface).release();
+            if (!key.startsWith(KEY_SURFACE)) continue;
+            Object surface = data.getParcelable(key);
+            Log.i(TAG, "surface " + key + ": " + surface);
+            if (!(surface instanceof Surface)) continue;
+            // panelSurface is #main, the layer VrShell shows: the panel draws
+            // into it (on the headset, Android's own drawing of a reprojected
+            // activity never reached it). Extra layers are not used yet.
+            if (key.equals(KEY_SURFACE)) {
+                mainSurface = (Surface) surface;
+            } else {
+                ((Surface) surface).release();
             }
+        }
+        if (mainSurface != null && listener != null) {
+            listener.onMainSurface(mainSurface, environment);
         }
     }
 }
