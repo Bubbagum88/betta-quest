@@ -42,6 +42,10 @@ public final class PanelLink {
     static final String KEY_DESCRIPTOR = "panelServicePFD";
     static final String KEY_SURFACE = "panelSurface";
     static final String KEY_ENVIRONMENT = "panelBundle";
+    /** Betta's panel size when VrShell doesn't give one (the manifest's layout). */
+    public static final int DEFAULT_WIDTH = 1024;
+    public static final int DEFAULT_HEIGHT = 640;
+
     static final int MSG_HELLO = 0;
     static final int MSG_SESSION = 2;
     static final int MSG_TOKEN = 3;
@@ -200,8 +204,11 @@ public final class PanelLink {
             close();
             descriptor = pfd;
             linked = true;
-            int width = environment == null ? 0 : environment.widthPx;
-            int height = environment == null ? 0 : environment.heightPx;
+            // A panel service gets no panelActivityWidthPx/HeightPx: VrShell
+            // rejects "configure 3 0 0 0 0 0" (Bad Command Argument, headset
+            // 0.21), so fall back to Betta's panel size.
+            int width = environment != null && environment.widthPx > 0 ? environment.widthPx : DEFAULT_WIDTH;
+            int height = environment != null && environment.heightPx > 0 ? environment.heightPx : DEFAULT_HEIGHT;
             socket = new PanelSocket(pfd, width, height);
             socket.start();
         }

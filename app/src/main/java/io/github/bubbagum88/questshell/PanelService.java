@@ -61,8 +61,8 @@ public class PanelService extends Service implements PanelLink.Listener {
     @Override
     public void onMainSurface(Surface surface, PanelEnvironment environment) {
         hide();
-        int width = environment != null && environment.widthPx > 0 ? environment.widthPx : 1024;
-        int height = environment != null && environment.heightPx > 0 ? environment.heightPx : 640;
+        int width = environment != null && environment.widthPx > 0 ? environment.widthPx : PanelLink.DEFAULT_WIDTH;
+        int height = environment != null && environment.heightPx > 0 ? environment.heightPx : PanelLink.DEFAULT_HEIGHT;
         int density = environment != null ? environment.density : 160;
         DisplayManager dm = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
         try {
