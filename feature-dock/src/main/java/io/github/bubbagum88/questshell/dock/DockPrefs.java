@@ -9,7 +9,7 @@ final class DockPrefs {
     private final SharedPreferences prefs;
 
     DockPrefs(Context context) {
-        prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE);
+        prefs = io.github.bubbagum88.questshell.core.Storage.prefs(context, FILE);
     }
 
     DockStyle load() {

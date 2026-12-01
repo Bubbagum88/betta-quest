@@ -25,6 +25,21 @@ android {
     buildTypes {
         release { signingConfig signingConfigs.debug }
     }
+    // betta: the normal app (unchanged). systemux: the build that replaces
+    // Meta's SystemUX (package com.oculus.systemux), installed only by the
+    // Magisk module in betta mode (magisk/README.md). Its versionCode is
+    // above Meta's v50 SystemUX (455910822), so Android never sees a
+    // downgrade of the system package.
+    flavorDimensions 'target'
+    productFlavors {
+        betta { dimension 'target'; isDefault true }
+        systemux {
+            dimension 'target'
+            applicationId 'com.oculus.systemux'
+            versionCode 500000000 + defaultConfig.versionCode
+            versionNameSuffix '-systemux'
+        }
+    }
 }
 
 dependencies {

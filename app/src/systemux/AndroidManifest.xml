@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The systemux flavor (package com.oculus.systemux): Betta in Meta's
+    SystemUX's place. VrShell's libshell.so names its well-known panels (the
+    bar is AnytimeUIAndroidPanelService) by these class names under this
+    package, so each name is declared here as a SHELL_MAIN panel service. The
+    names come from the v50 SystemUX manifest (names only, no Meta code);
+    each class is a stub of Betta's own PanelService. Stock SystemUX marks
+    none of them is_default_service, and neither do we.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application android:label="Betta System" tools:replace="android:label">
+        <service android:name="com.oculus.panelapp.androiddialog.AndroidDialogPanelService" android:exported="true">
+            <intent-filter>
+                <action android:name="com.oculus.vrshell.SHELL_MAIN" />
+            </intent-filter>
+            <meta-data android:name="com.oculus.vrshell.supports_layers" android:value="true" />
+            <meta-data android:name="com.oculus.vrshell.layer_definition" android:resource="@array/betta_panel_layers" />
+        </service>
+        <service android:name="com.oculus.panelapp.assistant.AssistantPanelService" android:exported="true">
+            <intent-filter>
+                <action android:name="com.oculus.vrshell.SHELL_MAIN" />
+            </intent-filter>
+            <meta-data android:name="com.oculus.vrshell.supports_layers" android:value="true" />
+            <meta-data android:name="com.oculus.vrshell.layer_definition" android:resource="@array/betta_panel_layers" />
+        </service>
+        <service android:name="com.oculus.panelapp.bugreporter.BugReporterPanelService" android:exported="true">
+            <intent-filter>
+                <action android:name="com.oculus.vrshell.SHELL_MAIN" />
+            </intent-filter>
+            <meta-data android:name="com.oculus.vrshell.supports_layers" android:value="true" />
+            <meta-data android:name="com.oculus.vrshell.layer_definition" android:resource="@array/betta_panel_layers" />
+        </service>
+        <service android:name="com.oculus.panelapp.anytimeui.AnytimeUIAndroidPanelService" android:exported="true">
+            <intent-filter>
+                <action android:name="com.oculus.vrshell.SHELL_MAIN" />
+            </intent-filter>
+            <meta-data android:name="com.oculus.vrshell.supports_layers" android:value="true" />
+            <meta-data android:name="com.oculus.vrshell.layer_definition" android:resource="@array/betta_panel_layers" />
+        </service>
+        <service android:name="com.oculus.panelapp.continuingeducation.ContinuingEducationPanelService" android:exported="true">
+            <intent-filter>
+                <action android:name="com.oculus.vrshell.SHELL_MAIN" />
+            </intent-filter>
+            <meta-data android:name="com.oculus.vrshell.supports_layers" android:value="true" />
+            <meta-data android:name="com.oculus.vrshell.layer_definition" android:resource="@array/betta_panel_layers" />
+        </service>
+        <service android:name="com.oculus.panelapp.controlbar.ControlBarPanelService" android:exported="true">
+            <intent-filter>
+                <action android:name="com.oculus.vrshell.SHELL_MAIN" />
+            </intent-filter>
+            <meta-data android:name="com.oculus.vrshell.supports_layers" android:value="true" />
+            <meta-data android:name="com.oculus.vrshell.layer_definition" android:resource="@array/betta_panel_layers" />
+        </service>
+        <service android:name="com.oculus.panelapp.library.LibraryPanelService" android:exported="true">
+            <intent-filter>
+                <action android:name="com.oculus.vrshell.SHELL_MAIN" />
+            </intent-filter>
+            <meta-data android:name="com.oculus.vrshell.supports_layers" android:value="true" />
+            <meta-data android:name="com.oculus.vrshell.layer_definition" android:resource="@array/betta_panel_layers" />
+        </service>
+        <service android:name="com.oculus.panelapp.destinationui.DestinationUiPanelService" android:exported="true">
+            <intent-filter>
+                <action android:name="com.oculus.vrshell.SHELL_MAIN" />
+            </intent-filter>
+            <meta-data android:name="com.oculus.vrshell.supports_layers" android:value="true" />
+            <meta-data android:name="com.oculus.vrshell.layer_definition" android:resource="@array/betta_panel_layers" />
+        </service>
+        <service android:name="com.oculus.panelapp.appmenu.AppMenuPanelService" android:exported="true">
+            <intent-filter>
+                <action android:name="com.oculus.vrshell.SHELL_MAIN" />
+            </intent-filter>
+            <meta-data android:name="com.oculus.vrshell.supports_layers" android:value="true" />
+            <meta-data android:name="com.oculus.vrshell.layer_definition" android:resource="@array/betta_panel_layers" />
+        </service>
+        <service android:name="com.oculus.panelapp.auiinternalsettings.AuiInternalSettingsPanelService" android:exported="true">
+            <intent-filter>
+                <action android:name="com.oculus.vrshell.SHELL_MAIN" />
+            </intent-filter>
+            <meta-data android:name="com.oculus.vrshell.supports_layers" android:value="true" />
+            <meta-data android:name="com.oculus.vrshell.layer_definition" android:resource="@array/betta_panel_layers" />
+        </service>
+        <service android:name="com.oculus.panelapp.quicksettings.QuickSettingsPanelService" android:exported="true">
+            <intent-filter>
+                <action android:name="com.oculus.vrshell.SHELL_MAIN" />
+            </intent-filter>
+            <meta-data android:name="com.oculus.vrshell.supports_layers" android:value="true" />
+            <meta-data android:name="com.oculus.vrshell.layer_definition" android:resource="@array/betta_panel_layers" />
+        </service>
+        <service android:name="com.oculus.panelapp.settings.SettingsPanelService" android:exported="true">
+            <intent-filter>
+                <action android:name="com.oculus.vrshell.SHELL_MAIN" />
+            </intent-filter>
+            <meta-data android:name="com.oculus.vrshell.supports_layers" android:value="true" />
+            <meta-data android:name="com.oculus.vrshell.layer_definition" android:resource="@array/betta_panel_layers" />
+        </service>
+        <service android:name="com.oculus.panelapp.sharing.SharingPanelService" android:exported="true">
+            <intent-filter>
+                <action android:name="com.oculus.vrshell.SHELL_MAIN" />
+            </intent-filter>
+            <meta-data android:name="com.oculus.vrshell.supports_layers" android:value="true" />
+            <meta-data android:name="com.oculus.vrshell.layer_definition" android:resource="@array/betta_panel_layers" />
+        </service>
+        <service android:name="com.oculus.panelapp.notificationinspector.NotificationInspectorPanelService" android:exported="true">
+            <intent-filter>
+                <action android:name="com.oculus.vrshell.SHELL_MAIN" />
+            </intent-filter>
+            <meta-data android:name="com.oculus.vrshell.supports_layers" android:value="true" />
+            <meta-data android:name="com.oculus.vrshell.layer_definition" android:resource="@array/betta_panel_layers" />
+        </service>
+        <service android:name="com.oculus.panelapp.notifications.NotificationsPanelService" android:exported="true">
+            <intent-filter>
+                <action android:name="com.oculus.vrshell.SHELL_MAIN" />
+            </intent-filter>
+            <meta-data android:name="com.oculus.vrshell.supports_layers" android:value="true" />
+            <meta-data android:name="com.oculus.vrshell.layer_definition" android:resource="@array/betta_panel_layers" />
+        </service>
+        <service android:name="com.oculus.panelapp.profile.ProfilePanelService" android:exported="true">
+            <intent-filter>
+                <action android:name="com.oculus.vrshell.SHELL_MAIN" />
+            </intent-filter>
+            <meta-data android:name="com.oculus.vrshell.supports_layers" android:value="true" />
+            <meta-data android:name="com.oculus.vrshell.layer_definition" android:resource="@array/betta_panel_layers" />
+        </service>
+        <service android:name="com.oculus.panelapp.controllersettings.ControllerSettingsPanelService" android:exported="true">
+            <intent-filter>
+                <action android:name="com.oculus.vrshell.SHELL_MAIN" />
+            </intent-filter>
+            <meta-data android:name="com.oculus.vrshell.supports_layers" android:value="true" />
+            <meta-data android:name="com.oculus.vrshell.layer_definition" android:resource="@array/betta_panel_layers" />
+        </service>
+        <service android:name="com.oculus.panelapp.fileviewer.FileViewerPanelService" android:exported="true">
+            <intent-filter>
+                <action android:name="com.oculus.vrshell.SHELL_MAIN" />
+            </intent-filter>
+            <meta-data android:name="com.oculus.vrshell.supports_layers" android:value="true" />
+            <meta-data android:name="com.oculus.vrshell.layer_definition" android:resource="@array/betta_panel_layers" />
+        </service>
+        <service android:name="com.oculus.panelapp.virtualobjects.VirtualObjectsPanelService" android:exported="true">
+            <intent-filter>
+                <action android:name="com.oculus.vrshell.SHELL_MAIN" />
+            </intent-filter>
+            <meta-data android:name="com.oculus.vrshell.supports_layers" android:value="true" />
+            <meta-data android:name="com.oculus.vrshell.layer_definition" android:resource="@array/betta_panel_layers" />
+        </service>
+    </application>
+</manifest>

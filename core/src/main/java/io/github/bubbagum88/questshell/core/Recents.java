@@ -24,7 +24,7 @@ public final class Recents {
     private final SharedPreferences prefs;
 
     public Recents(Context context) {
-        prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE);
+        prefs = Storage.prefs(context, FILE);
     }
 
     public List<String> list() {
