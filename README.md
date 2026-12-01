@@ -1,16 +1,22 @@
-# Quest Shell
+# Betta
 
-An open-source home UI for the Oculus Quest 1: app library, dock pins and,
-over time, the settings and tweaks that QuestEnhancer adds to Meta's own
-shell today. Accountless by design, and modular.
+An open-source, privacy-first replacement for Meta's Quest system UI,
+starting with the Quest 1: app library, dock pins and, over time, the
+settings and tweaks that [QuestEnhancer](https://github.com/Bubbagum88/QuestEnhancer)
+adds to Meta's own shell today. Modular, community-built, accountless, no
+telemetry.
+
+The app is still called **Quest Shell** for now (package
+`io.github.bubbagum88.questshell`); it will take Betta's name in a later
+release.
 
 **Status: early preview.** Built and tested by CI only; it has not
 been tried on a headset yet.
 
-This is the `shell` branch of
-[Bubbagum88/QuestEnhancer](https://github.com/Bubbagum88/QuestEnhancer). The
-`main` branch is QuestEnhancer itself (the Xposed module and Quest 1 fixes);
-the two branches are kept separate and are not merged into each other.
+Betta grew out of the `shell` branch of
+[Bubbagum88/QuestEnhancer](https://github.com/Bubbagum88/QuestEnhancer) and
+moved here with its full history on 2026-12-01. QuestEnhancer (the Xposed
+module and Quest 1 fixes) stays in its own repository.
 
 ## What it is, and what it isn't
 
@@ -126,8 +132,8 @@ Planned, in rough order; nothing below is built yet.
 You need a Quest 1 with developer mode on. Root is not needed for v0.1.
 
 1. Open the latest successful run under
-   [Actions](https://github.com/Bubbagum88/QuestEnhancer/actions?query=branch%3Ashell)
-   for the `shell` branch and download the `questshell-r<run>-<commit>`
+   [Actions](https://github.com/Bubbagum88/betta-quest/actions?query=branch%3Amain)
+   for the `main` branch and download the `questshell-r<run>-<commit>`
    artifact (a zip holding the APK).
 2. Install it: `adb install questshell-r<run>-<commit>.apk`, or with SideQuest.
 3. Find **Quest Shell** in the library under Unknown Sources.
@@ -166,8 +172,8 @@ Needs JDK 17 and the Android SDK (platform 34), with `ANDROID_HOME` set or
 Gradle 8.9 itself:
 
 ```
-git clone -b shell https://github.com/Bubbagum88/QuestEnhancer questshell
-cd questshell
+git clone https://github.com/Bubbagum88/betta-quest
+cd betta-quest
 ./gradlew testDebugUnitTest :app:assembleDebug     (gradlew.bat on Windows)
 ```
 
