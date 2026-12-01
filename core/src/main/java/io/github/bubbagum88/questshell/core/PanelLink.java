@@ -29,8 +29,7 @@ import java.io.IOException;
  * <p>For a {@code reprojected} panel Android draws the activity itself, so
  * nothing here draws. We keep the descriptor open in case VrShell expects
  * the socket to stay up, and log what arrives (spec 11, headset check 4).
- * Nothing is sent on the socket: its protocol is not specced. What VrShell
- * sends is drained and logged by {@link PanelSocketLog} (tag Betta/PanelSocket).
+ * The socket itself is {@link PanelSocket} (spec 17, tag Betta/PanelSocket).
  */
 public final class PanelLink {
     private static final String TAG = "Betta/Panel";
@@ -50,7 +49,7 @@ public final class PanelLink {
     private final Messenger ours;
     private final int shellUid;
     private ParcelFileDescriptor descriptor;
-    private PanelSocketLog socketLog;
+    private PanelSocket socket;
     private PanelEnvironment environment;
     private boolean linked;
 
@@ -109,9 +108,9 @@ public final class PanelLink {
 
     /** Closes our end of the socket. Call from onDestroy. */
     public void close() {
-        if (socketLog != null) {
-            socketLog.stop();
-            socketLog = null;
+        if (socket != null) {
+            socket.stop();
+            socket = null;
         }
         if (descriptor != null) {
             try {
@@ -166,18 +165,21 @@ public final class PanelLink {
         }
         data.setClassLoader(Surface.class.getClassLoader());
         Log.i(TAG, "message 2 from uid " + uid + ", keys " + TextUtils.join(",", data.keySet()));
+        // The environment first: the socket needs the panel's size.
+        Bundle env = data.getBundle(KEY_ENVIRONMENT);
+        if (env != null) {
+            environment = PanelEnvironment.from(env);
+            Log.i(TAG, "environment " + TextUtils.join(",", env.keySet()) + " -> " + environment);
+        }
         ParcelFileDescriptor pfd = data.getParcelable(KEY_DESCRIPTOR);
         if (pfd != null) {
             close();
             descriptor = pfd;
             linked = true;
-            socketLog = new PanelSocketLog(pfd);
-            socketLog.start();
-        }
-        Bundle env = data.getBundle(KEY_ENVIRONMENT);
-        if (env != null) {
-            environment = PanelEnvironment.from(env);
-            Log.i(TAG, "environment " + TextUtils.join(",", env.keySet()) + " -> " + environment);
+            int width = environment == null ? 0 : environment.widthPx;
+            int height = environment == null ? 0 : environment.heightPx;
+            socket = new PanelSocket(pfd, width, height);
+            socket.start();
         }
         for (String key : data.keySet()) {
             if (key.startsWith(KEY_SURFACE)) {
