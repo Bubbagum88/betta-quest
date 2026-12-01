@@ -65,6 +65,30 @@ settings, once it has `WRITE_SECURE_SETTINGS`) is Betta's job to undo.
   Its pins and settings go with it.
 - Have adb on port 5555 working before the reboot.
 
+## Preflight result (isaac's Quest 1, 2026-12-01, read-only)
+
+- `ro.control_privapp_permissions=enforce`. A privileged permission from
+  `android` that's missing from the list would stop the boot, which is why
+  the list is generated from the APK.
+- Magisk 30.7 (30700). It reads `skip_mount` and `system/` again after
+  `post-fs-data.sh`, so the safe flag and the mode take effect the same boot.
+- Meta's own permissions are declared by `oculus.platform`, not `android`, so
+  the privapp list doesn't gate them. A priv-app gets every
+  `signature|privileged` one, and any system app gets every
+  `signature|preinstalled` one (`READ_SETTINGS`, `WRITE_SETTINGS`,
+  `MANAGE_LOCKSCREEN`, `RENDER_SYSTEM_UI`...).
+- Every `com.oculus.*` permission Meta's SystemUX asks for (34) is
+  `signature|privileged`, `signature|preinstalled` or `normal`. None is
+  signature-only, so Betta's build in SystemUX's place can hold all of them.
+  The signature-only ones it can't get are `MANAGE_CUSTOM_PIN`,
+  `OBSERVE_PRIVACY_INDICATORS`, `BIND_VR2D_DISPLAY_RESOLVER_SERVICE`,
+  `com.oculus.horizon.permission.ACCESS` and `GUARDIAN_USER_CONTROL`, and
+  SystemUX asks for none of them.
+- Stock SystemUX: uid 10037, no shared user, `/system/priv-app/SystemUX`
+  (with an `oat/` folder, which `.replace` hides too).
+- Betta is installed as a normal app (`/data/app`). It has to be uninstalled
+  before the module is flashed.
+
 ## Known limits
 
 - **Signing key.** CI signs with a debug key that changes every build. A
