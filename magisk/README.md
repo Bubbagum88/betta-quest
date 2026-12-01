@@ -171,6 +171,8 @@ cd E:\Projects\quest1-root-project\tools\platform-tools
   (not yet tried on the headset), or uninstall Betta.
 - With the module installed, the safe flag (`/data/local/tmp/betta-safe`)
   also gives the home back to ShellEnv at the next boot.
-- Not known yet: whether Meta's VrShell panels (dock, Library) still appear
-  without ShellEnv. ShellEnv starts VrShell's home service (spec 32); Betta
-  Home doesn't do that yet. Try `on` only with adb connected.
+- While Betta Home is the home, Meta's VrShell panels (dock, Library,
+  quick settings) are expected NOT to show: ShellEnv hosts them over a
+  private Meta channel that Betta Home doesn't serve (spec 34, from the
+  decomp thread). Betta Home shows Betta's own screen instead. What the
+  Oculus button does then is not known. Try `on` only with adb connected.
