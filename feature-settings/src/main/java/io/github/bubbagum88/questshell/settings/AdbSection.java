@@ -30,6 +30,6 @@ final class AdbSection extends RootSection {
         }));
         box.addView(Ui.text(context, "\nTakes effect at the next restart"
                 + (on ? " (now set to " + s.get("port") + ")." : ".")
-                + "\nThis is a system setting: it stays if Quest Shell is uninstalled."));
+                + "\nThis is a system setting: it stays if Betta is uninstalled."));
     }
 }

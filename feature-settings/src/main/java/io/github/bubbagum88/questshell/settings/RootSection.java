@@ -71,7 +71,7 @@ abstract class RootSection implements SettingsSection {
             String problem = null;
             Map<String, String> status = null;
             if (!Root.available()) {
-                problem = "Needs root. Allow Quest Shell in Magisk's prompt and pick \"Forever\" "
+                problem = "Needs root. Allow Betta in Magisk's prompt and pick \"Forever\" "
                         + "(a \"Once\" grant is lost at reboot), then open this again.";
             } else if (tool() != null && !Root.hasTool(tool())) {
                 problem = missingToolText();

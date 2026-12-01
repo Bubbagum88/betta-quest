@@ -10,7 +10,7 @@
         <activity
             android:name=".WindowLaunch$Phone"
             android:exported="false"
-            android:taskAffinity="io.github.bubbagum88.questshell.window"
+            android:taskAffinity="io.github.bubbagum88.betta.window"
             android:resizeableActivity="true"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:theme="@android:style/Theme.Material.NoActionBar"
@@ -24,7 +24,7 @@
         <activity
             android:name=".WindowLaunch$Small"
             android:exported="false"
-            android:taskAffinity="io.github.bubbagum88.questshell.window"
+            android:taskAffinity="io.github.bubbagum88.betta.window"
             android:resizeableActivity="true"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:theme="@android:style/Theme.Material.NoActionBar"
@@ -38,7 +38,7 @@
         <activity
             android:name=".WindowLaunch$Medium"
             android:exported="false"
-            android:taskAffinity="io.github.bubbagum88.questshell.window"
+            android:taskAffinity="io.github.bubbagum88.betta.window"
             android:resizeableActivity="true"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:theme="@android:style/Theme.Material.NoActionBar"
@@ -52,7 +52,7 @@
         <activity
             android:name=".WindowLaunch$Large"
             android:exported="false"
-            android:taskAffinity="io.github.bubbagum88.questshell.window"
+            android:taskAffinity="io.github.bubbagum88.betta.window"
             android:resizeableActivity="true"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:theme="@android:style/Theme.Material.NoActionBar"
@@ -66,7 +66,7 @@
         <activity
             android:name=".WindowLaunch$Huge"
             android:exported="false"
-            android:taskAffinity="io.github.bubbagum88.questshell.window"
+            android:taskAffinity="io.github.bubbagum88.betta.window"
             android:resizeableActivity="true"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:theme="@android:style/Theme.Material.NoActionBar"
@@ -80,7 +80,7 @@
         <activity
             android:name=".WindowLaunch$Portrait"
             android:exported="false"
-            android:taskAffinity="io.github.bubbagum88.questshell.window"
+            android:taskAffinity="io.github.bubbagum88.betta.window"
             android:resizeableActivity="true"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:theme="@android:style/Theme.Material.NoActionBar"
@@ -94,7 +94,7 @@
         <activity
             android:name=".WindowLaunch$Wide"
             android:exported="false"
-            android:taskAffinity="io.github.bubbagum88.questshell.window"
+            android:taskAffinity="io.github.bubbagum88.betta.window"
             android:resizeableActivity="true"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:theme="@android:style/Theme.Material.NoActionBar"

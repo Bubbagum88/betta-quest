@@ -1,4 +1,4 @@
-name: Build Quest Shell
+name: Build Betta
 
 on:
   push:
@@ -19,12 +19,12 @@ jobs:
           gradle-version: 8.9
       - name: Test and build
         run: gradle --no-daemon testDebugUnitTest :app:assembleDebug
-      # questshell-r<run>-<short commit>.apk; the artifact has the same name.
+      # betta-r<run>-<short commit>.apk; the artifact has the same name.
       - name: Name the APK
         id: name
         run: |
           short=$(echo "${{ github.event.pull_request.head.sha || github.sha }}" | cut -c1-7)
-          name="questshell-r${{ github.run_number }}-$short"
+          name="betta-r${{ github.run_number }}-$short"
           mkdir -p out
           cp app/build/outputs/apk/debug/app-debug.apk "out/$name.apk"
           echo "name=$name" >> "$GITHUB_OUTPUT"

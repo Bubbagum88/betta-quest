@@ -6,9 +6,10 @@ settings and tweaks that [QuestEnhancer](https://github.com/Bubbagum88/QuestEnha
 adds to Meta's own shell today. Modular, community-built, accountless, no
 telemetry.
 
-The app is still called **Quest Shell** for now (package
-`io.github.bubbagum88.questshell`); it will take Betta's name in a later
-release.
+Until 0.11 the app was called **Quest Shell** (package
+`io.github.bubbagum88.questshell`). Betta is a new package
+(`io.github.bubbagum88.betta`): uninstall Betta once, it does not
+update into Betta.
 
 **Status: early preview.** Built and tested by CI only; it has not
 been tried on a headset yet.
@@ -46,7 +47,7 @@ module and Quest 1 fixes) stays in its own repository.
 - **Pins**: long-press an app to pin it. Any number, in your order (Move
   left / Move right).
 - **Recents** in the dock, after the pins: the apps you opened last, from
-  Android's usage history and launches from Quest Shell. 4 by default; pick
+  Android's usage history and launches from Betta. 4 by default; pick
   0 to 8 in the dock. Pinned apps are not repeated. Long-press > Remove
   from recents.
 - **Customize the dock** (Customize button under it): pick a layout (*Row*:
@@ -58,7 +59,7 @@ module and Quest 1 fixes) stays in its own repository.
 - **Hide** and **Rename** (long-press). A hidden app leaves every list
   but the Library's *Hidden* filter, where long-press > Unhide brings it
   back; a pinned app stays in the dock. A renamed app is found by either
-  name; Rename > Own name undoes it. Both are kept in Quest Shell's own
+  name; Rename > Own name undoes it. Both are kept in Betta's own
   storage. The idea comes from Lightning Launcher (see Credits).
 - **Window size** for 2D apps (long-press > Window size): the app's own
   window, or phone, small 4:3, medium, large or huge 16:9, portrait or wide
@@ -69,7 +70,7 @@ module and Quest 1 fixes) stays in its own repository.
   - *Brightness (test)*: writes Android's own brightness setting, to find
     out whether it reaches the Quest 1 panel at all (Meta's slider uses its
     VR runtime). Grant once: `adb shell appops set
-    io.github.bubbagum88.questshell WRITE_SETTINGS allow`.
+    io.github.bubbagum88.betta WRITE_SETTINGS allow`.
   - *Storage*: free space and the 10 biggest apps (with usage access, app
     data and cache count too).
   - *Android settings*: Android's own Developer options, Apps and Date &
@@ -88,7 +89,7 @@ module and Quest 1 fixes) stays in its own repository.
     - *Telemetry*: Meta's own telemetry switches (the managed-device
       telemetry switch, Share additional data, Browser analytics, Crash
       reports), read and set in Meta's preferences store with
-      `oculuspreferences`. Meta's settings, so they stay if Quest Shell is
+      `oculuspreferences`. Meta's settings, so they stay if Betta is
       uninstalled.
 - **Meta's Library** button (stock Quest firmware only) opens Meta's own
   Library. QuestEnhancer can make the dock's Library button open Quest
@@ -102,16 +103,16 @@ module and Quest 1 fixes) stays in its own repository.
 ### Usage access (optional)
 
 Recent-first sorting, "last used", total size and recents from apps opened
-outside Quest Shell need Android's usage
+outside Betta need Android's usage
 access, a permission you grant once. Over adb:
 
 ```
-adb shell appops set io.github.bubbagum88.questshell GET_USAGE_STATS allow
+adb shell appops set io.github.bubbagum88.betta GET_USAGE_STATS allow
 ```
 
 Without it, "recent" means most recently installed or updated, details
 say "needs usage access", and dock recents only count apps opened from
-Quest Shell.
+Betta.
 
 ## What it will do
 
@@ -133,10 +134,10 @@ You need a Quest 1 with developer mode on. Root is not needed for v0.1.
 
 1. Open the latest successful run under
    [Actions](https://github.com/Bubbagum88/betta-quest/actions?query=branch%3Amain)
-   for the `main` branch and download the `questshell-r<run>-<commit>`
+   for the `main` branch and download the `betta-r<run>-<commit>`
    artifact (a zip holding the APK).
-2. Install it: `adb install questshell-r<run>-<commit>.apk`, or with SideQuest.
-3. Find **Quest Shell** in the library under Unknown Sources.
+2. Install it: `adb install betta-r<run>-<commit>.apk`, or with SideQuest.
+3. Find **Betta** in the library under Unknown Sources.
 
 Each CI build is signed with a new debug key, so installing a newer build
 over an older one fails: uninstall the old one first (this clears your pins).

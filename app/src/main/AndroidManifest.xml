@@ -10,7 +10,7 @@
         tools:ignore="ProtectedPermissions" />
 
     <application
-        android:label="Quest Shell"
+        android:label="Betta"
         android:icon="@drawable/ic_launcher"
         android:allowBackup="false"
         android:theme="@android:style/Theme.Material.NoActionBar">

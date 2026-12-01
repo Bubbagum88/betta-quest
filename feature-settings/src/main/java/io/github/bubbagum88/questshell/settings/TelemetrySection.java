@@ -41,6 +41,6 @@ final class TelemetrySection extends RootSection {
         }
         asked = null;
         box.addView(Ui.text(context, "\nMeta's apps may only notice a change after a restart. "
-                + "These are Meta's settings: they stay if Quest Shell is uninstalled."));
+                + "These are Meta's settings: they stay if Betta is uninstalled."));
     }
 }
