@@ -25,14 +25,20 @@ final class PanelPresentation extends Presentation {
     private final Activity activity;
     private final PanelContent.Factory factory;
     private final Runnable onExit;
+    private final AppWindows windows;
     private PanelContent content;
     private TextView clock;
 
-    PanelPresentation(Activity activity, Display display, PanelContent.Factory factory, Runnable onExit) {
+    /** Opens an app in a window inside Home; false: open it the usual way. */
+    interface AppWindows { boolean open(android.content.Intent intent); }
+
+    PanelPresentation(Activity activity, Display display, PanelContent.Factory factory,
+                      Runnable onExit, AppWindows windows) {
         super(activity, display);
         this.activity = activity;
         this.factory = factory;
         this.onExit = onExit;
+        this.windows = windows;
     }
 
     @Override protected void onCreate(Bundle state) {
@@ -59,7 +65,7 @@ final class PanelPresentation extends Presentation {
 
         View body;
         try {
-            content = factory.create(new LaunchContext(getContext(), activity), activity);
+            content = factory.create(new LaunchContext(getContext(), activity, windows), activity);
             body = content.view();
         } catch (RuntimeException e) {
             Log.e(HomeRenderer.TAG, "panel content failed", e);

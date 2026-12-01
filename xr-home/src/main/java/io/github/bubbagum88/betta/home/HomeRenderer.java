@@ -1,6 +1,7 @@
 package io.github.bubbagum88.betta.home;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.graphics.SurfaceTexture;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
@@ -8,44 +9,143 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.Surface;
 
+import java.util.concurrent.ConcurrentLinkedQueue;
+
 /**
- * The render thread. It owns the GL context (made in native code), so the
- * SurfaceTexture that receives the panel's pixels is created and updated
- * here. The panel's views live on the main thread, in a Presentation on a
- * VirtualDisplay this app owns; pointer input is posted to them as touches.
+ * The render thread. It owns the GL context (made in native code), so each
+ * panel's SurfaceTexture is created and updated here. Panel 0 is Betta's own
+ * screen, in a Presentation on a VirtualDisplay this app owns. The others are
+ * app windows: another app's activity on its own VirtualDisplay, launched and
+ * driven through {@link RootClient} (step 3 of the VrShell rewrite plan).
  */
 public final class HomeRenderer extends Thread {
     static final String TAG = "BettaHome";
-    // Same numbers as PANEL_W / PANEL_H in home.c.
-    static final int PANEL_W = 1280, PANEL_H = 800, PANEL_DPI = 160;
+    static final int MAIN_W = 1280, MAIN_H = 800, DPI = 160;
+    static final int APP_W = 1024, APP_H = 640;
+    /** VIRTUAL_DISPLAY_FLAG_DESTROY_CONTENT_ON_REMOVAL (hidden): close the app with its window. */
+    private static final int FLAG_DESTROY_CONTENT_ON_REMOVAL = 1 << 8;
 
     static { System.loadLibrary("bettahome"); }
 
     static native long nativeCreate(Activity activity);
-    static native int nativeTexture(long handle);
-    static native boolean nativeFrame(long handle, float[] stMatrix, float[] out);
+    static native int nativeAddPanel(long handle, int widthPx, int heightPx, float widthM,
+                                     float x, float y, float z, float yaw);
+    static native int nativePanelTexture(long handle, int index);
+    static native void nativeRemovePanel(long handle, int index);
+    static native int nativeMaxPanels();
+    static native boolean nativeFrame(long handle, float[] stMatrices, float[] out);
     static native void nativeRequestExit(long handle);
     static native void nativeDestroy(long handle);
+
+    /** One panel: a surface the native side copies into a quad layer. */
+    private static final class Panel {
+        int index;
+        int width, height;
+        SurfaceTexture texture;
+        Surface surface;
+        VirtualDisplay display;
+        PanelPresentation presentation;   // Betta's screen only
+        String app;                       // app windows: the component shown
+    }
 
     private final Activity activity;
     private final PanelContent.Factory content;
     private final Handler main = new Handler(Looper.getMainLooper());
+    private final ConcurrentLinkedQueue<Runnable> glTasks = new ConcurrentLinkedQueue<>();
+    private final RootClient root;
     private volatile boolean stopping;
     private volatile long handle;
+    private Panel[] panels;
 
     public HomeRenderer(Activity activity, PanelContent.Factory content) {
         super("BettaHomeRender");
         this.activity = activity;
         this.content = content;
+        this.root = new RootClient(activity);
     }
 
     /** Ends the session and waits (up to 3 s) for the thread to finish. */
     public void stopAndJoin() {
         stopping = true;
         try { join(3000); } catch (InterruptedException ignored) { }
+    }
+
+    /**
+     * Opens an app in a window inside Home. Main thread. Returns false when
+     * Home can't (no root, no free panel); the caller then opens it the usual
+     * way, as a VrShell window.
+     */
+    boolean openAppWindow(Intent intent) {
+        if (intent.getComponent() == null || handle == 0) return false;
+        if (isVrApp(intent.getComponent().getPackageName())) return false;  // it takes the view itself
+        if (!root.ensureStarted()) return false;
+        String component = intent.getComponent().flattenToShortString();
+        glTasks.add(() -> {
+            int count = 0;
+            for (Panel p : panels) if (p != null && p.app != null) count++;
+            // App windows around the user: right, left, further right, further left...
+            int side = count % 2 == 0 ? -1 : 1;
+            float yaw = side * (float) Math.toRadians(40 + 35 * (count / 2));
+            float r = 1.9f;
+            Panel p = addPanel(APP_W, APP_H, 1.3f, (float) (-Math.sin(yaw) * r), 1.4f,
+                    (float) (-Math.cos(yaw) * r), yaw);
+            if (p == null) {
+                main.post(() -> activity.startActivity(intent));
+                return;
+            }
+            p.app = component;
+            DisplayManager dm = activity.getSystemService(DisplayManager.class);
+            p.display = dm.createVirtualDisplay("BettaHomeApp" + p.index, APP_W, APP_H, DPI,
+                    p.surface, FLAG_DESTROY_CONTENT_ON_REMOVAL);
+            int displayId = p.display.getDisplay().getDisplayId();
+            Log.i(TAG, "app window " + p.index + " on display " + displayId + ": " + component);
+            root.launch(displayId, component, ok -> {
+                if (!ok) {
+                    Log.w(TAG, "root launch failed; opening as a VrShell window instead");
+                    glTasks.add(() -> closePanel(p));
+                    main.post(() -> activity.startActivity(intent));
+                }
+            });
+        });
+        return true;
+    }
+
+    private boolean isVrApp(String pkg) {
+        Intent vr = new Intent(Intent.ACTION_MAIN).addCategory("com.oculus.intent.category.VR").setPackage(pkg);
+        return !activity.getPackageManager().queryIntentActivities(vr, 0).isEmpty();
+    }
+
+    private Panel addPanel(int w, int h, float widthM, float x, float y, float z, float yaw) {
+        int index = nativeAddPanel(handle, w, h, widthM, x, y, z, yaw);
+        if (index < 0) return null;
+        Panel p = new Panel();
+        p.index = index;
+        p.width = w;
+        p.height = h;
+        p.texture = new SurfaceTexture(nativePanelTexture(handle, index));
+        p.texture.setDefaultBufferSize(w, h);
+        p.surface = new Surface(p.texture);
+        panels[index] = p;
+        return p;
+    }
+
+    private void closePanel(Panel p) {
+        panels[p.index] = null;
+        nativeRemovePanel(handle, p.index);
+        VirtualDisplay display = p.display;
+        main.post(() -> {
+            if (p.presentation != null) {
+                p.presentation.dismiss();
+                p.presentation.destroyContent();
+            }
+            if (display != null) display.release();
+            p.surface.release();
+        });
+        p.texture.release();
     }
 
     @Override public void run() {
@@ -55,62 +155,91 @@ public final class HomeRenderer extends Thread {
             main.post(activity::finish);
             return;
         }
-        SurfaceTexture texture = new SurfaceTexture(nativeTexture(handle));
-        texture.setDefaultBufferSize(PANEL_W, PANEL_H);
-        Surface surface = new Surface(texture);
+        int max = nativeMaxPanels();
+        panels = new Panel[max];
+        Panel home = addPanel(MAIN_W, MAIN_H, 1.6f, 0, 1.4f, -1.8f, 0);
+        if (home == null) {
+            Log.e(TAG, "no panel for Betta's screen");
+            nativeDestroy(handle);
+            handle = 0;
+            main.post(activity::finish);
+            return;
+        }
         DisplayManager dm = activity.getSystemService(DisplayManager.class);
         // Flags 0: a private display that shows only this app's own windows.
-        VirtualDisplay display = dm.createVirtualDisplay("BettaHomePanel", PANEL_W, PANEL_H,
-                PANEL_DPI, surface, 0);
-        PanelPresentation[] panel = new PanelPresentation[1];
+        home.display = dm.createVirtualDisplay("BettaHomePanel", MAIN_W, MAIN_H, DPI, home.surface, 0);
         main.post(() -> {
-            panel[0] = new PanelPresentation(activity, display.getDisplay(), content, () -> {
-                if (handle != 0) nativeRequestExit(handle);
-            });
-            panel[0].show();
+            home.presentation = new PanelPresentation(activity, home.display.getDisplay(), content,
+                    () -> { if (handle != 0) nativeRequestExit(handle); }, this::openAppWindow);
+            home.presentation.show();
         });
 
-        float[] st = new float[16];
-        float[] out = new float[4];
-        boolean wasDown = false;
+        float[] st = new float[16 * max];
+        float[] identity = new float[16];
+        android.opengl.Matrix.setIdentityM(identity, 0);
+        float[] out = new float[5];
+        int downPanel = -1;
         long downTime = 0;
         boolean exitAsked = false;
         while (true) {
+            Runnable task;
+            while ((task = glTasks.poll()) != null) task.run();
             if (stopping && !exitAsked) { nativeRequestExit(handle); exitAsked = true; }
-            texture.updateTexImage();
-            texture.getTransformMatrix(st);
+            for (int i = 0; i < max; i++) {
+                Panel p = panels[i];
+                if (p == null) { System.arraycopy(identity, 0, st, 16 * i, 16); continue; }
+                p.texture.updateTexImage();
+                float[] m = new float[16];
+                p.texture.getTransformMatrix(m);
+                System.arraycopy(m, 0, st, 16 * i, 16);
+            }
             if (!nativeFrame(handle, st, out)) break;
-            boolean hit = out[0] > 0.5f, down = hit && out[3] > 0.5f;
-            float x = out[1] * PANEL_W, y = out[2] * PANEL_H;
-            int action = -1;
-            if (down && !wasDown) { action = MotionEvent.ACTION_DOWN; downTime = SystemClock.uptimeMillis(); }
-            else if (down) action = MotionEvent.ACTION_MOVE;
-            else if (wasDown) action = hit ? MotionEvent.ACTION_UP : MotionEvent.ACTION_CANCEL;
-            wasDown = down;
-            if (action >= 0) {
-                MotionEvent ev = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x, y, 0);
-                main.post(() -> {
-                    if (panel[0] != null) panel[0].dispatchTouch(ev);
-                    ev.recycle();
-                });
+
+            int hit = (int) out[0];
+            boolean down = hit >= 0 && out[3] > 0.5f;
+            if (downPanel >= 0 && panels[downPanel] == null) downPanel = -1;  // closed while held
+            // A press stays with the panel it started on.
+            int target = downPanel >= 0 ? downPanel : hit;
+            Panel p = target >= 0 ? panels[target] : null;
+            if (p != null) {
+                float x = out[1] * p.width, y = out[2] * p.height;
+                int action = -1;
+                if (down && downPanel < 0) {
+                    action = MotionEvent.ACTION_DOWN;
+                    downTime = SystemClock.uptimeMillis();
+                    downPanel = target;
+                } else if (down && hit == downPanel) {
+                    action = MotionEvent.ACTION_MOVE;
+                } else if (downPanel >= 0) {
+                    action = hit == downPanel ? MotionEvent.ACTION_UP : MotionEvent.ACTION_CANCEL;
+                    downPanel = -1;
+                }
+                if (action >= 0) touch(p, action, x, y, downTime);
             }
-            if (stopping && exitAsked) {
-                // The runtime ends the session through events; nativeFrame
-                // returns false when it has.
-                SystemClock.sleep(1);
-            }
+            if (out[4] > 0.5f && hit >= 0 && panels[hit] != null) back(panels[hit]);
+            if (stopping && exitAsked) SystemClock.sleep(1);
         }
-        main.post(() -> {
-            if (panel[0] != null) {
-                panel[0].dismiss();
-                panel[0].destroyContent();
-            }
-            display.release();
-            surface.release();
-            activity.finish();
-        });
-        texture.release();
+        for (Panel p : panels) if (p != null) closePanel(p);
+        root.close();
+        main.post(activity::finish);
         nativeDestroy(handle);
         handle = 0;
+    }
+
+    private void touch(Panel p, int action, float x, float y, long downTime) {
+        if (p.app != null) {
+            root.touch(p.display.getDisplay().getDisplayId(), action, x, y, downTime);
+            return;
+        }
+        MotionEvent ev = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x, y, 0);
+        main.post(() -> {
+            if (p.presentation != null) p.presentation.dispatchTouch(ev);
+            ev.recycle();
+        });
+    }
+
+    /** B / Y on a panel: Back in an app window, nothing on Betta's screen yet. */
+    private void back(Panel p) {
+        if (p.app != null) root.key(p.display.getDisplay().getDisplayId(), KeyEvent.KEYCODE_BACK);
     }
 }

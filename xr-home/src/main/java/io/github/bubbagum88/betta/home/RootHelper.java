@@ -1,0 +1,138 @@
+package io.github.bubbagum88.betta.home;
+
+import android.net.LocalServerSocket;
+import android.net.LocalSocket;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.view.InputDevice;
+import android.view.InputEvent;
+import android.view.KeyCharacterMap;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
+
+/**
+ * Betta Home's root helper (VrShell rewrite plan, step 3). Not part of the
+ * app's process: Betta starts it with
+ * {@code su -c "CLASSPATH=<Betta's APK> app_process /system/bin <this class> <uid> <name>"}.
+ * Launching another app onto Home's own display needs INTERNAL_SYSTEM_WINDOW
+ * and pointing into it needs INJECT_EVENTS, both signature-only (AOSP 10).
+ *
+ * <p>Safety: it listens on one abstract socket with a random name, serves
+ * one connection, refuses any peer whose uid isn't Betta's, takes only the
+ * three commands below, and exits when that connection closes or none comes
+ * within 30 s. It writes no files, so uninstalling Betta leaves nothing.
+ *
+ * <pre>
+ * launch DISPLAY COMPONENT              am start --display DISPLAY -n COMPONENT
+ * touch DISPLAY ACTION X Y DOWNTIME     one MotionEvent on DISPLAY
+ * key DISPLAY KEYCODE                   key down + up on DISPLAY
+ * </pre>
+ */
+public final class RootHelper {
+    private RootHelper() {}
+
+    public static void main(String[] args) throws Exception {
+        if (args.length != 2) { System.err.println("usage: RootHelper UID NAME"); System.exit(2); }
+        int allowedUid = Integer.parseInt(args[0]);
+        if (Looper.myLooper() == null) Looper.prepare();
+        LocalServerSocket server = new LocalServerSocket(args[1]);
+        Thread watchdog = new Thread(() -> { SystemClock.sleep(30_000); System.exit(3); });
+        watchdog.setDaemon(true);
+        watchdog.start();
+        LocalSocket client = server.accept();
+        server.close();   // one client only
+        if (client.getPeerCredentials().getUid() != allowedUid) {
+            System.err.println("refused uid " + client.getPeerCredentials().getUid());
+            System.exit(4);
+        }
+        Injector injector = new Injector();
+        BufferedReader in = new BufferedReader(new InputStreamReader(client.getInputStream(), StandardCharsets.UTF_8));
+        OutputStream out = client.getOutputStream();
+        String line;
+        // The watchdog only guards the wait for a client; from here, EOF ends us.
+        while ((line = in.readLine()) != null) {
+            String answer;
+            try {
+                answer = handle(line.trim().split(" "), injector);
+            } catch (Exception e) {
+                answer = "err " + e;
+            }
+            out.write((answer.replace('\n', ' ') + "\n").getBytes(StandardCharsets.UTF_8));
+            out.flush();
+        }
+        System.exit(0);
+    }
+
+    private static String handle(String[] a, Injector injector) throws Exception {
+        switch (a[0]) {
+            case "launch": {
+                int display = Integer.parseInt(a[1]);
+                String component = a[2];
+                if (!component.matches("[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+")) return "err bad component";
+                Process p = new ProcessBuilder("am", "start", "--display", String.valueOf(display),
+                        "-n", component, "-f", "0x10000000").redirectErrorStream(true).start();
+                String text = new String(readAll(p), StandardCharsets.UTF_8);
+                int code = p.waitFor();
+                return (code == 0 && !text.contains("Error") ? "ok " : "err ") + text.trim();
+            }
+            case "touch": {
+                int display = Integer.parseInt(a[1]);
+                int action = Integer.parseInt(a[2]);
+                float x = Float.parseFloat(a[3]), y = Float.parseFloat(a[4]);
+                long downTime = Long.parseLong(a[5]);
+                MotionEvent ev = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x, y, 0);
+                ev.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+                boolean ok = injector.inject(ev, display);
+                ev.recycle();
+                return ok ? "ok" : "err inject";
+            }
+            case "key": {
+                int display = Integer.parseInt(a[1]);
+                int code = Integer.parseInt(a[2]);
+                long now = SystemClock.uptimeMillis();
+                boolean ok = true;
+                for (int action : new int[] {KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP}) {
+                    KeyEvent ev = new KeyEvent(now, now, action, code, 0, 0,
+                            KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_KEYBOARD);
+                    ok &= injector.inject(ev, display);
+                }
+                return ok ? "ok" : "err inject";
+            }
+            default:
+                return "err unknown command";
+        }
+    }
+
+    private static byte[] readAll(Process p) throws Exception {
+        java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[4096];
+        int n;
+        while ((n = p.getInputStream().read(buf)) > 0) b.write(buf, 0, n);
+        return b.toByteArray();
+    }
+
+    /** InputManager.injectInputEvent and InputEvent.setDisplayId: hidden APIs, AOSP 10. */
+    private static final class Injector {
+        private final Object inputManager;
+        private final Method inject;
+        private final Method setDisplayId;
+
+        Injector() throws Exception {
+            Class<?> im = Class.forName("android.hardware.input.InputManager");
+            inputManager = im.getMethod("getInstance").invoke(null);
+            inject = im.getMethod("injectInputEvent", InputEvent.class, int.class);
+            setDisplayId = InputEvent.class.getMethod("setDisplayId", int.class);
+        }
+
+        boolean inject(InputEvent ev, int display) throws Exception {
+            setDisplayId.invoke(ev, display);
+            return (Boolean) inject.invoke(inputManager, ev, 0);  // 0: don't wait
+        }
+    }
+}

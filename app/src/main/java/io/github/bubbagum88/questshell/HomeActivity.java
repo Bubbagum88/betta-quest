@@ -20,7 +20,9 @@ public class HomeActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         renderer = new HomeRenderer(this, (ui, activity) -> {
-            ShellScreen screen = new ShellScreen(ui, activity, Features.create());
+            // ui as the launcher too: its startActivity opens apps in
+            // windows inside Home when it can (see LaunchContext).
+            ShellScreen screen = new ShellScreen(ui, ui, Features.create());
             return new PanelContent() {
                 @Override public android.view.View view() { return screen.view(); }
                 @Override public void onShow() { screen.onShow(); }

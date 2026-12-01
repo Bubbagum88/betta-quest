@@ -40,11 +40,9 @@
         if (XR_FAILED(r_)) { LOGE("%s failed: %d", #call, r_); goto fail; } \
     } while (0)
 
-// The panel, in pixels and metres. Java uses the same pixel size.
-#define PANEL_W 1280
-#define PANEL_H 800
-#define PANEL_M_W 1.6f
-#define PANEL_M_H (PANEL_M_W * PANEL_H / PANEL_W)
+// Panels: Betta's screen (index 0) and app windows. Java owns their
+// surfaces and decides their sizes and places.
+#define MAX_PANELS 8
 
 enum { HAND_LEFT, HAND_RIGHT, HANDS };
 
@@ -56,6 +54,14 @@ typedef struct {
 } Chain;
 
 typedef struct {
+    bool used;
+    Chain chain;
+    GLuint texture;          // the OES texture Java's SurfaceTexture fills
+    XrPosef pose;            // centre, in the app space; faces +z locally
+    float widthM, heightM;   // size in metres
+} Panel;
+
+typedef struct {
     // OpenXR
     XrInstance instance;
     XrSystemId system;
@@ -64,24 +70,26 @@ typedef struct {
     bool stage;
     XrSpace aim[HANDS];
     XrActionSet actions;
-    XrAction aimAction, selectAction;
+    XrAction aimAction, selectAction, backAction;
     XrPath handPath[HANDS];
     XrSessionState state;
     bool running, exitRequested, quit;
     uint32_t viewCount;
     XrViewConfigurationView configViews[2];
-    Chain eye[2], panel;
+    Chain eye[2];
+    int64_t format;
+    Panel panels[MAX_PANELS];
     // EGL / GL
     EGLDisplay display;
     EGLContext context;
     EGLSurface pbuffer;
-    GLuint oesTexture;
     GLuint lineProgram, panelProgram, vbo;
     // Pointer
     int activeHand;
-    bool hit, pressed;
+    int hitPanel;            // -1: the pointer is on no panel
+    bool pressed;
+    bool back;               // B or Y went down this frame
     float u, v;
-    XrPosef panelPose;
 } Home;
 
 // ---- small maths --------------------------------------------------------
@@ -193,11 +201,12 @@ static const char *kPanelFs =
     "uniform samplerExternalOES tex;\n"
     "uniform mat4 stMatrix;\n"
     "uniform vec3 cursor;\n"  // u, v (top-left origin), visible
+    "uniform vec2 size;\n"    // the panel in pixels
     "in vec2 uv; out vec4 o;\n"
     "void main(){\n"
     "  vec2 t = (stMatrix * vec4(uv, 0.0, 1.0)).xy;\n"
     "  vec4 c = texture(tex, t);\n"
-    "  vec2 d = (vec2(uv.x, 1.0 - uv.y) - cursor.xy) * vec2(" "1280.0, 800.0);\n"
+    "  vec2 d = (vec2(uv.x, 1.0 - uv.y) - cursor.xy) * size;\n"
     "  float r = length(d);\n"
     "  if (cursor.z > 0.5 && r < 9.0) c = (r < 6.0) ? vec4(1.0) : vec4(0.1, 0.4, 1.0, 1.0);\n"
     "  o = vec4(c.rgb, 1.0);\n"
@@ -223,12 +232,6 @@ static bool gl_setup(Home *h) {
     h->lineProgram = program(kLineVs, kLineFs);
     h->panelProgram = program(kPanelVs, kPanelFs);
     glGenBuffers(1, &h->vbo);
-    glGenTextures(1, &h->oesTexture);
-    glBindTexture(GL_TEXTURE_EXTERNAL_OES, h->oesTexture);
-    glTexParameteri(GL_TEXTURE_EXTERNAL_OES, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_EXTERNAL_OES, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_EXTERNAL_OES, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_EXTERNAL_OES, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     return true;
 }
 
@@ -297,6 +300,9 @@ static bool actions_setup(Home *h) {
     strcpy(ai.actionName, "select");
     strcpy(ai.localizedActionName, "Select");
     if (XR_FAILED(xrCreateAction(h->actions, &ai, &h->selectAction))) return false;
+    strcpy(ai.actionName, "back");
+    strcpy(ai.localizedActionName, "Back");
+    if (XR_FAILED(xrCreateAction(h->actions, &ai, &h->backAction))) return false;
 
     // Touch controllers (Quest 1), plus the generic profile so any runtime works.
     struct { const char *profile, *select; } profiles[] = {
@@ -317,8 +323,21 @@ static bool actions_setup(Home *h) {
         }
         XrInteractionProfileSuggestedBinding sb = {XR_TYPE_INTERACTION_PROFILE_SUGGESTED_BINDING};
         xrStringToPath(h->instance, profiles[p].profile, &sb.interactionProfile);
-        sb.suggestedBindings = b;
-        sb.countSuggestedBindings = 4;
+        // Back: B (right) and Y (left) on Touch; the simple profile's menu button.
+        XrActionSuggestedBinding all[6];
+        memcpy(all, b, sizeof b);
+        uint32_t count = 4;
+        if (p == 0) {
+            all[count].action = h->backAction;
+            xrStringToPath(h->instance, "/user/hand/right/input/b/click", &all[count++].binding);
+            all[count].action = h->backAction;
+            xrStringToPath(h->instance, "/user/hand/left/input/y/click", &all[count++].binding);
+        } else {
+            all[count].action = h->backAction;
+            xrStringToPath(h->instance, "/user/hand/left/input/menu/click", &all[count++].binding);
+        }
+        sb.suggestedBindings = all;
+        sb.countSuggestedBindings = count;
         XrResult r = xrSuggestInteractionProfileBindings(h->instance, &sb);
         LOGI("bindings %s: %d", profiles[p].profile, r);
     }
@@ -401,8 +420,6 @@ static Home *home_create(JNIEnv *env, jobject activity) {
         CHECK(xrCreateReferenceSpace(h->session, &rs, &h->space));
     }
     LOGI("reference space %s", h->stage ? "STAGE" : "LOCAL");
-    h->panelPose.orientation.w = 1;
-    h->panelPose.position = (XrVector3f){0, h->stage ? 1.4f : -0.2f, -1.8f};
 
     if (!actions_setup(h)) { LOGE("actions"); goto fail; }
 
@@ -410,14 +427,14 @@ static Home *home_create(JNIEnv *env, jobject activity) {
     CHECK(xrEnumerateViewConfigurationViews(h->instance, h->system,
                                             XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO, 2,
                                             &h->viewCount, h->configViews));
-    int64_t format = pick_format(h);
+    h->format = pick_format(h);
+    h->hitPanel = -1;
     for (uint32_t i = 0; i < h->viewCount; i++)
         if (!chain_create(h, &h->eye[i], h->configViews[i].recommendedImageRectWidth,
-                          h->configViews[i].recommendedImageRectHeight, format))
+                          h->configViews[i].recommendedImageRectHeight, h->format))
             goto fail;
-    if (!chain_create(h, &h->panel, PANEL_W, PANEL_H, format)) goto fail;
     LOGI("ready: %u views %ux%u, format 0x%llx", h->viewCount, h->eye[0].width,
-         h->eye[0].height, (long long)format);
+         h->eye[0].height, (long long)h->format);
     return h;
 fail:
     // The process ends when the activity finishes; the runtime cleans up
@@ -454,20 +471,79 @@ static void poll_events(Home *h) {
     }
 }
 
-// Ray from a hand's aim pose against the panel's plane (facing +z).
-static bool ray_panel(Home *h, XrPosef aim, float *u, float *v, XrVector3f *hitPoint) {
+static XrQuaternionf qconj(XrQuaternionf q) { return (XrQuaternionf){-q.x, -q.y, -q.z, q.w}; }
+
+// Ray from a hand's aim pose against every panel; the nearest hit wins.
+// Each panel faces +z in its own frame. Returns the panel's index or -1.
+static int ray_panels(Home *h, XrPosef aim, float *u, float *v, XrVector3f *hitPoint) {
     XrVector3f d = qrot(aim.orientation, (XrVector3f){0, 0, -1});
-    XrVector3f c = h->panelPose.position;
-    if (d.z > -1e-4f) return false;
-    float t = (c.z - aim.position.z) / d.z;
-    if (t <= 0) return false;
-    XrVector3f p = {aim.position.x + d.x * t, aim.position.y + d.y * t, c.z};
-    float uu = (p.x - c.x) / PANEL_M_W + 0.5f, vv = 0.5f - (p.y - c.y) / PANEL_M_H;
-    if (uu < 0 || uu > 1 || vv < 0 || vv > 1) return false;
-    *u = uu;
-    *v = vv;
-    *hitPoint = p;
-    return true;
+    int best = -1;
+    float bestT = 1e9f;
+    for (int i = 0; i < MAX_PANELS; i++) {
+        Panel *p = &h->panels[i];
+        if (!p->used) continue;
+        XrQuaternionf inv = qconj(p->pose.orientation);
+        XrVector3f rel = {aim.position.x - p->pose.position.x, aim.position.y - p->pose.position.y,
+                          aim.position.z - p->pose.position.z};
+        XrVector3f o = qrot(inv, rel), dl = qrot(inv, d);
+        if (dl.z > -1e-4f) continue;  // pointing away from the panel's face
+        float t = -o.z / dl.z;
+        if (t <= 0 || t >= bestT) continue;
+        float x = o.x + dl.x * t, y = o.y + dl.y * t;
+        float uu = x / p->widthM + 0.5f, vv = 0.5f - y / p->heightM;
+        if (uu < 0 || uu > 1 || vv < 0 || vv > 1) continue;
+        best = i;
+        bestT = t;
+        *u = uu;
+        *v = vv;
+        *hitPoint = (XrVector3f){aim.position.x + d.x * t, aim.position.y + d.y * t,
+                                 aim.position.z + d.z * t};
+    }
+    return best;
+}
+
+static int panel_add(Home *h, uint32_t wPx, uint32_t hPx, float widthM, XrVector3f pos, float yaw) {
+    for (int i = 0; i < MAX_PANELS; i++) {
+        Panel *p = &h->panels[i];
+        if (p->used) continue;
+        memset(p, 0, sizeof *p);
+        if (!chain_create(h, &p->chain, wPx, hPx, h->format)) return -1;
+        glGenTextures(1, &p->texture);
+        glBindTexture(GL_TEXTURE_EXTERNAL_OES, p->texture);
+        glTexParameteri(GL_TEXTURE_EXTERNAL_OES, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_EXTERNAL_OES, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_EXTERNAL_OES, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_EXTERNAL_OES, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        p->widthM = widthM;
+        p->heightM = widthM * (float)hPx / (float)wPx;
+        // Panels are given relative to a standing user's eyes; LOCAL space
+        // has its origin at the head, so drop them by a guessed eye height.
+        if (!h->stage) pos.y -= 1.6f;
+        p->pose.position = pos;
+        p->pose.orientation = (XrQuaternionf){0, sinf(yaw / 2), 0, cosf(yaw / 2)};
+        p->used = true;
+        LOGI("panel %d: %ux%u px, %.2f m wide", i, wPx, hPx, widthM);
+        return i;
+    }
+    LOGE("no free panel");
+    return -1;
+}
+
+static void chain_destroy(Chain *c) {
+    if (c->fbos) glDeleteFramebuffers((GLsizei)c->count, c->fbos);
+    if (c->handle) xrDestroySwapchain(c->handle);
+    free(c->images);
+    free(c->fbos);
+    memset(c, 0, sizeof *c);
+}
+
+static void panel_remove(Home *h, int i) {
+    if (i < 0 || i >= MAX_PANELS || !h->panels[i].used) return;
+    Panel *p = &h->panels[i];
+    chain_destroy(&p->chain);
+    glDeleteTextures(1, &p->texture);
+    memset(p, 0, sizeof *p);
+    if (h->hitPanel == i) h->hitPanel = -1;
 }
 
 typedef struct { float x, y, z, r, g, b, a; } Vertex;
@@ -490,7 +566,7 @@ static int build_lines(Home *h, Vertex *out, int max, const XrPosef *aim, const 
         XrVector3f o = aim[hand].position;
         XrVector3f d = qrot(aim[hand].orientation, (XrVector3f){0, 0, -1});
         bool active = hand == h->activeHand;
-        XrVector3f e = (active && h->hit) ? hitPoint
+        XrVector3f e = (active && h->hitPanel >= 0) ? hitPoint
                                           : (XrVector3f){o.x + d.x * 3, o.y + d.y * 3, o.z + d.z * 3};
         float a = active ? 0.9f : 0.3f;
         out[n++] = (Vertex){o.x, o.y, o.z, 0.6f, 0.8f, 1.0f, a};
@@ -517,7 +593,7 @@ static void release(Chain *c) {
     xrReleaseSwapchainImage(c->handle, &ri);
 }
 
-static void frame(Home *h, const float *stMatrix) {
+static void frame(Home *h, const float *stMatrices) {
     XrFrameWaitInfo fwi = {XR_TYPE_FRAME_WAIT_INFO};
     XrFrameState fs = {XR_TYPE_FRAME_STATE};
     if (XR_FAILED(xrWaitFrame(h->session, &fwi, &fs))) return;
@@ -550,16 +626,24 @@ static void frame(Home *h, const float *stMatrix) {
             aimValid[hand] = true;
         }
     }
+    {
+        XrActionStateGetInfo gi = {XR_TYPE_ACTION_STATE_GET_INFO};
+        gi.action = h->backAction;
+        XrActionStateBoolean b = {XR_TYPE_ACTION_STATE_BOOLEAN};
+        h->back = XR_SUCCEEDED(xrGetActionStateBoolean(h->session, &gi, &b)) && b.isActive &&
+                  b.changedSinceLastSync && b.currentState;
+    }
     XrVector3f hitPoint = {0, 0, 0};
-    h->hit = aimValid[h->activeHand] &&
-             ray_panel(h, aim[h->activeHand], &h->u, &h->v, &hitPoint);
-    if (!h->hit) h->pressed = false;
+    h->hitPanel = aimValid[h->activeHand]
+                      ? ray_panels(h, aim[h->activeHand], &h->u, &h->v, &hitPoint)
+                      : -1;
+    if (h->hitPanel < 0) h->pressed = false;
 
-    const XrCompositionLayerBaseHeader *layers[2];
+    const XrCompositionLayerBaseHeader *layers[1 + MAX_PANELS];
     uint32_t layerCount = 0;
     XrCompositionLayerProjection proj = {XR_TYPE_COMPOSITION_LAYER_PROJECTION};
     XrCompositionLayerProjectionView pv[2];
-    XrCompositionLayerQuad quad = {XR_TYPE_COMPOSITION_LAYER_QUAD};
+    XrCompositionLayerQuad quads[MAX_PANELS];
 
     if (fs.shouldRender) {
         XrViewLocateInfo vli = {XR_TYPE_VIEW_LOCATE_INFO};
@@ -607,24 +691,35 @@ static void frame(Home *h, const float *stMatrix) {
         proj.views = pv;
         layers[layerCount++] = (const XrCompositionLayerBaseHeader *)&proj;
 
-        // The panel: copy Betta's views and draw the cursor on top.
-        acquire(&h->panel);
+        // The panels: copy each surface into its quad layer's image and
+        // draw the cursor on the one the pointer is on.
         glUseProgram(h->panelProgram);
         glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_EXTERNAL_OES, h->oesTexture);
         glUniform1i(glGetUniformLocation(h->panelProgram, "tex"), 0);
-        glUniformMatrix4fv(glGetUniformLocation(h->panelProgram, "stMatrix"), 1, GL_FALSE, stMatrix);
-        glUniform3f(glGetUniformLocation(h->panelProgram, "cursor"), h->u, h->v, h->hit ? 1.0f : 0.0f);
-        glDrawArrays(GL_TRIANGLES, 0, 3);
-        release(&h->panel);
-        quad.space = h->space;
-        quad.eyeVisibility = XR_EYE_VISIBILITY_BOTH;
-        quad.subImage.swapchain = h->panel.handle;
-        quad.subImage.imageRect.extent.width = PANEL_W;
-        quad.subImage.imageRect.extent.height = PANEL_H;
-        quad.pose = h->panelPose;
-        quad.size = (XrExtent2Df){PANEL_M_W, PANEL_M_H};
-        layers[layerCount++] = (const XrCompositionLayerBaseHeader *)&quad;
+        for (int i = 0; i < MAX_PANELS; i++) {
+            Panel *p = &h->panels[i];
+            if (!p->used) continue;
+            acquire(&p->chain);
+            glBindTexture(GL_TEXTURE_EXTERNAL_OES, p->texture);
+            glUniformMatrix4fv(glGetUniformLocation(h->panelProgram, "stMatrix"), 1, GL_FALSE,
+                               stMatrices + 16 * i);
+            glUniform2f(glGetUniformLocation(h->panelProgram, "size"), (float)p->chain.width,
+                        (float)p->chain.height);
+            glUniform3f(glGetUniformLocation(h->panelProgram, "cursor"), h->u, h->v,
+                        h->hitPanel == i ? 1.0f : 0.0f);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+            release(&p->chain);
+            XrCompositionLayerQuad *q = &quads[i];
+            *q = (XrCompositionLayerQuad){XR_TYPE_COMPOSITION_LAYER_QUAD};
+            q->space = h->space;
+            q->eyeVisibility = XR_EYE_VISIBILITY_BOTH;
+            q->subImage.swapchain = p->chain.handle;
+            q->subImage.imageRect.extent.width = (int32_t)p->chain.width;
+            q->subImage.imageRect.extent.height = (int32_t)p->chain.height;
+            q->pose = p->pose;
+            q->size = (XrExtent2Df){p->widthM, p->heightM};
+            layers[layerCount++] = (const XrCompositionLayerBaseHeader *)q;
+        }
     }
 
     XrFrameEndInfo fei = {XR_TYPE_FRAME_END_INFO};
@@ -644,15 +739,39 @@ JNIEXPORT jlong JNICALL JNI(nativeCreate)(JNIEnv *env, jclass cls, jobject activ
     return (jlong)(intptr_t)home_create(env, activity);
 }
 
-JNIEXPORT jint JNICALL JNI(nativeTexture)(JNIEnv *env, jclass cls, jlong handle) {
+// Adds a panel (render thread, between frames). Position in metres, in
+// front of a standing user (y = eye height 1.6 m is level with the eyes),
+// turned by yaw radians. Returns its index, or -1.
+JNIEXPORT jint JNICALL JNI(nativeAddPanel)(JNIEnv *env, jclass cls, jlong handle, jint widthPx,
+                                           jint heightPx, jfloat widthM, jfloat x, jfloat y,
+                                           jfloat z, jfloat yaw) {
     (void)env; (void)cls;
-    return (jint)((Home *)(intptr_t)handle)->oesTexture;
+    return panel_add((Home *)(intptr_t)handle, (uint32_t)widthPx, (uint32_t)heightPx, widthM,
+                     (XrVector3f){x, y, z}, yaw);
 }
 
-// One step: events, then a frame if the session runs. out = {hit, u, v,
-// pressed}. Returns false when the app should close.
+JNIEXPORT jint JNICALL JNI(nativePanelTexture)(JNIEnv *env, jclass cls, jlong handle, jint index) {
+    (void)env; (void)cls;
+    Home *h = (Home *)(intptr_t)handle;
+    if (index < 0 || index >= MAX_PANELS || !h->panels[index].used) return 0;
+    return (jint)h->panels[index].texture;
+}
+
+JNIEXPORT void JNICALL JNI(nativeRemovePanel)(JNIEnv *env, jclass cls, jlong handle, jint index) {
+    (void)env; (void)cls;
+    panel_remove((Home *)(intptr_t)handle, index);
+}
+
+JNIEXPORT jint JNICALL JNI(nativeMaxPanels)(JNIEnv *env, jclass cls) {
+    (void)env; (void)cls;
+    return MAX_PANELS;
+}
+
+// One step: events, then a frame if the session runs. stMatrices holds 16
+// floats per panel slot. out = {panel or -1, u, v, pressed, back}. Returns false
+// when the app should close.
 JNIEXPORT jboolean JNICALL JNI(nativeFrame)(JNIEnv *env, jclass cls, jlong handle,
-                                            jfloatArray stMatrix, jfloatArray out) {
+                                            jfloatArray stMatrices, jfloatArray out) {
     (void)cls;
     Home *h = (Home *)(intptr_t)handle;
     poll_events(h);
@@ -662,14 +781,15 @@ JNIEXPORT jboolean JNICALL JNI(nativeFrame)(JNIEnv *env, jclass cls, jlong handl
     }
     if (h->exitRequested && !h->running) h->quit = true;  // nothing to end
     if (h->running) {
-        float m[16];
-        (*env)->GetFloatArrayRegion(env, stMatrix, 0, 16, m);
+        float m[16 * MAX_PANELS];
+        (*env)->GetFloatArrayRegion(env, stMatrices, 0, 16 * MAX_PANELS, m);
         frame(h, m);
     } else {
         usleep(10000);  // idle until the runtime says READY; xrWaitFrame paces us otherwise
     }
-    float o[4] = {h->hit ? 1.0f : 0.0f, h->u, h->v, h->pressed ? 1.0f : 0.0f};
-    (*env)->SetFloatArrayRegion(env, out, 0, 4, o);
+    float o[5] = {(float)h->hitPanel, h->u, h->v, h->pressed ? 1.0f : 0.0f, h->back ? 1.0f : 0.0f};
+    h->back = false;
+    (*env)->SetFloatArrayRegion(env, out, 0, 5, o);
     return h->quit ? JNI_FALSE : JNI_TRUE;
 }
 
@@ -682,12 +802,14 @@ JNIEXPORT void JNICALL JNI(nativeDestroy)(JNIEnv *env, jclass cls, jlong handle)
     (void)env; (void)cls;
     Home *h = (Home *)(intptr_t)handle;
     if (!h) return;
+    for (int i = 0; i < MAX_PANELS; i++)
+        if (h->panels[i].used) glDeleteTextures(1, &h->panels[i].texture);
     xrDestroyInstance(h->instance);  // frees the session, spaces and swapchains
     eglMakeCurrent(h->display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     eglDestroySurface(h->display, h->pbuffer);
     eglDestroyContext(h->display, h->context);
     free(h->eye[0].images); free(h->eye[0].fbos);
     free(h->eye[1].images); free(h->eye[1].fbos);
-    free(h->panel.images); free(h->panel.fbos);
+    for (int i = 0; i < MAX_PANELS; i++) { free(h->panels[i].chain.images); free(h->panels[i].chain.fbos); }
     free(h);
 }
