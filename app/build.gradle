@@ -7,8 +7,23 @@ android {
         applicationId 'io.github.bubbagum88.betta'
         minSdk 29
         targetSdk 29          // the Quest 1 is Android 10
-        versionCode 11
-        versionName '0.11'
+        versionCode 12
+        versionName '0.12'
+    }
+    // A fixed key, so each CI build installs over the last one (the runner's
+    // own debug key is new every run) and the system-app module can update
+    // Betta in place. Not a secret: anyone can build an APK that installs over
+    // Betta with it, the same choice as QuestEnhancer's committed key.
+    signingConfigs {
+        debug {
+            storeFile file('betta-debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+    buildTypes {
+        release { signingConfig signingConfigs.debug }
     }
 }
 

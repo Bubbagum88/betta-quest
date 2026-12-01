@@ -139,8 +139,11 @@ You need a Quest 1 with developer mode on. Root is not needed for v0.1.
 2. Install it: `adb install betta-r<run>-<commit>.apk`, or with SideQuest.
 3. Find **Betta** in the library under Unknown Sources.
 
-Each CI build is signed with a new debug key, so installing a newer build
-over an older one fails: uninstall the old one first (this clears your pins).
+Every build is signed with the same key (`app/betta-debug.keystore`,
+committed on purpose), so a newer build installs over an older one and keeps
+your pins. Builds before 0.12 used a new key each time: uninstall one of
+those once first. The key isn't secret, so anyone can sign an APK that
+installs over Betta: install Betta only from this repository's releases.
 
 To remove it, uninstall it like any app. Its only data is its own pins
 file, which Android deletes with the app, so nothing is left behind.
