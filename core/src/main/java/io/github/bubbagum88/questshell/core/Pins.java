@@ -20,7 +20,7 @@ public final class Pins {
     private final SharedPreferences prefs;
 
     public Pins(Context context) {
-        prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE);
+        prefs = Storage.prefs(context, FILE);
     }
 
     public List<String> list() {

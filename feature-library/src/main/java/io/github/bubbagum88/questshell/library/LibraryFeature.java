@@ -52,7 +52,7 @@ public final class LibraryFeature implements ShellFeature {
     @Override
     public View createView(ShellHost host, ViewGroup parent) {
         Context context = parent.getContext();
-        prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        prefs = io.github.bubbagum88.questshell.core.Storage.prefs(context, PREFS);
         sort = enumOr(Sort.class, prefs.getString(KEY_SORT, null), Sort.A_TO_Z);
         filter = enumOr(Filter.class, prefs.getString(KEY_FILTER, null), Filter.ALL);
         float density = context.getResources().getDisplayMetrics().density;
