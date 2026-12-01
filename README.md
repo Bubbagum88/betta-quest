@@ -1,18 +1,24 @@
 # Betta
 
-An open-source, privacy-first replacement for Meta's Quest system UI,
-starting with the Quest 1: app library, dock pins and, over time, the
-settings and tweaks that [QuestEnhancer](https://github.com/Bubbagum88/QuestEnhancer)
-adds to Meta's own shell today. Modular, community-built, accountless, no
+A clean-room, open-source rewrite of Meta's SystemUX, the Quest's system
+UI (dock, Library, Settings, quick settings, notifications), starting with
+the Quest 1 on firmware v50. Betta isn't a launcher app: it's meant to
+replace SystemUX, one part at a time. It also takes over the settings and
+tweaks that [QuestEnhancer](https://github.com/Bubbagum88/QuestEnhancer)
+adds to Meta's shell today. Modular, community-built, accountless, no
 telemetry.
+
+Today Betta runs as an ordinary app alongside Meta's SystemUX. Next it
+becomes a privileged system app (a Magisk module), then a VrShell panel,
+and then it takes over SystemUX's panels.
 
 Until 0.11 the app was called **Quest Shell** (package
 `io.github.bubbagum88.questshell`). Betta is a new package
-(`io.github.bubbagum88.betta`): uninstall Betta once, it does not
+(`io.github.bubbagum88.betta`): uninstall Quest Shell once, it does not
 update into Betta.
 
-**Status: early preview.** Built and tested by CI only; it has not
-been tried on a headset yet.
+**Status: early preview.** 0.11 installs and runs on a Quest 1 (v50) as
+an app. Its screens and settings have not been checked on a headset yet.
 
 Betta grew out of the `shell` branch of
 [Bubbagum88/QuestEnhancer](https://github.com/Bubbagum88/QuestEnhancer) and
@@ -29,9 +35,11 @@ module and Quest 1 fixes) stays in its own repository.
   Meta account, server or feature flag is involved.
 - **Modular.** Each part (Library, dock, each setting) is its own module
   and can be left out of a build.
-- **Not (yet) a replacement for Meta's dock.** On stock firmware it is a
-  normal 2D app that opens as a window. Whether it can take the dock's place
-  depends on VrShell, Meta's 3D shell, which we haven't studied yet.
+- **Not yet in SystemUX's place.** Today it runs as an app in a 2D window
+  next to Meta's SystemUX. Meta's dock bar is compiled into VrShell, Meta's
+  native 3D shell, so taking its place needs a redirect inside VrShell or
+  a takeover of the SystemUX package. The plan above covers both. The 3D
+  home itself (VrShell) waits for the LineageOS port.
 
 ## What works today
 
