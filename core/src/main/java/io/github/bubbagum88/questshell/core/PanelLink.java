@@ -29,7 +29,8 @@ import java.io.IOException;
  * <p>For a {@code reprojected} panel Android draws the activity itself, so
  * nothing here draws. We keep the descriptor open in case VrShell expects
  * the socket to stay up, and log what arrives (spec 11, headset check 4).
- * Nothing is sent on the socket: its protocol is not specced.
+ * Nothing is sent on the socket: its protocol is not specced. What VrShell
+ * sends is drained and logged by {@link PanelSocketLog} (tag Betta/PanelSocket).
  */
 public final class PanelLink {
     private static final String TAG = "Betta/Panel";
@@ -49,6 +50,7 @@ public final class PanelLink {
     private final Messenger ours;
     private final int shellUid;
     private ParcelFileDescriptor descriptor;
+    private PanelSocketLog socketLog;
     private PanelEnvironment environment;
     private boolean linked;
 
@@ -107,6 +109,10 @@ public final class PanelLink {
 
     /** Closes our end of the socket. Call from onDestroy. */
     public void close() {
+        if (socketLog != null) {
+            socketLog.stop();
+            socketLog = null;
+        }
         if (descriptor != null) {
             try {
                 descriptor.close();
@@ -165,6 +171,8 @@ public final class PanelLink {
             close();
             descriptor = pfd;
             linked = true;
+            socketLog = new PanelSocketLog(pfd);
+            socketLog.start();
         }
         Bundle env = data.getBundle(KEY_ENVIRONMENT);
         if (env != null) {
