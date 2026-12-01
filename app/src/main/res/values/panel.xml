@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        The panel's layers for VrShell (spec 11, layer_definition): one layer,
+        the required #main. Meta's Store declares one; trying it is cheap.
+    -->
+    <string-array name="betta_layer_main">
+        <item>name:#main</item>
+    </string-array>
+    <array name="betta_panel_layers">
+        <item>@array/betta_layer_main</item>
+    </array>
+</resources>

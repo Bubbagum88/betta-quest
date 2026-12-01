@@ -44,6 +44,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
             <meta-data android:name="com.oculus.vrshell.panel_activity" android:value="reprojected" />
+            <meta-data android:name="com.oculus.vrshell.layer_definition" android:resource="@array/betta_panel_layers" />
         </activity>
     </application>
 </manifest>
