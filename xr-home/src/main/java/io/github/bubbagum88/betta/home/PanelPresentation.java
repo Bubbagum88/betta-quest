@@ -2,12 +2,14 @@ package io.github.bubbagum88.betta.home;
 
 import android.app.Activity;
 import android.app.Presentation;
-import android.content.Intent;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.Display;
 import android.view.Gravity;
 import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -16,17 +18,20 @@ import java.text.DateFormat;
 import java.util.Date;
 
 /**
- * What the panel shows. For this first step it's a small screen of our own;
- * Betta's real screens (Library, Settings, Quick settings) move in next.
+ * The panel: a top bar (name, clock, Exit) over the content the app gives
+ * (Betta's screen). Lives on Home's private VirtualDisplay.
  */
 final class PanelPresentation extends Presentation {
     private final Activity activity;
+    private final PanelContent.Factory factory;
     private final Runnable onExit;
+    private PanelContent content;
     private TextView clock;
 
-    PanelPresentation(Activity activity, Display display, Runnable onExit) {
+    PanelPresentation(Activity activity, Display display, PanelContent.Factory factory, Runnable onExit) {
         super(activity, display);
         this.activity = activity;
+        this.factory = factory;
         this.onExit = onExit;
     }
 
@@ -34,37 +39,54 @@ final class PanelPresentation extends Presentation {
         super.onCreate(state);
         LinearLayout root = new LinearLayout(getContext());
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setGravity(Gravity.CENTER);
         root.setBackgroundColor(Color.rgb(18, 22, 34));
 
-        TextView title = text("Betta Home", 56);
-        clock = text("", 32);
-        TextView note = text("Experimental: an open-source home on OpenXR.\n"
-                + "Meta's home is still there: press Exit or the Oculus button.", 22);
+        LinearLayout bar = new LinearLayout(getContext());
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(24, 8, 24, 8);
+        TextView title = text("Betta Home", 24);
+        clock = text("", 24);
+        clock.setGravity(Gravity.CENTER);
+        Button exit = new Button(getContext());
+        exit.setText("Exit");
+        exit.setAllCaps(false);
+        exit.setOnClickListener(v -> onExit.run());
+        bar.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        bar.addView(clock, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        bar.addView(exit);
+        root.addView(bar);
 
-        Button library = button("Open Betta", () -> {
-            // Started from the activity (display 0), not from this panel's
-            // private display, so VrShell opens it as it opens any 2D app.
-            Intent i = activity.getPackageManager()
-                    .getLaunchIntentForPackage("io.github.bubbagum88.betta");
-            if (i != null) activity.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            else note("Betta isn't installed.");
-        });
-        Button exit = button("Exit", onExit);
-
-        root.addView(title);
-        root.addView(clock);
-        root.addView(note);
-        root.addView(library);
-        root.addView(exit);
+        View body;
+        try {
+            content = factory.create(new LaunchContext(getContext(), activity), activity);
+            body = content.view();
+        } catch (RuntimeException e) {
+            Log.e(HomeRenderer.TAG, "panel content failed", e);
+            body = text("Betta's screen failed to open: " + e, 20);
+        }
+        root.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(root);
         tick();
     }
 
-    private void note(String s) { clock.setText(s); }
+    @Override protected void onStart() {
+        super.onStart();
+        if (content != null) content.onShow();
+    }
+
+    @Override protected void onStop() {
+        if (content != null) content.onHide();
+        super.onStop();
+    }
+
+    void destroyContent() {
+        if (content != null) content.destroy();
+        content = null;
+    }
 
     private void tick() {
-        if (clock == null || !isShowing()) return;
+        if (clock == null) return;
         clock.setText(DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date()));
         clock.postDelayed(this::tick, 10_000);
     }
@@ -74,21 +96,7 @@ final class PanelPresentation extends Presentation {
         t.setText(s);
         t.setTextSize(sp);
         t.setTextColor(Color.WHITE);
-        t.setGravity(Gravity.CENTER);
-        t.setPadding(0, 12, 0, 12);
         return t;
-    }
-
-    private Button button(String s, Runnable action) {
-        Button b = new Button(getContext());
-        b.setText(s);
-        b.setTextSize(26);
-        b.setAllCaps(false);
-        b.setOnClickListener(v -> action.run());
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(480, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = 16;
-        b.setLayoutParams(lp);
-        return b;
     }
 
     /** A pointer touch, in panel pixels. */

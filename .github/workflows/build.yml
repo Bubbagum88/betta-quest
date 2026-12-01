@@ -18,7 +18,7 @@ jobs:
         with:
           gradle-version: 8.9
       - name: Test and build
-        run: gradle --no-daemon testDebugUnitTest :app:assembleDebug :xr-probe:assembleDebug :xr-home:assembleDebug
+        run: gradle --no-daemon testDebugUnitTest :app:assembleDebug :xr-probe:assembleDebug
       # betta-r<run>-<short commit>.apk; the artifact has the same name.
       - name: Name the APK
         id: name
@@ -29,8 +29,6 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk "out/$name.apk"
           # VrShell rewrite step 1: the OpenXR probe, a separate small app.
           cp xr-probe/build/outputs/apk/debug/xr-probe-debug.apk "out/betta-xr-probe-r${{ github.run_number }}-$short.apk"
-          # VrShell rewrite step 2: Betta Home, an ordinary OpenXR app.
-          cp xr-home/build/outputs/apk/debug/xr-home-debug.apk "out/betta-home-r${{ github.run_number }}-$short.apk"
           echo "name=$name" >> "$GITHUB_OUTPUT"
           ls -l out
       # The Magisk module that installs this APK as a system app (magisk/README.md).

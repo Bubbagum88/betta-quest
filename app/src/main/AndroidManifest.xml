@@ -28,6 +28,28 @@
         </activity>
 
         <!--
+            Betta Home (VrShell rewrite plan, step 2). Experimental. A VR
+            activity: Betta's screen on a panel in Betta's own OpenXR room.
+            Its own task, so Betta's 2D window and Home don't replace each
+            other.
+        -->
+        <activity
+            android:name=".HomeActivity"
+            android:label="Betta Home"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="io.github.bubbagum88.betta.home"
+            android:screenOrientation="landscape"
+            android:configChanges="density|keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|uiMode"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="com.oculus.intent.category.VR" />
+            </intent-filter>
+        </activity>
+
+        <!--
             Betta as a VrShell panel (spec 11, plan step 2). Experimental.
             SHELL_MAIN + LAUNCHER plus panel_activity = reprojected make VrShell
             host it as a panel; Android draws it into the panel's surface.

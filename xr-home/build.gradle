@@ -1,30 +1,19 @@
-plugins { id 'com.android.application' }
+plugins { id 'com.android.library' }
 
-// Betta Home: step 2 of the VrShell rewrite plan (quest1-DECOMP
-// research/shell/vrshell-rewrite-plan.md). An ordinary OpenXR app that draws
-// a room, a pointer and one Betta panel. It never touches Meta's VrShell.
+// Betta Home's engine: step 2 of the VrShell rewrite plan (quest1-DECOMP
+// research/shell/vrshell-rewrite-plan.md). The OpenXR loop (native), a room,
+// a pointer and one panel that shows whatever view the app gives it. Betta's
+// app owns the activity (app/.../HomeActivity) and puts its screen here.
 android {
     namespace 'io.github.bubbagum88.betta.home'
     compileSdk 34
     defaultConfig {
-        applicationId 'io.github.bubbagum88.betta.home'
         minSdk 29
-        targetSdk 29          // the Quest 1 is Android 10
-        versionCode 1
-        versionName '0.1'
         ndk { abiFilters 'arm64-v8a' }
         externalNativeBuild { cmake { arguments '-DANDROID_STL=c++_shared' } }
     }
     buildFeatures { prefab true }
     externalNativeBuild { cmake { path 'src/main/cpp/CMakeLists.txt' } }
-    signingConfigs {
-        debug {
-            storeFile file('../app/betta-debug.keystore')
-            storePassword 'android'
-            keyAlias 'androiddebugkey'
-            keyPassword 'android'
-        }
-    }
 }
 
 dependencies {

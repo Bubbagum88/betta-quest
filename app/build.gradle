@@ -29,6 +29,7 @@ android {
 
 dependencies {
     implementation project(':core')
+    implementation project(':xr-home')   // Betta Home (OpenXR), experimental
     // Features in this build (see Features.java):
     implementation project(':feature-dock')
     implementation project(':feature-library')

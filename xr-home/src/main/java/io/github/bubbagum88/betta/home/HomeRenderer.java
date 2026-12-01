@@ -17,7 +17,7 @@ import android.view.Surface;
  * here. The panel's views live on the main thread, in a Presentation on a
  * VirtualDisplay this app owns; pointer input is posted to them as touches.
  */
-final class HomeRenderer extends Thread {
+public final class HomeRenderer extends Thread {
     static final String TAG = "BettaHome";
     // Same numbers as PANEL_W / PANEL_H in home.c.
     static final int PANEL_W = 1280, PANEL_H = 800, PANEL_DPI = 160;
@@ -31,16 +31,19 @@ final class HomeRenderer extends Thread {
     static native void nativeDestroy(long handle);
 
     private final Activity activity;
+    private final PanelContent.Factory content;
     private final Handler main = new Handler(Looper.getMainLooper());
     private volatile boolean stopping;
     private volatile long handle;
 
-    HomeRenderer(Activity activity) {
+    public HomeRenderer(Activity activity, PanelContent.Factory content) {
         super("BettaHomeRender");
         this.activity = activity;
+        this.content = content;
     }
 
-    void stopAndJoin() {
+    /** Ends the session and waits (up to 3 s) for the thread to finish. */
+    public void stopAndJoin() {
         stopping = true;
         try { join(3000); } catch (InterruptedException ignored) { }
     }
@@ -61,7 +64,7 @@ final class HomeRenderer extends Thread {
                 PANEL_DPI, surface, 0);
         PanelPresentation[] panel = new PanelPresentation[1];
         main.post(() -> {
-            panel[0] = new PanelPresentation(activity, display.getDisplay(), () -> {
+            panel[0] = new PanelPresentation(activity, display.getDisplay(), content, () -> {
                 if (handle != 0) nativeRequestExit(handle);
             });
             panel[0].show();
@@ -98,7 +101,10 @@ final class HomeRenderer extends Thread {
             }
         }
         main.post(() -> {
-            if (panel[0] != null) panel[0].dismiss();
+            if (panel[0] != null) {
+                panel[0].dismiss();
+                panel[0].destroyContent();
+            }
             display.release();
             surface.release();
             activity.finish();
