@@ -4,11 +4,11 @@ android {
     namespace 'io.github.bubbagum88.questshell'
     compileSdk 34
     defaultConfig {
-        applicationId 'io.github.bubbagum88.questshell'
+        applicationId 'io.github.bubbagum88.betta'
         minSdk 29
         targetSdk 29          // the Quest 1 is Android 10
-        versionCode 10
-        versionName '0.10'
+        versionCode 11
+        versionName '0.11'
     }
 }
 

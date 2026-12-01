@@ -1,16 +1,23 @@
-# Quest Shell
+# Betta
 
-An open-source home UI for the Oculus Quest 1: app library, dock pins and,
-over time, the settings and tweaks that QuestEnhancer adds to Meta's own
-shell today. Accountless by design, and modular.
+An open-source, privacy-first replacement for Meta's Quest system UI,
+starting with the Quest 1: app library, dock pins and, over time, the
+settings and tweaks that [QuestEnhancer](https://github.com/Bubbagum88/QuestEnhancer)
+adds to Meta's own shell today. Modular, community-built, accountless, no
+telemetry.
+
+Until 0.11 the app was called **Quest Shell** (package
+`io.github.bubbagum88.questshell`). Betta is a new package
+(`io.github.bubbagum88.betta`): uninstall Betta once, it does not
+update into Betta.
 
 **Status: early preview.** Built and tested by CI only; it has not
 been tried on a headset yet.
 
-This is the `shell` branch of
-[Bubbagum88/QuestEnhancer](https://github.com/Bubbagum88/QuestEnhancer). The
-`main` branch is QuestEnhancer itself (the Xposed module and Quest 1 fixes);
-the two branches are kept separate and are not merged into each other.
+Betta grew out of the `shell` branch of
+[Bubbagum88/QuestEnhancer](https://github.com/Bubbagum88/QuestEnhancer) and
+moved here with its full history on 2026-12-01. QuestEnhancer (the Xposed
+module and Quest 1 fixes) stays in its own repository.
 
 ## What it is, and what it isn't
 
@@ -40,7 +47,7 @@ the two branches are kept separate and are not merged into each other.
 - **Pins**: long-press an app to pin it. Any number, in your order (Move
   left / Move right).
 - **Recents** in the dock, after the pins: the apps you opened last, from
-  Android's usage history and launches from Quest Shell. 4 by default; pick
+  Android's usage history and launches from Betta. 4 by default; pick
   0 to 8 in the dock. Pinned apps are not repeated. Long-press > Remove
   from recents.
 - **Customize the dock** (Customize button under it): pick a layout (*Row*:
@@ -52,7 +59,7 @@ the two branches are kept separate and are not merged into each other.
 - **Hide** and **Rename** (long-press). A hidden app leaves every list
   but the Library's *Hidden* filter, where long-press > Unhide brings it
   back; a pinned app stays in the dock. A renamed app is found by either
-  name; Rename > Own name undoes it. Both are kept in Quest Shell's own
+  name; Rename > Own name undoes it. Both are kept in Betta's own
   storage. The idea comes from Lightning Launcher (see Credits).
 - **Window size** for 2D apps (long-press > Window size): the app's own
   window, or phone, small 4:3, medium, large or huge 16:9, portrait or wide
@@ -63,7 +70,7 @@ the two branches are kept separate and are not merged into each other.
   - *Brightness (test)*: writes Android's own brightness setting, to find
     out whether it reaches the Quest 1 panel at all (Meta's slider uses its
     VR runtime). Grant once: `adb shell appops set
-    io.github.bubbagum88.questshell WRITE_SETTINGS allow`.
+    io.github.bubbagum88.betta WRITE_SETTINGS allow`.
   - *Storage*: free space and the 10 biggest apps (with usage access, app
     data and cache count too).
   - *Android settings*: Android's own Developer options, Apps and Date &
@@ -77,16 +84,16 @@ the two branches are kept separate and are not merged into each other.
     - *Controllers*: pair a right or left Touch controller with the
       firmware's `pairing_ctl`.
     - *Wireless adb*: adb over Wi-Fi on port 5555 from the next restart
-      (`persist.adb.tcp.port`; a system setting, so it stays if Quest
-      Shell is uninstalled).
+      (`persist.adb.tcp.port`; a system setting, so it stays if Betta
+      is uninstalled).
     - *Telemetry*: Meta's own telemetry switches (the managed-device
       telemetry switch, Share additional data, Browser analytics, Crash
       reports), read and set in Meta's preferences store with
-      `oculuspreferences`. Meta's settings, so they stay if Quest Shell is
+      `oculuspreferences`. Meta's settings, so they stay if Betta is
       uninstalled.
 - **Meta's Library** button (stock Quest firmware only) opens Meta's own
-  Library. QuestEnhancer can make the dock's Library button open Quest
-  Shell instead (Manager > Library tiles); this button keeps Meta's one
+  Library. QuestEnhancer can make the dock's Library button open Betta
+  instead (Manager > Library tiles); this button keeps Meta's one
   click away.
 - **Quick settings**: clock, headset battery, a media volume slider (it
   follows the volume buttons), and Wi-Fi and Bluetooth status with a
@@ -96,16 +103,16 @@ the two branches are kept separate and are not merged into each other.
 ### Usage access (optional)
 
 Recent-first sorting, "last used", total size and recents from apps opened
-outside Quest Shell need Android's usage
+outside Betta need Android's usage
 access, a permission you grant once. Over adb:
 
 ```
-adb shell appops set io.github.bubbagum88.questshell GET_USAGE_STATS allow
+adb shell appops set io.github.bubbagum88.betta GET_USAGE_STATS allow
 ```
 
 Without it, "recent" means most recently installed or updated, details
 say "needs usage access", and dock recents only count apps opened from
-Quest Shell.
+Betta.
 
 ## What it will do
 
@@ -116,8 +123,8 @@ Planned, in rough order; nothing below is built yet.
    module of its own. Plain-Android ones come first (brightness, status LED,
    sounds), then settings pages. QuestEnhancer's hooks keep doing those jobs
    on Meta's shell until the module replacing them works.
-3. Read how VrShell hosts panels and picks the dock, to see whether Quest
-   Shell can sit in the dock's place on stock firmware.
+3. Read how VrShell hosts panels and picks the dock, to see whether
+   Betta can sit in the dock's place on stock firmware.
 4. For a future open OS (LineageOS with an open VR runtime, where Meta's
    shell doesn't exist), the same core with a VR front end.
 
@@ -126,11 +133,11 @@ Planned, in rough order; nothing below is built yet.
 You need a Quest 1 with developer mode on. Root is not needed for v0.1.
 
 1. Open the latest successful run under
-   [Actions](https://github.com/Bubbagum88/QuestEnhancer/actions?query=branch%3Ashell)
-   for the `shell` branch and download the `questshell-r<run>-<commit>`
+   [Actions](https://github.com/Bubbagum88/betta-quest/actions?query=branch%3Amain)
+   for the `main` branch and download the `betta-r<run>-<commit>`
    artifact (a zip holding the APK).
-2. Install it: `adb install questshell-r<run>-<commit>.apk`, or with SideQuest.
-3. Find **Quest Shell** in the library under Unknown Sources.
+2. Install it: `adb install betta-r<run>-<commit>.apk`, or with SideQuest.
+3. Find **Betta** in the library under Unknown Sources.
 
 Each CI build is signed with a new debug key, so installing a newer build
 over an older one fails: uninstall the old one first (this clears your pins).
@@ -166,8 +173,8 @@ Needs JDK 17 and the Android SDK (platform 34), with `ANDROID_HOME` set or
 Gradle 8.9 itself:
 
 ```
-git clone -b shell https://github.com/Bubbagum88/QuestEnhancer questshell
-cd questshell
+git clone https://github.com/Bubbagum88/betta-quest
+cd betta-quest
 ./gradlew testDebugUnitTest :app:assembleDebug     (gradlew.bat on Windows)
 ```
 
@@ -184,9 +191,25 @@ Bubbagum88.
 ## Licence
 
 GPL-3.0, see [LICENSE](LICENSE).
+Copyright (C) 2026 the Betta contributors; the git history shows who wrote
+what. The Gradle wrapper (`gradlew`, `gradlew.bat`, `gradle/wrapper/`) is
+Gradle's, under the Apache License 2.0 as its own headers say.
+
+Betta is not affiliated with or endorsed by Meta. "Meta", "Oculus" and
+"Quest" are Meta's trademarks, used here only to say what Betta runs on.
+It contains no Meta code or binaries: features are written from behaviour
+specs (clean room), not from Meta's code.
 
 ## Credits
 
+- [QuestEnhancer](https://github.com/Bubbagum88/QuestEnhancer), made by
+  Anonymous950 (GitHub [Anonymous941](https://github.com/Anonymous941/QuestEnhancer)),
+  GPL-3.0. Betta began as a
+  branch of Bubbagum88's QuestEnhancer fork, so this repository's history
+  includes QuestEnhancer's commits up to the split, Anonymous950's among
+  them. None of QuestEnhancer's code is in Betta's files today; Betta's root
+  settings drive QuestEnhancer's tools (`questled`, `qebacklight`) when
+  they are installed.
 - [Lightning Launcher](https://github.com/threethan/LightningLauncher) by
   Ethan Medeiros (threethan), GPL-3.0: the design of hiding and renaming
   apps, time used in Details, Enter in search opening the first result,
