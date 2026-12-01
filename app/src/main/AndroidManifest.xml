@@ -26,5 +26,24 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!--
+            Betta as a VrShell panel (spec 11, plan step 2). Experimental.
+            SHELL_MAIN + LAUNCHER plus panel_activity = reprojected make VrShell
+            host it as a panel; Android draws it into the panel's surface.
+            Launchers list only MAIN + LAUNCHER, so this doesn't appear twice.
+        -->
+        <activity
+            android:name=".PanelActivity"
+            android:exported="true"
+            android:taskAffinity="io.github.bubbagum88.betta.panel"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|density">
+            <layout android:defaultWidth="1024dp" android:defaultHeight="640dp" />
+            <intent-filter>
+                <action android:name="com.oculus.vrshell.SHELL_MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="com.oculus.vrshell.panel_activity" android:value="reprojected" />
+        </activity>
     </application>
 </manifest>

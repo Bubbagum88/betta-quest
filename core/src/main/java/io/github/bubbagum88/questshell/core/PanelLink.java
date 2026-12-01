@@ -1,0 +1,179 @@
+package io.github.bubbagum88.questshell.core;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.os.Message;
+import android.os.Messenger;
+import android.os.ParcelFileDescriptor;
+import android.os.RemoteException;
+import android.util.Log;
+import android.view.Surface;
+
+import java.io.IOException;
+
+/**
+ * The panel-activity side of VrShell's panel contract (spec 11, quest1-DECOMP
+ * research/shell/specs/11-panel-hosting.md). Written from that spec only.
+ *
+ * <p>When VrShell opens an activity as a panel, the launch intent carries a
+ * bundle with VrShell's messenger. We answer with message 0 holding our own
+ * messenger; VrShell then sends message 2 (the socket descriptor, surfaces
+ * and the launch environment) and, for a few panels, message 3 (a token).
+ *
+ * <p>For a {@code reprojected} panel Android draws the activity itself, so
+ * nothing here draws. We keep the descriptor open in case VrShell expects
+ * the socket to stay up, and log what arrives (spec 11, headset check 4).
+ * Nothing is sent on the socket: its protocol is not specced.
+ */
+public final class PanelLink {
+    private static final String TAG = "Betta/Panel";
+    private static final String VRSHELL = "com.oculus.vrshell";
+
+    // Names from spec 11.
+    static final String EXTRA_MESSENGER_BUNDLE = "panelMessengerBundle";
+    static final String KEY_SHELL_MESSENGER = "panelMessenger";
+    static final String KEY_OUR_MESSENGER = "messenger";
+    static final String KEY_DESCRIPTOR = "panelServicePFD";
+    static final String KEY_SURFACE = "panelSurface";
+    static final String KEY_ENVIRONMENT = "panelBundle";
+    static final int MSG_HELLO = 0;
+    static final int MSG_SESSION = 2;
+    static final int MSG_TOKEN = 3;
+
+    private final Messenger ours;
+    private final int shellUid;
+    private ParcelFileDescriptor descriptor;
+    private PanelEnvironment environment;
+    private boolean linked;
+
+    public PanelLink(Context context) {
+        ours = new Messenger(new Handler(Looper.getMainLooper(), this::onMessage));
+        shellUid = uidOf(context, VRSHELL);
+    }
+
+    private static int uidOf(Context context, String pkg) {
+        try {
+            return context.getPackageManager().getPackageUid(pkg, 0);
+        } catch (PackageManager.NameNotFoundException e) {
+            return -1;
+        }
+    }
+
+    /** True if VrShell started this activity as a panel. */
+    public static boolean isPanelLaunch(Intent intent) {
+        return intent != null && intent.getBundleExtra(EXTRA_MESSENGER_BUNDLE) != null;
+    }
+
+    /**
+     * Sends message 0 to VrShell. Returns false (and logs why) when the
+     * intent is not a panel launch or VrShell's messenger is missing.
+     */
+    public boolean connect(Intent intent) {
+        Bundle holder = intent == null ? null : intent.getBundleExtra(EXTRA_MESSENGER_BUNDLE);
+        IBinder shellBinder = holder == null ? null : holder.getBinder(KEY_SHELL_MESSENGER);
+        if (shellBinder == null) {
+            Log.i(TAG, "not a panel launch (no " + KEY_SHELL_MESSENGER + "): staying a 2D window");
+            return false;
+        }
+        Message hello = Message.obtain(null, MSG_HELLO);
+        Bundle data = new Bundle();
+        data.putBinder(KEY_OUR_MESSENGER, ours.getBinder());
+        hello.setData(data);
+        try {
+            new Messenger(shellBinder).send(hello);
+            linked = true;
+            Log.i(TAG, "sent message 0 to VrShell");
+            return true;
+        } catch (RemoteException e) {
+            Log.w(TAG, "VrShell's messenger is gone", e);
+            return false;
+        }
+    }
+
+    public boolean isLinked() {
+        return linked;
+    }
+
+    /** The launch environment from message 2, or null before it arrives. */
+    public PanelEnvironment environment() {
+        return environment;
+    }
+
+    /** Closes our end of the socket. Call from onDestroy. */
+    public void close() {
+        if (descriptor != null) {
+            try {
+                descriptor.close();
+            } catch (IOException ignored) {
+                // Already closed by the other side.
+            }
+            descriptor = null;
+        }
+        linked = false;
+    }
+
+    private boolean onMessage(Message msg) {
+        // Only VrShell may talk to us (spec 11, "The panel's side").
+        if (shellUid == -1 || msg.sendingUid != shellUid) {
+            Log.w(TAG, "message " + msg.what + " from uid " + msg.sendingUid
+                    + ", not VrShell (" + shellUid + "): dropped");
+            closeDescriptorIn(msg);
+            return true;
+        }
+        switch (msg.what) {
+            case MSG_SESSION:
+                onSession(msg.getData(), msg.sendingUid);
+                return true;
+            case MSG_TOKEN:
+                Log.i(TAG, "message 3 (token) from uid " + msg.sendingUid + ": not used");
+                return true;
+            default:
+                Log.i(TAG, "message " + msg.what + " from uid " + msg.sendingUid + ": ignored");
+                return true;
+        }
+    }
+
+    /** A refused message 2 still carries a descriptor: close it, don't leak it. */
+    private static void closeDescriptorIn(Message msg) {
+        Bundle data = msg.getData();
+        if (data == null) return;
+        Object pfd = data.get(KEY_DESCRIPTOR);
+        if (pfd instanceof ParcelFileDescriptor) {
+            try {
+                ((ParcelFileDescriptor) pfd).close();
+            } catch (IOException ignored) {
+                // Nothing to do.
+            }
+        }
+    }
+
+    private void onSession(Bundle data, int uid) {
+        if (data == null) {
+            Log.w(TAG, "message 2 with no data");
+            return;
+        }
+        data.setClassLoader(Surface.class.getClassLoader());
+        Log.i(TAG, "message 2 from uid " + uid + ", keys " + data.keySet());
+        ParcelFileDescriptor pfd = data.getParcelable(KEY_DESCRIPTOR);
+        if (pfd != null) {
+            close();
+            descriptor = pfd;
+            linked = true;
+        }
+        Bundle env = data.getBundle(KEY_ENVIRONMENT);
+        if (env != null) {
+            environment = PanelEnvironment.from(env);
+            Log.i(TAG, "environment " + env.keySet() + " -> " + environment);
+        }
+        for (String key : data.keySet()) {
+            if (key.startsWith(KEY_SURFACE)) {
+                Log.i(TAG, "surface " + key + ": " + data.getParcelable(key));
+            }
+        }
+    }
+}
