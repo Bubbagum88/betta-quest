@@ -1,4 +1,4 @@
-# Betta
+# Betta-Quest
 
 A clean-room, open-source rewrite of Meta's SystemUX, the Quest's system
 UI (dock, Library, Settings, quick settings, notifications), starting with
