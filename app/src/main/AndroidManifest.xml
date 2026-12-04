@@ -71,9 +71,9 @@
         </activity-alias>
 
         <!--
-            Betta as a VrShell panel (spec 11, plan step 2). Experimental.
-            SHELL_MAIN + LAUNCHER plus panel_activity = reprojected make VrShell
-            host it as a panel; Android draws it into the panel's surface.
+            Betta opened as a VrShell panel activity (spec 11). As a reprojected
+            panel it only ever showed an empty frame, so it now hands over to
+            the panel service below and closes (PanelActivity.java).
             Launchers list only MAIN + LAUNCHER, so this doesn't appear twice.
         -->
         <activity
@@ -94,8 +94,7 @@
             Betta as a panel SERVICE, the form every SystemUX screen uses
             (spec 11). It has no window: it draws into VrShell's #main surface
             through a virtual display of its own (spec 17: only a service
-            draws into panelSurface). Plain test content for now; Betta's
-            screen goes in once that shows on the headset.
+            draws into panelSurface), and shows Betta's screen (0.25).
         -->
         <service android:name=".PanelService" android:exported="true">
             <intent-filter>
