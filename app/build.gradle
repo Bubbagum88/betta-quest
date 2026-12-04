@@ -53,4 +53,5 @@ dependencies {
     implementation project(':feature-library')
     implementation project(':feature-quicksettings')
     implementation project(':feature-settings')
+    implementation project(':feature-notifications')
 }

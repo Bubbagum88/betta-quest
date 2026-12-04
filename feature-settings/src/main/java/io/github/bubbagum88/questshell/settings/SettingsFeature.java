@@ -40,6 +40,8 @@ public final class SettingsFeature implements ShellFeature {
                     "apps", "permissions", "developer", "android")
             .add("apps", "names", "Hide and rename apps", new AppNamesSection(),
                     "hide", "hidden", "rename", "name", "label")
+            .add("sound", "notifications", "Notifications", new NotificationsSection(),
+                    "notification", "toast", "alert", "sound", "mute")
             .add("storage", "storage", "Storage", new StorageSection(), "space", "free", "size")
             .add("telemetry", "meta", "Telemetry", new TelemetrySection(), "privacy", "analytics", "logging")
             .add("customization", "pins", "Pinned apps", new PinsSection(), "pin", "dock", "order", "favourite")
