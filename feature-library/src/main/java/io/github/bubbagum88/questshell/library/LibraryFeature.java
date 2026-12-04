@@ -1,9 +1,16 @@
 package io.github.bubbagum88.questshell.library;
 
+import android.app.AlertDialog;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.provider.Settings;
 import android.text.Editable;
+import android.text.TextUtils;
 import android.text.TextWatcher;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -13,7 +20,9 @@ import android.widget.ArrayAdapter;
 import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.GridView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.Spinner;
 import android.widget.TextView;
@@ -23,22 +32,35 @@ import io.github.bubbagum88.questshell.core.AppEntry;
 import io.github.bubbagum88.questshell.core.MetaShell;
 import io.github.bubbagum88.questshell.core.ShellFeature;
 import io.github.bubbagum88.questshell.core.ShellHost;
-import io.github.bubbagum88.questshell.core.Tiles;
+import io.github.bubbagum88.questshell.core.Storage;
 import io.github.bubbagum88.questshell.library.LibraryQuery.Filter;
 import io.github.bubbagum88.questshell.library.LibraryQuery.Sort;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/** Every launchable app in a grid, with search, filter and sort (spec 01). */
+/**
+ * Every launchable app in a grid, with search, filter and sort (spec 01), plus
+ * the connections that complete it (spec 15): a "new" mark kept in Betta's own
+ * storage (never OCMS), and a per-app menu — open, pin, app info, uninstall —
+ * that only ever talks to Android, so a tap can never fail for want of a Meta
+ * account.
+ *
+ * <p>Draws its own tiles and menu rather than the shared {@code Tiles}/
+ * {@code AppMenu} helpers, so it no longer depends on the Lightning-derived
+ * core pieces being folded into Settings.
+ */
 public final class LibraryFeature implements ShellFeature {
     private static final String PREFS = "library";
     private static final String KEY_SORT = "sort";
     private static final String KEY_FILTER = "filter";
+    private static final int ACCENT = 0xFF4C8BF5;
 
     private final List<AppEntry> all = new ArrayList<>();
     private final List<AppEntry> shown = new ArrayList<>();
     private SharedPreferences prefs;
+    private LibrarySeen seen;
+    private ShellHost host;
     private Sort sort = Sort.A_TO_Z;
     private Filter filter = Filter.ALL;
     private String search = "";
@@ -51,8 +73,10 @@ public final class LibraryFeature implements ShellFeature {
 
     @Override
     public View createView(ShellHost host, ViewGroup parent) {
+        this.host = host;
         Context context = parent.getContext();
-        prefs = io.github.bubbagum88.questshell.core.Storage.prefs(context, PREFS);
+        prefs = Storage.prefs(context, PREFS);
+        seen = new LibrarySeen(context);
         sort = enumOr(Sort.class, prefs.getString(KEY_SORT, null), Sort.A_TO_Z);
         filter = enumOr(Filter.class, prefs.getString(KEY_FILTER, null), Filter.ALL);
         float density = context.getResources().getDisplayMetrics().density;
@@ -82,7 +106,7 @@ public final class LibraryFeature implements ShellFeature {
                     || (event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER
                         && event.getAction() == KeyEvent.ACTION_DOWN);
             if (!enter) return false;
-            if (!shown.isEmpty()) host.launch(shown.get(0));
+            if (!shown.isEmpty()) open(shown.get(0));
             return true;
         });
         bar.addView(searchBox, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -96,7 +120,7 @@ public final class LibraryFeature implements ShellFeature {
             prefs.edit().putString(KEY_SORT, sort.name()).apply();
             update();
         }));
-        // On stock Quest firmware, Meta's own Library stays one click away.
+        // On stock Quest firmware, Meta's own Library stays one click away (spec 04).
         if (MetaShell.available(context)) {
             Button meta = new Button(context);
             meta.setText("Meta's Library");
@@ -125,13 +149,13 @@ public final class LibraryFeature implements ShellFeature {
             @Override public Object getItem(int position) { return shown.get(position); }
             @Override public long getItemId(int position) { return position; }
             @Override public View getView(int position, View convertView, ViewGroup p) {
-                return Tiles.bind(convertView, p, shown.get(position));
+                return tile(p.getContext(), shown.get(position));
             }
         };
         grid.setAdapter(adapter);
-        grid.setOnItemClickListener((p, view, position, id) -> host.launch(shown.get(position)));
+        grid.setOnItemClickListener((p, view, position, id) -> open(shown.get(position)));
         grid.setOnItemLongClickListener((p, view, position, id) -> {
-            host.showAppMenu(view, shown.get(position));
+            showDetails(shown.get(position));
             return true;
         });
         root.addView(grid, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -142,6 +166,20 @@ public final class LibraryFeature implements ShellFeature {
     public void onAppsChanged(List<AppEntry> apps) {
         all.clear();
         all.addAll(apps);
+        // First load: mark the apps present now as seen, so the "new" dot shows
+        // only for apps installed afterwards (never for the whole list at once).
+        if (seen != null && !seen.hasBaseline()) {
+            List<String> packages = new ArrayList<>();
+            for (AppEntry app : apps) packages.add(app.packageName);
+            seen.setBaseline(packages);
+        }
+        update();
+    }
+
+    /** Opens an app and clears its "new" mark. */
+    private void open(AppEntry app) {
+        if (seen != null) seen.markSeen(app.packageName);
+        host.launch(app);
         update();
     }
 
@@ -153,6 +191,121 @@ public final class LibraryFeature implements ShellFeature {
         boolean searching = !search.trim().isEmpty();
         empty.setText(searching ? "No app name contains \"" + search.trim() + "\"." : "No apps here.");
         empty.setVisibility(shown.isEmpty() && !all.isEmpty() ? View.VISIBLE : View.GONE);
+    }
+
+    /** One grid tile: icon, name, VR/2D, and a dot when the app is new. */
+    private View tile(Context context, AppEntry app) {
+        float density = context.getResources().getDisplayMetrics().density;
+        FrameLayout wrap = new FrameLayout(context);
+        wrap.setLayoutParams(new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        LinearLayout col = new LinearLayout(context);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(Gravity.CENTER_HORIZONTAL);
+        int pad = Math.round(8 * density);
+        col.setPadding(pad, pad, pad, pad);
+
+        ImageView icon = new ImageView(context);
+        icon.setImageDrawable(app.icon);
+        int iconPx = Math.round(64 * density);
+        col.addView(icon, new LinearLayout.LayoutParams(iconPx, iconPx));
+
+        TextView label = new TextView(context);
+        label.setText(app.label);
+        label.setTextColor(0xFFFFFFFF);
+        label.setGravity(Gravity.CENTER);
+        label.setMaxLines(1);
+        label.setEllipsize(TextUtils.TruncateAt.END);
+        label.setPadding(0, Math.round(4 * density), 0, 0);
+        col.addView(label);
+
+        TextView kind = new TextView(context);
+        kind.setText(app.vr ? "VR" : "2D");
+        kind.setTextColor(0xFF909090);
+        kind.setTextSize(11);
+        kind.setGravity(Gravity.CENTER);
+        col.addView(kind);
+
+        wrap.addView(col, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        boolean isNew = seen != null && seen.unseen(app.packageName);
+        if (isNew) {
+            View dot = new View(context);
+            GradientDrawable circle = new GradientDrawable();
+            circle.setShape(GradientDrawable.OVAL);
+            circle.setColor(ACCENT);
+            dot.setBackground(circle);
+            int dotPx = Math.round(10 * density);
+            int margin = Math.round(6 * density);
+            FrameLayout.LayoutParams dotParams = new FrameLayout.LayoutParams(dotPx, dotPx);
+            dotParams.gravity = Gravity.TOP | Gravity.END;
+            dotParams.topMargin = margin;
+            dotParams.rightMargin = margin;
+            wrap.addView(dot, dotParams);
+        }
+
+        wrap.setContentDescription(app.label + (isNew ? ", new" : ""));
+        return wrap;
+    }
+
+    /** The per-app menu (spec 15): everything here talks only to Android. */
+    private void showDetails(AppEntry app) {
+        Context context = host.context();
+        LinearLayout box = new LinearLayout(context);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = Math.round(16 * context.getResources().getDisplayMetrics().density);
+        box.setPadding(pad, pad, pad, pad);
+
+        TextView version = new TextView(context);
+        version.setText(app.versionName != null ? "Version " + app.versionName : app.packageName);
+        version.setTextColor(0xFFB0B0B0);
+        box.addView(version);
+
+        AlertDialog dialog = new AlertDialog.Builder(context)
+                .setTitle(app.label)
+                .setView(box)
+                .setNegativeButton("Close", null)
+                .create();
+
+        box.addView(action(context, "Open", v -> { dialog.dismiss(); open(app); }));
+
+        boolean pinned = host.pins().contains(app.packageName);
+        box.addView(action(context, pinned ? "Unpin" : "Pin", v -> {
+            dialog.dismiss();
+            if (pinned) host.pins().remove(app.packageName);
+            else host.pins().add(app.packageName);
+            host.refresh();
+        }));
+
+        box.addView(action(context, "App info", v -> {
+            dialog.dismiss();
+            host.startSystemActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", app.packageName, null)));
+        }));
+
+        // System apps can't be uninstalled; the prompt is Android's own.
+        if (!app.system) {
+            box.addView(action(context, "Uninstall", v -> {
+                dialog.dismiss();
+                host.startSystemActivity(new Intent(Intent.ACTION_DELETE,
+                        Uri.fromParts("package", app.packageName, null)));
+            }));
+        }
+
+        dialog.show();
+    }
+
+    private interface OnClick { void clicked(View v); }
+
+    private static Button action(Context context, String text, OnClick onClick) {
+        Button button = new Button(context);
+        button.setText(text);
+        button.setAllCaps(false);
+        button.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        button.setOnClickListener(onClick::clicked);
+        return button;
     }
 
     private interface OnPick { void picked(int index); }

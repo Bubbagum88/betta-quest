@@ -1,6 +1,7 @@
 package io.github.bubbagum88.questshell.core;
 
 import android.content.Context;
+import android.content.Intent;
 import android.view.View;
 
 /** What the shell window offers to features. */
@@ -16,6 +17,13 @@ public interface ShellHost {
 
     /** Opens the app, or shows why it couldn't. */
     void launch(AppEntry app);
+
+    /**
+     * Starts a system activity (app info, the uninstall prompt) on the shell's
+     * own display, so a feature never calls {@code startActivity} from its own
+     * view context. Shows why it couldn't instead of throwing.
+     */
+    void startSystemActivity(Intent intent);
 
     /** The shared long-press menu: pin, move, app info, uninstall. */
     void showAppMenu(View anchor, AppEntry app);
