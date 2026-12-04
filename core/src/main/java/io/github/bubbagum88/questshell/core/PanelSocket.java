@@ -48,6 +48,7 @@ final class PanelSocket implements Runnable {
     private final Thread thread;
     private final OutputStream out;
     private final String inputReply;
+    private final boolean visible;
     private volatile boolean stopped;
     private boolean configured;
     private long flushes;
@@ -64,7 +65,17 @@ final class PanelSocket implements Runnable {
     }
 
     PanelSocket(ParcelFileDescriptor descriptor, int width, int height) {
+        this(descriptor, width, height, true);
+    }
+
+    /**
+     * {@code visible} false keeps #main hidden ({@code layerVisibility #main
+     * 0}): a well-known panel Betta has no screen for yet, so VrShell shows
+     * nothing instead of an empty frame.
+     */
+    PanelSocket(ParcelFileDescriptor descriptor, int width, int height, boolean visible) {
         this.descriptor = descriptor;
+        this.visible = visible;
         this.width = width;
         this.height = height;
         out = new FileOutputStream(descriptor.getFileDescriptor());
@@ -85,9 +96,13 @@ final class PanelSocket implements Runnable {
 
     /** The layer commands, re-sent whenever the panel returns to the foreground. */
     static String[] layer(int width, int height) {
+        return layer(width, height, true);
+    }
+
+    static String[] layer(int width, int height, boolean visible) {
         return new String[] {
                 "layerResize " + MAIN_LAYER + " " + width + " " + height + " 0 0",
-                "layerVisibility " + MAIN_LAYER + " 1",
+                "layerVisibility " + MAIN_LAYER + (visible ? " 1" : " 0"),
         };
     }
 
@@ -121,11 +136,12 @@ final class PanelSocket implements Runnable {
 
     /** The startup commands of spec 17, in order. */
     static String[] startup(int width, int height) {
-        return new String[] {
-                "configure 3 " + width + " " + height + " 0 0 0",
-                "layerResize " + MAIN_LAYER + " " + width + " " + height + " 0 0",
-                "layerVisibility " + MAIN_LAYER + " 1",
-        };
+        return startup(width, height, true);
+    }
+
+    static String[] startup(int width, int height, boolean visible) {
+        String[] layer = layer(width, height, visible);
+        return new String[] {"configure 3 " + width + " " + height + " 0 0 0", layer[0], layer[1]};
     }
 
     /** NUL-terminates each command and joins them into one flush. */
@@ -188,9 +204,9 @@ final class PanelSocket implements Runnable {
                 if (stopped) break;
                 if (sawInput && !configured) {
                     configured = true;
-                    send(startup(width, height));
+                    send(startup(width, height, visible));
                 } else if (sawForeground && configured) {
-                    send(layer(width, height));
+                    send(layer(width, height, visible));
                 } else if (sawInput) {
                     send(inputReply);
                 }

@@ -33,6 +33,19 @@ public class PanelSocketTest {
     }
 
     @Test
+    public void hiddenPanelSizesMainButKeepsItHidden() {
+        assertArrayEquals(new String[] {
+                "configure 3 400 300 0 0 0",
+                "layerResize #main 400 300 0 0",
+                "layerVisibility #main 0",
+        }, PanelSocket.startup(400, 300, false));
+        assertArrayEquals(new String[] {
+                "layerResize #main 400 300 0 0",
+                "layerVisibility #main 0",
+        }, PanelSocket.layer(400, 300, false));
+    }
+
+    @Test
     public void inputReplyIsChosenByName() {
         org.junit.Assert.assertEquals("layerWaitForUpdate #main", PanelSocket.inputReply("wait"));
         org.junit.Assert.assertEquals("layerWaitForUpdate #main", PanelSocket.inputReply("anything"));
