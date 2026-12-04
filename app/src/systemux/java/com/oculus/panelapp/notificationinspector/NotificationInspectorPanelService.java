@@ -10,6 +10,7 @@ import java.util.List;
 public class NotificationInspectorPanelService extends PanelService {
     @Override
     protected List<ShellFeature> features() {
-        return PanelFeatures.none();
+        return PanelFeatures.note("Notification inspector",
+                "Every notification and where it came from.");
     }
 }

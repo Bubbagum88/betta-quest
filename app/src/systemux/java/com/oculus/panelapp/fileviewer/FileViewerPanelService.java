@@ -10,6 +10,7 @@ import java.util.List;
 public class FileViewerPanelService extends PanelService {
     @Override
     protected List<ShellFeature> features() {
-        return PanelFeatures.none();
+        return PanelFeatures.note("Files",
+                "Photos, videos and files on the headset.");
     }
 }

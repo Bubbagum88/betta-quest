@@ -10,6 +10,7 @@ import java.util.List;
 public class DestinationUiPanelService extends PanelService {
     @Override
     protected List<ShellFeature> features() {
-        return PanelFeatures.none();
+        return PanelFeatures.note("Destinations",
+                "Links into apps and places.");
     }
 }

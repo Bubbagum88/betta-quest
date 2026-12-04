@@ -10,6 +10,7 @@ import java.util.List;
 public class AndroidDialogPanelService extends PanelService {
     @Override
     protected List<ShellFeature> features() {
-        return PanelFeatures.none();
+        return PanelFeatures.note("Dialog",
+                "System dialogs: exit, controller required, low storage and the rest.");
     }
 }

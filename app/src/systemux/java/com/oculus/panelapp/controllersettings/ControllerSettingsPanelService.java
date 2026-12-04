@@ -10,6 +10,7 @@ import java.util.List;
 public class ControllerSettingsPanelService extends PanelService {
     @Override
     protected List<ShellFeature> features() {
-        return PanelFeatures.none();
+        return PanelFeatures.note("Controllers",
+                "Remap, swap hands, haptics, pairing.");
     }
 }

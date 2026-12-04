@@ -10,6 +10,7 @@ import java.util.List;
 public class AppMenuPanelService extends PanelService {
     @Override
     protected List<ShellFeature> features() {
-        return PanelFeatures.none();
+        return PanelFeatures.note("App menu",
+                "An app's menu: details, uninstall, window size.");
     }
 }
