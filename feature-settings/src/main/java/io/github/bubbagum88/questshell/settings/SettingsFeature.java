@@ -36,10 +36,14 @@ public final class SettingsFeature implements ShellFeature {
             .add("display", "backlight", "Backlight", new BacklightSection(), "persistence", "screen")
             .add("apps", "android", "Android settings", new AndroidPagesSection(),
                     "apps", "permissions", "developer", "android")
+            .add("apps", "names", "Hide and rename apps", new AppNamesSection(),
+                    "hide", "hidden", "rename", "name", "label")
             .add("storage", "storage", "Storage", new StorageSection(), "space", "free", "size")
             .add("telemetry", "meta", "Telemetry", new TelemetrySection(), "privacy", "analytics", "logging")
+            .add("customization", "pins", "Pinned apps", new PinsSection(), "pin", "dock", "order", "favourite")
             .add("customization", "led", "Status LED", new LedSection(), "led", "light", "colour", "color");
 
+    private ShellHost host;
     private LinearLayout root;
     private LinearLayout content;
     private Button back;
@@ -51,6 +55,7 @@ public final class SettingsFeature implements ShellFeature {
 
     @Override
     public View createView(ShellHost host, ViewGroup parent) {
+        this.host = host;
         Context context = parent.getContext();
         root = new LinearLayout(context);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -145,7 +150,7 @@ public final class SettingsFeature implements ShellFeature {
             title.setTextSize(18);
             title.setTypeface(Typeface.DEFAULT_BOLD);
             content.addView(title);
-            content.addView(entry.section.createView(context));
+            content.addView(entry.section.createView(context, host));
             if (entry == at) target = title;
         }
         View scrollTo = target;
