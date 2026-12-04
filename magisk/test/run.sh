@@ -35,7 +35,10 @@ cat > "$B/pidof" <<'X'
 n=$(cat "$PIDS.n" 2>/dev/null || echo 1); sed -n "${n}p" "$PIDS"; echo $((n + 1)) > "$PIDS.n"
 X
 chmod +x "$B"/*
-export PATH="$B:$PATH" AAPT2=$B/aapt2 BOOTED=$T/booted PIDS=$T/pids
+# logcat: prints $CRASHES (the am_crash events buffer).
+printf '#!/bin/sh\ncat "$CRASHES" 2>/dev/null\n' > "$B/logcat"; chmod +x "$B/logcat"
+export PATH="$B:$PATH" AAPT2=$B/aapt2 BOOTED=$T/booted PIDS=$T/pids CRASHES=$T/crashes BETTA_HEALTH_WATCH=60
+crash_lines() { : > "$CRASHES"; for i in $(seq 1 "$1"); do echo "I am_crash: [10$i,0,com.oculus.systemux,1,java.lang.RuntimeException]" >> "$CRASHES"; done; }
 
 echo "== the source module"
 check "no state files in the source" '[ -z "$(ls "$MOD" | grep -E "^(remove|disable|skip_mount|boot_tries|tripped)$")" ]'
@@ -107,14 +110,20 @@ check "safe flag in betta mode: nothing mounted, Meta's back" '[ -e "$M/skip_mou
 rm -f "$BETTA_SAFE_FLAG"; echo meta > "$M/mode"; boot
 check "mode back to meta: takeover removed" '[ ! -e "$M/system/priv-app/SystemUX" ] && [ ! -e "$M/system/etc/permissions/privapp-permissions-betta-systemux.xml" ]'
 
-fresh; with_sux; echo betta > "$M/mode"; boot; printf '1234\n1234\n' > "$PIDS"; booted
-check "SystemUX stays up: not tripped" '[ ! -f "$M/tripped" ]'
-fresh; with_sux; echo betta > "$M/mode"; boot; printf '1234\n5678\n' > "$PIDS"; booted
-check "SystemUX restarting: tripped" '[ -f "$M/tripped" ]'
+fresh; with_sux; echo betta > "$M/mode"; boot; : > "$CRASHES"; : > "$PIDS"; booted
+check "SystemUX not running (headset asleep): not tripped" '[ ! -f "$M/tripped" ]'
+fresh; with_sux; echo betta > "$M/mode"; boot; crash_lines 2; booted
+check "2 crashes: not tripped" '[ ! -f "$M/tripped" ]'
+fresh; with_sux; echo betta > "$M/mode"; boot; crash_lines 3; booted
+check "3 crashes: tripped" '[ -f "$M/tripped" ]'
 boot
 check "next boot after that: Meta's SystemUX" '[ -e "$M/skip_mount" ] && [ ! -e "$M/system/priv-app/SystemUX" ]'
-fresh; with_sux; echo betta > "$M/mode"; boot; : > "$PIDS"; booted
-check "SystemUX not running: tripped" '[ -f "$M/tripped" ]'
+fresh; with_sux; echo betta > "$M/mode"; boot
+printf 'I am_crash: [2101,0,com.oculus.vrshell,1,x]\nI am_crash: [2102,0,com.oculus.vrshell,1,x]\nI am_crash: [2103,0,com.oculus.vrshell,1,x]\n' > "$CRASHES"; booted
+check "VrShell crash loop counts" '[ -f "$M/tripped" ]'
+fresh; with_sux; echo betta > "$M/mode"; boot
+printf 'I am_crash: [2101,0,com.oculus.guardian,1,x]\nI am_crash: [2102,0,com.oculus.guardian,1,x]\nI am_crash: [2103,0,com.oculus.guardian,1,x]\n' > "$CRASHES"; booted
+check "other apps' crashes don't count" '[ ! -f "$M/tripped" ]'
 
 D=$T/sux-data; export BETTA_SYSTEMUX_DATA=$D
 mkdir -p "$D/app_betta" "$D/shared_prefs"; touch "$D/shared_prefs/betta_pins.xml" "$D/shared_prefs/meta_own.xml"
