@@ -6,4 +6,7 @@
     <uses-feature android:name="android.hardware.vr.headtracking" android:required="false" />
     <uses-permission android:name="org.khronos.openxr.permission.OPENXR" />
     <uses-permission android:name="org.khronos.openxr.permission.OPENXR_SYSTEM" />
+    <!-- Hands in Betta Home (spec 39). Optional: controllers still work. -->
+    <uses-feature android:name="oculus.software.handtracking" android:required="false" />
+    <uses-permission android:name="com.oculus.permission.HAND_TRACKING" />
 </manifest>
