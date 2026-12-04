@@ -110,6 +110,12 @@ final class RootClient {
         worker.execute(() -> send("key " + displayId + " " + keyCode));
     }
 
+    void text(int displayId, String text) {
+        StringBuilder hex = new StringBuilder();
+        for (byte b : text.getBytes(StandardCharsets.UTF_8)) hex.append(String.format("%02x", b & 0xff));
+        worker.execute(() -> send("text " + displayId + " " + hex));
+    }
+
     /** Closing the socket ends the helper. */
     void close() {
         worker.execute(() -> {

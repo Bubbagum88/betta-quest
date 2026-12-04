@@ -49,6 +49,7 @@ public final class HomeRenderer extends Thread {
         Surface surface;
         VirtualDisplay display;
         PanelPresentation presentation;   // Betta's screen only
+        Keyboard keyboard;                // the keyboard panel only
         String app;                       // app windows: the component shown
     }
 
@@ -60,6 +61,10 @@ public final class HomeRenderer extends Thread {
     private volatile boolean stopping;
     private volatile long handle;
     private Panel[] panels;
+    /** Render thread only. */
+    private Panel keyboardPanel;
+    /** The app window last pointed into: where the Keyboard button types. */
+    private volatile Panel lastApp;
 
     public HomeRenderer(Activity activity, PanelContent.Factory content) {
         super("BettaHomeRender");
@@ -114,6 +119,58 @@ public final class HomeRenderer extends Thread {
         return true;
     }
 
+    /**
+     * Shows the keyboard panel under Betta's screen, typing into sink; if it
+     * is already up, it types into sink from now on. Main thread.
+     */
+    void openKeyboard(Keyboard.Sink sink) {
+        glTasks.add(() -> {
+            if (handle == 0) return;
+            Panel k = keyboardPanel;
+            if (k == null) {
+                k = addPanel(Keyboard.W, Keyboard.H, 1.0f, 0, 0.62f, -1.5f, 0);
+                if (k == null) { Log.w(TAG, "no free panel for the keyboard"); return; }
+                keyboardPanel = k;
+                DisplayManager dm = activity.getSystemService(DisplayManager.class);
+                k.display = dm.createVirtualDisplay("BettaHomeKeyboard", Keyboard.W, Keyboard.H, DPI, k.surface, 0);
+            }
+            Panel shown = k;
+            main.post(() -> {
+                if (shown.keyboard == null) {
+                    shown.keyboard = new Keyboard(activity, shown.display.getDisplay());
+                    shown.keyboard.show();
+                }
+                shown.keyboard.setSink(sink);
+            });
+        });
+    }
+
+    /** Hides the keyboard panel. Main thread. */
+    void closeKeyboard() {
+        glTasks.add(() -> {
+            Panel k = keyboardPanel;
+            keyboardPanel = null;
+            if (k != null) closePanel(k);
+        });
+    }
+
+    /** The keyboard, typing into the app window last pointed into. Main thread. */
+    void openKeyboardForApp() {
+        Panel p = lastApp;
+        if (p == null || p.display == null) { Log.i(TAG, "keyboard: no app window to type into"); return; }
+        int display = p.display.getDisplay().getDisplayId();
+        openKeyboard(new Keyboard.Sink() {
+            @Override public void text(String text) { root.text(display, text); }
+            @Override public void command(String name) {
+                switch (name) {
+                    case "BACKSPACE": root.key(display, KeyEvent.KEYCODE_DEL); break;
+                    case "ACTION_KEY": root.key(display, KeyEvent.KEYCODE_ENTER); break;
+                    case "DISMISS": closeKeyboard(); break;
+                }
+            }
+        });
+    }
+
     private boolean isVrApp(String pkg) {
         Intent vr = new Intent(Intent.ACTION_MAIN).addCategory("com.oculus.intent.category.VR").setPackage(pkg);
         return !activity.getPackageManager().queryIntentActivities(vr, 0).isEmpty();
@@ -135,6 +192,7 @@ public final class HomeRenderer extends Thread {
 
     private void closePanel(Panel p) {
         panels[p.index] = null;
+        if (lastApp == p) lastApp = null;
         nativeRemovePanel(handle, p.index);
         VirtualDisplay display = p.display;
         main.post(() -> {
@@ -142,6 +200,7 @@ public final class HomeRenderer extends Thread {
                 p.presentation.dismiss();
                 p.presentation.destroyContent();
             }
+            if (p.keyboard != null) p.keyboard.dismiss();
             if (display != null) display.release();
             p.surface.release();
         });
@@ -170,7 +229,12 @@ public final class HomeRenderer extends Thread {
         home.display = dm.createVirtualDisplay("BettaHomePanel", MAIN_W, MAIN_H, DPI, home.surface, 0);
         main.post(() -> {
             home.presentation = new PanelPresentation(activity, home.display.getDisplay(), content,
-                    () -> { if (handle != 0) nativeRequestExit(handle); }, this::openAppWindow);
+                    () -> { if (handle != 0) nativeRequestExit(handle); }, this::openAppWindow,
+                    new PanelPresentation.Keyboards() {
+                        @Override public void open(Keyboard.Sink sink) { openKeyboard(sink); }
+                        @Override public void close() { closeKeyboard(); }
+                        @Override public void openForApp() { openKeyboardForApp(); }
+                    });
             home.presentation.show();
         });
 
@@ -228,12 +292,14 @@ public final class HomeRenderer extends Thread {
 
     private void touch(Panel p, int action, float x, float y, long downTime) {
         if (p.app != null) {
+            lastApp = p;
             root.touch(p.display.getDisplay().getDisplayId(), action, x, y, downTime);
             return;
         }
         MotionEvent ev = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x, y, 0);
         main.post(() -> {
             if (p.presentation != null) p.presentation.dispatchTouch(ev);
+            else if (p.keyboard != null) p.keyboard.dispatchTouch(ev);
             ev.recycle();
         });
     }

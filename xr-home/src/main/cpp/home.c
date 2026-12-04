@@ -1,8 +1,10 @@
 // Betta Home, native side: the OpenXR session, a room, a pointer and one
 // panel. Written from the OpenXR 1.0 specification and the Khronos headers
-// only; no Meta code, headers or extensions. Every extension used here is
-// optional and checked first, so it runs on any conformant runtime (Meta's
-// today, Monado later).
+// only; no Meta code or headers. Every extension used here is a Khronos
+// registry one, optional and checked first, so Home runs on any conformant
+// runtime (Meta's today, Monado later). Hands: XR_EXT_hand_tracking plus
+// XR_FB_hand_tracking_aim (the system's pointing ray and pinch for a hand,
+// spec 39's hand pointer), used only when both are offered.
 //
 // The panel: Java draws Betta's views on a VirtualDisplay whose Surface feeds
 // a SurfaceTexture (an OES texture made here). Each frame we copy that texture
@@ -72,6 +74,12 @@ typedef struct {
     XrActionSet actions;
     XrAction aimAction, selectAction, backAction;
     XrPath handPath[HANDS];
+    // Hands (optional)
+    bool handExts;           // both hand extensions enabled at instance creation
+    XrHandTrackerEXT hand[HANDS];
+    PFN_xrCreateHandTrackerEXT createHandTracker;
+    PFN_xrLocateHandJointsEXT locateHandJoints;
+    bool pinched[HANDS];     // last frame's pinch, to find a new pinch
     XrSessionState state;
     bool running, exitRequested, quit;
     uint32_t viewCount;
@@ -355,6 +363,8 @@ static bool actions_setup(Home *h) {
     return XR_SUCCEEDED(xrAttachSessionActionSets(h->session, &at));
 }
 
+static void hands_setup(Home *h);
+
 static Home *home_create(JNIEnv *env, jobject activity) {
     Home *h = calloc(1, sizeof *h);
     if (!h) return NULL;
@@ -370,8 +380,30 @@ static Home *home_create(JNIEnv *env, jobject activity) {
     li.applicationContext = activity;
     CHECK(initLoader((const XrLoaderInitInfoBaseHeaderKHR *)&li));
 
-    const char *ext[] = {XR_KHR_ANDROID_CREATE_INSTANCE_EXTENSION_NAME,
-                         XR_KHR_OPENGL_ES_ENABLE_EXTENSION_NAME};
+    const char *ext[4] = {XR_KHR_ANDROID_CREATE_INSTANCE_EXTENSION_NAME,
+                          XR_KHR_OPENGL_ES_ENABLE_EXTENSION_NAME};
+    uint32_t extCount = 2;
+    {
+        // Hands only if the runtime offers both extensions.
+        uint32_t n = 0;
+        xrEnumerateInstanceExtensionProperties(NULL, 0, &n, NULL);
+        XrExtensionProperties *props = calloc(n ? n : 1, sizeof *props);
+        for (uint32_t i = 0; i < n; i++) props[i].type = XR_TYPE_EXTENSION_PROPERTIES;
+        bool tracking = false, aim = false;
+        if (props && XR_SUCCEEDED(xrEnumerateInstanceExtensionProperties(NULL, n, &n, props))) {
+            for (uint32_t i = 0; i < n; i++) {
+                if (!strcmp(props[i].extensionName, XR_EXT_HAND_TRACKING_EXTENSION_NAME)) tracking = true;
+                if (!strcmp(props[i].extensionName, XR_FB_HAND_TRACKING_AIM_EXTENSION_NAME)) aim = true;
+            }
+        }
+        free(props);
+        h->handExts = tracking && aim;
+        if (h->handExts) {
+            ext[extCount++] = XR_EXT_HAND_TRACKING_EXTENSION_NAME;
+            ext[extCount++] = XR_FB_HAND_TRACKING_AIM_EXTENSION_NAME;
+        }
+        LOGI("hand extensions: tracking %d, aim %d", tracking, aim);
+    }
     XrInstanceCreateInfoAndroidKHR ai = {XR_TYPE_INSTANCE_CREATE_INFO_ANDROID_KHR};
     ai.applicationVM = vm;
     ai.applicationActivity = activity;
@@ -381,7 +413,7 @@ static Home *home_create(JNIEnv *env, jobject activity) {
     ci.applicationInfo.applicationVersion = 1;
     strcpy(ci.applicationInfo.engineName, "Betta");
     ci.applicationInfo.apiVersion = XR_MAKE_VERSION(1, 0, 34);
-    ci.enabledExtensionCount = 2;
+    ci.enabledExtensionCount = extCount;
     ci.enabledExtensionNames = ext;
     CHECK(xrCreateInstance(&ci, &h->instance));
 
@@ -422,6 +454,7 @@ static Home *home_create(JNIEnv *env, jobject activity) {
     LOGI("reference space %s", h->stage ? "STAGE" : "LOCAL");
 
     if (!actions_setup(h)) { LOGE("actions"); goto fail; }
+    hands_setup(h);
 
     for (int i = 0; i < 2; i++) h->configViews[i].type = XR_TYPE_VIEW_CONFIGURATION_VIEW;
     CHECK(xrEnumerateViewConfigurationViews(h->instance, h->system,
@@ -442,6 +475,53 @@ fail:
     if (h->instance) xrDestroyInstance(h->instance);
     free(h);
     return NULL;
+}
+
+// ---- hands --------------------------------------------------------------
+
+// Two hand trackers, if the runtime has the extensions and the system says it
+// tracks hands. Any failure just leaves Home on controllers.
+static void hands_setup(Home *h) {
+    if (!h->handExts) return;
+    XrSystemHandTrackingPropertiesEXT ht = {XR_TYPE_SYSTEM_HAND_TRACKING_PROPERTIES_EXT};
+    XrSystemProperties sp = {XR_TYPE_SYSTEM_PROPERTIES};
+    sp.next = &ht;
+    if (XR_FAILED(xrGetSystemProperties(h->instance, h->system, &sp)) || !ht.supportsHandTracking) {
+        LOGI("hands: system doesn't track hands");
+        return;
+    }
+    xrGetInstanceProcAddr(h->instance, "xrCreateHandTrackerEXT", (PFN_xrVoidFunction *)&h->createHandTracker);
+    xrGetInstanceProcAddr(h->instance, "xrLocateHandJointsEXT", (PFN_xrVoidFunction *)&h->locateHandJoints);
+    if (!h->createHandTracker || !h->locateHandJoints) return;
+    for (int hand = 0; hand < HANDS; hand++) {
+        XrHandTrackerCreateInfoEXT ci = {XR_TYPE_HAND_TRACKER_CREATE_INFO_EXT};
+        ci.hand = hand == HAND_LEFT ? XR_HAND_LEFT_EXT : XR_HAND_RIGHT_EXT;
+        ci.handJointSet = XR_HAND_JOINT_SET_DEFAULT_EXT;
+        XrResult r = h->createHandTracker(h->session, &ci, &h->hand[hand]);
+        if (XR_FAILED(r)) { LOGE("hand tracker %d: %d", hand, r); h->hand[hand] = XR_NULL_HANDLE; }
+    }
+    LOGI("hands: trackers ready");
+}
+
+// A tracked hand's pointing ray and pinch, from the system's aim state.
+// False when the hand isn't tracked (or the runtime gives no valid aim).
+static bool hand_aim(Home *h, int hand, XrTime time, XrPosef *aim, bool *pinch, bool *menu) {
+    if (h->hand[hand] == XR_NULL_HANDLE) return false;
+    XrHandJointLocationEXT joints[XR_HAND_JOINT_COUNT_EXT];
+    XrHandTrackingAimStateFB aimState = {XR_TYPE_HAND_TRACKING_AIM_STATE_FB};
+    XrHandJointLocationsEXT locs = {XR_TYPE_HAND_JOINT_LOCATIONS_EXT};
+    locs.next = &aimState;
+    locs.jointCount = XR_HAND_JOINT_COUNT_EXT;
+    locs.jointLocations = joints;
+    XrHandJointsLocateInfoEXT li = {XR_TYPE_HAND_JOINTS_LOCATE_INFO_EXT};
+    li.baseSpace = h->space;
+    li.time = time;
+    if (XR_FAILED(h->locateHandJoints(h->hand[hand], &li, &locs)) || !locs.isActive) return false;
+    if (!(aimState.status & XR_HAND_TRACKING_AIM_VALID_BIT_FB)) return false;
+    *aim = aimState.aimPose;
+    *pinch = (aimState.status & XR_HAND_TRACKING_AIM_INDEX_PINCHING_BIT_FB) != 0;
+    *menu = (aimState.status & XR_HAND_TRACKING_AIM_MENU_PRESSED_BIT_FB) != 0;
+    return true;
 }
 
 // ---- per frame ----------------------------------------------------------
@@ -632,6 +712,22 @@ static void frame(Home *h, const float *stMatrices) {
         XrActionStateBoolean b = {XR_TYPE_ACTION_STATE_BOOLEAN};
         h->back = XR_SUCCEEDED(xrGetActionStateBoolean(h->session, &gi, &b)) && b.isActive &&
                   b.changedSinceLastSync && b.currentState;
+    }
+    // Hands: a hand with no controller pose points with its aim ray; a
+    // pinch is the press, and a new pinch makes that hand the pointer, as a
+    // trigger pull does. The menu gesture is Back.
+    for (int hand = 0; hand < HANDS; hand++) {
+        if (aimValid[hand]) continue;
+        bool pinch = false, menu = false;
+        if (!hand_aim(h, hand, fs.predictedDisplayTime, &aim[hand], &pinch, &menu)) {
+            h->pinched[hand] = false;
+            continue;
+        }
+        aimValid[hand] = true;
+        if (pinch && !h->pinched[hand]) h->activeHand = hand;
+        h->pinched[hand] = pinch;
+        if (hand == h->activeHand) h->pressed = pinch;
+        if (menu) h->back = true;
     }
     XrVector3f hitPoint = {0, 0, 0};
     h->hitPanel = aimValid[h->activeHand]
