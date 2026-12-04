@@ -16,33 +16,23 @@ public class PanelSocketTest {
     }
 
     @Test
-    public void startupSizesMainLayer() {
+    public void startupIsStocksHiddenBringUpWithShapeOne() {
         assertArrayEquals(new String[] {
-                "configure 3 1024 640 0 0 0",
-                "layerResize #main 1024 640 0 0",
-                "layerVisibility #main 1",
+                "layerVisibility #main 0",
+                "layerResize #main 1024 640 1 0",
+                "layerHittestable #main 1",
+                "layerCursor #main 1 default",
+                "layerTranslateInPanelSpace #main 0.000000 0.000000",
+                "layerScaleDensity #main 1.000000",
+                "cursor 1.0",
+                "nop",
         }, PanelSocket.startup(1024, 640));
     }
 
     @Test
-    public void layerCommandsResizeAndShowMain() {
-        assertArrayEquals(new String[] {
-                "layerResize #main 1024 640 0 0",
-                "layerVisibility #main 1",
-        }, PanelSocket.layer(1024, 640));
-    }
-
-    @Test
-    public void hiddenPanelSizesMainButKeepsItHidden() {
-        assertArrayEquals(new String[] {
-                "configure 3 400 300 0 0 0",
-                "layerResize #main 400 300 0 0",
-                "layerVisibility #main 0",
-        }, PanelSocket.startup(400, 300, false));
-        assertArrayEquals(new String[] {
-                "layerResize #main 400 300 0 0",
-                "layerVisibility #main 0",
-        }, PanelSocket.layer(400, 300, false));
+    public void shownMakesMainVisibleAndSaysLoadingComplete() {
+        assertArrayEquals(new String[] {"layerVisibility #main 1", "loading complete", "nop"},
+                PanelSocket.shown());
     }
 
     @Test

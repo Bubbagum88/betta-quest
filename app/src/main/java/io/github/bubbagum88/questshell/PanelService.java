@@ -10,6 +10,8 @@ import android.os.Bundle;
 import android.os.IBinder;
 import android.util.Log;
 import android.view.Surface;
+import android.view.View;
+import android.view.ViewTreeObserver;
 
 import io.github.bubbagum88.questshell.core.PanelEnvironment;
 import io.github.bubbagum88.questshell.core.PanelInput;
@@ -96,6 +98,19 @@ public class PanelService extends Service implements PanelLink.Listener {
             };
             presentation.show();
             Log.i(TAG, "presentation shown");
+            // Show #main once the first frame is drawn (stock's "loading complete").
+            View decor = presentation.getWindow().getDecorView();
+            decor.getViewTreeObserver().addOnDrawListener(new ViewTreeObserver.OnDrawListener() {
+                private boolean done;
+                @Override
+                public void onDraw() {
+                    if (done) return;
+                    done = true;
+                    decor.post(() -> {
+                        if (link != null) link.contentReady();
+                    });
+                }
+            });
         } catch (RuntimeException e) {
             Log.w(TAG, "can't show the presentation", e);
         }
