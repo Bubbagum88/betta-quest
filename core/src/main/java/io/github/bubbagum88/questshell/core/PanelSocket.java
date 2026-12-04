@@ -15,21 +15,14 @@ import java.nio.charset.StandardCharsets;
  * protocol). Every command, in both directions, is UTF-8 text ending in one
  * NUL byte; one flush is one write().
  *
- * <p>After the first input from VrShell we send once
- * {@code configure 3 w h 0 0 0}, {@code layerResize #main w h 0 0} and
- * {@code layerVisibility #main 1}. On the headset (0.14) VrShell accepted all
- * three and sized #main, but closed the panel with "Unknown Command" on
- * {@code commitFrame}, so no {@code commitFrame}: Android draws a
- * reprojected panel's surface. The configure fields after w and h are
- * unknown; 0 is a guess.
- *
- * <p>0.15 on the headset: VrShell sends the next input only after the panel
- * answers the last one (after our one reply it stopped, and declared the
- * panel hung 900 frames later), and it resets #main to 0 x 0 each time the
- * panel comes back to the foreground. So 0.16 answers every read that
- * carried input with {@code layerVisibility #main 1} (a command VrShell
- * accepts; whether a lighter one exists is open), and re-sends the layer
- * size and visibility on {@code foreground}.
+ * <p>After the first input from VrShell (and again on each return to the
+ * foreground, when VrShell resets #main to 0 x 0) we send #main's bring-up
+ * as stock SystemUX does ({@link #startup}), hidden; once the panel's
+ * content is drawn ({@link #contentReady}) we show it with
+ * {@code loading complete} ({@link #shown}). Stock sends no {@code configure}
+ * from a panel service, so neither do we. VrShell sends the next input only
+ * after the panel answers the last one (0.15), so every read that carried
+ * input is answered ({@link #inputReply}).
  *
  * <p>Everything is logged under Betta/PanelSocket: incoming commands (first
  * 60 whole, cut to 300 characters, then one in 500), every sent flush up to
@@ -50,6 +43,7 @@ final class PanelSocket implements Runnable {
     private final String inputReply;
     private final boolean visible;
     private volatile boolean stopped;
+    private volatile boolean ready;
     private boolean configured;
     private long flushes;
 
@@ -94,16 +88,29 @@ final class PanelSocket implements Runnable {
         stopped = true;
     }
 
-    /** The layer commands, re-sent whenever the panel returns to the foreground. */
-    static String[] layer(int width, int height) {
-        return layer(width, height, true);
+    /**
+     * The layer bring-up, as stock SystemUX sends it for each layer (observed
+     * on the socket, 2026-12-04): hidden, sized with shape 1, hit-testable,
+     * default cursor, untranslated, scale 1. Shown later by {@link #shown()}.
+     * Earlier Betta builds sent shape 0, which VrShell logged as "shape: 0",
+     * and showed the layer before anything was drawn.
+     */
+    static String[] startup(int width, int height) {
+        return new String[] {
+                "layerVisibility " + MAIN_LAYER + " 0",
+                "layerResize " + MAIN_LAYER + " " + width + " " + height + " 1 0",
+                "layerHittestable " + MAIN_LAYER + " 1",
+                "layerCursor " + MAIN_LAYER + " 1 default",
+                "layerTranslateInPanelSpace " + MAIN_LAYER + " 0.000000 0.000000",
+                "layerScaleDensity " + MAIN_LAYER + " 1.000000",
+                "cursor 1.0",
+                "nop",
+        };
     }
 
-    static String[] layer(int width, int height, boolean visible) {
-        return new String[] {
-                "layerResize " + MAIN_LAYER + " " + width + " " + height + " 0 0",
-                "layerVisibility " + MAIN_LAYER + (visible ? " 1" : " 0"),
-        };
+    /** Shows #main once its content is drawn, as stock does. */
+    static String[] shown() {
+        return new String[] {"layerVisibility " + MAIN_LAYER + " 1", "loading complete", "nop"};
     }
 
     /**
@@ -134,16 +141,6 @@ final class PanelSocket implements Runnable {
         }
     }
 
-    /** The startup commands of spec 17, in order. */
-    static String[] startup(int width, int height) {
-        return startup(width, height, true);
-    }
-
-    static String[] startup(int width, int height, boolean visible) {
-        String[] layer = layer(width, height, visible);
-        return new String[] {"configure 3 " + width + " " + height + " 0 0 0", layer[0], layer[1]};
-    }
-
     /** NUL-terminates each command and joins them into one flush. */
     static byte[] frame(String... commands) {
         StringBuilder all = new StringBuilder();
@@ -164,7 +161,25 @@ final class PanelSocket implements Runnable {
         return space < 0 ? text : text.substring(0, space);
     }
 
-    private void send(String... commands) throws IOException {
+    /**
+     * The panel's content is drawn: show #main (now, or right after the
+     * bring-up if that hasn't gone out yet). Never for a hidden panel.
+     */
+    void contentReady() {
+        ready = true;
+        new Thread(() -> {
+            synchronized (this) {
+                if (!configured || !visible || stopped) return;
+                try {
+                    send(shown());
+                } catch (IOException e) {
+                    Log.w(TAG, "can't show #main", e);
+                }
+            }
+        }, "betta-panel-show").start();
+    }
+
+    private synchronized void send(String... commands) throws IOException {
         out.write(frame(commands));
         flushes++;
         if (flushes <= LOG_FIRST || flushes % LOG_EVERY == 0) {
@@ -202,11 +217,14 @@ final class PanelSocket implements Runnable {
                     }
                 }
                 if (stopped) break;
-                if (sawInput && !configured) {
-                    configured = true;
-                    send(startup(width, height, visible));
-                } else if (sawForeground && configured) {
-                    send(layer(width, height, visible));
+                if ((sawInput && !configured) || (sawForeground && configured)) {
+                    // First input, or back in the foreground (VrShell resets
+                    // #main to 0 x 0 then): the bring-up, then show if drawn.
+                    synchronized (this) {
+                        configured = true;
+                        send(startup(width, height));
+                        if (ready && visible) send(shown());
+                    }
                 } else if (sawInput) {
                     send(inputReply);
                 }
