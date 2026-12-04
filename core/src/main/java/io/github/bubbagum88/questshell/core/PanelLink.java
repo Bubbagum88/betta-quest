@@ -66,6 +66,8 @@ public final class PanelLink {
     private final int shellUid;
     private ParcelFileDescriptor descriptor;
     private PanelSocket socket;
+    private boolean mainVisible = true;
+    private boolean contentReady;
     private PanelEnvironment environment;
     private boolean linked;
 
@@ -120,6 +122,24 @@ public final class PanelLink {
     public IBinder binder() {
         linked = true;
         return ours.getBinder();
+    }
+
+    /**
+     * Whether #main is shown. False for a panel Betta draws nothing in yet:
+     * VrShell then keeps the layer hidden rather than showing an empty frame.
+     * Takes effect from the next session (message 2).
+     */
+    public void setMainVisible(boolean visible) {
+        mainVisible = visible;
+    }
+
+    /**
+     * The panel's content is drawn into #main: VrShell may show it now
+     * ({@code layerVisibility #main 1 | loading complete}).
+     */
+    public void contentReady() {
+        contentReady = true;
+        if (socket != null) socket.contentReady();
     }
 
     public void setListener(Listener listener) {
@@ -214,7 +234,9 @@ public final class PanelLink {
             // 0.21), so fall back to Betta's panel size.
             int width = environment != null && environment.widthPx > 0 ? environment.widthPx : DEFAULT_WIDTH;
             int height = environment != null && environment.heightPx > 0 ? environment.heightPx : DEFAULT_HEIGHT;
-            socket = new PanelSocket(pfd, width, height);
+            // A new session: #main shows once the listener has drawn into it again.
+            contentReady = false;
+            socket = new PanelSocket(pfd, width, height, mainVisible);
             socket.setCommands(command -> mainHandler.post(() -> {
                 if (listener != null) listener.onCommand(command);
             }));

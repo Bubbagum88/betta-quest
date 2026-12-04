@@ -23,20 +23,27 @@ import android.widget.Button;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
+import android.widget.Switch;
 import android.widget.TextClock;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import io.github.bubbagum88.questshell.core.AppEntry;
+import io.github.bubbagum88.questshell.core.MetaPreferences;
+import io.github.bubbagum88.questshell.core.Root;
 import io.github.bubbagum88.questshell.core.ShellFeature;
 import io.github.bubbagum88.questshell.core.ShellHost;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * Clock, battery, media volume, Wi-Fi and Bluetooth (spec 03, plain-Android
- * parts only). Wi-Fi and Bluetooth are status plus a shortcut: an app
- * targeting Android 10 can't switch them itself.
+ * parts). Wi-Fi and Bluetooth are status plus a shortcut: an app targeting
+ * Android 10 can't switch them itself. Below them, the stock toggles kept in
+ * Meta's settings store (spec 14): mic off, do not disturb, hand tracking,
+ * read and set as root; greyed with the reason when root or the tool is
+ * missing (spec 14, our changes).
  */
 public final class QuickSettingsFeature implements ShellFeature {
     private Context context;
@@ -45,6 +52,8 @@ public final class QuickSettingsFeature implements ShellFeature {
     private SeekBar volume;
     private boolean userDragging;
     private boolean listening;
+    private LinearLayout toggles;
+    private final Handler main = new Handler(Looper.getMainLooper());
 
     private final BroadcastReceiver changes = new BroadcastReceiver() {
         @Override
@@ -109,7 +118,66 @@ public final class QuickSettingsFeature implements ShellFeature {
         row.addView(shortcut("Bluetooth settings", Settings.ACTION_BLUETOOTH_SETTINGS));
         HorizontalScrollView scroll = new HorizontalScrollView(context);
         scroll.addView(row);
-        return scroll;
+        toggles = new LinearLayout(context);
+        toggles.setOrientation(LinearLayout.HORIZONTAL);
+        toggles.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout column = new LinearLayout(context);
+        column.setOrientation(LinearLayout.VERTICAL);
+        column.addView(scroll);
+        column.addView(toggles);
+        return column;
+    }
+
+    /** Reads Meta's toggles as root, off the main thread, then draws them. */
+    private void readToggles() {
+        if (toggles == null) return;
+        new Thread(() -> {
+            String problem = null;
+            Map<String, String> values = null;
+            if (!Root.available()) {
+                problem = "Mic, do not disturb and hand tracking need root.";
+            } else if (!Root.hasTool(MetaPreferences.TOOL)) {
+                problem = "This firmware has no " + MetaPreferences.TOOL + ".";
+            } else {
+                Root.Result result = Root.run(MetaToggles.readCommand(), 15);
+                if (result.ok()) values = MetaPreferences.parse(result.output);
+                else problem = "Couldn't read Meta's toggles (exit " + result.code + ").";
+            }
+            String shownProblem = problem;
+            Map<String, String> shown = values;
+            main.post(() -> drawToggles(shown, shownProblem));
+        }, "quicksettings-meta").start();
+    }
+
+    private void drawToggles(Map<String, String> values, String problem) {
+        toggles.removeAllViews();
+        float density = context.getResources().getDisplayMetrics().density;
+        for (MetaToggles.Toggle t : MetaToggles.ALL) {
+            Switch view = new Switch(context);
+            view.setText(t.label);
+            style(view);
+            Boolean on = values == null ? null : t.isOn(values);
+            view.setChecked(on != null && on);
+            view.setEnabled(problem == null && on != null);
+            view.setOnCheckedChangeListener((b, checked) -> setToggle(t, checked));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.rightMargin = Math.round(16 * density);
+            toggles.addView(view, lp);
+        }
+        if (problem != null) {
+            TextView why = new TextView(context);
+            why.setText(problem);
+            style(why);
+            toggles.addView(why);
+        }
+    }
+
+    private void setToggle(MetaToggles.Toggle toggle, boolean on) {
+        new Thread(() -> {
+            for (String command : toggle.setCommands(on)) Root.run(command, 15);
+            readToggles();
+        }, "quicksettings-meta").start();
     }
 
     @Override public void onAppsChanged(List<AppEntry> apps) {}
@@ -130,6 +198,7 @@ public final class QuickSettingsFeature implements ShellFeature {
                 Settings.System.CONTENT_URI, true, volumeObserver);
         showVolume();
         showRadios();
+        readToggles();
     }
 
     @Override
