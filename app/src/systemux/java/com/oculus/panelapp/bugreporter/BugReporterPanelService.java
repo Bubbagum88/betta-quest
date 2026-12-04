@@ -10,6 +10,7 @@ import java.util.List;
 public class BugReporterPanelService extends PanelService {
     @Override
     protected List<ShellFeature> features() {
-        return PanelFeatures.none();
+        return PanelFeatures.note("Bug report",
+                "A local bug report: logs saved on the headset, nothing sent to Meta.");
     }
 }

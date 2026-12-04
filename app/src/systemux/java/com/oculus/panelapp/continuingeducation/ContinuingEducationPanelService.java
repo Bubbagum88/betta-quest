@@ -10,6 +10,7 @@ import java.util.List;
 public class ContinuingEducationPanelService extends PanelService {
     @Override
     protected List<ShellFeature> features() {
-        return PanelFeatures.none();
+        return PanelFeatures.note("Tips",
+                "Tips and first-run help.");
     }
 }

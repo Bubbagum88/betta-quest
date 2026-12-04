@@ -10,6 +10,7 @@ import java.util.List;
 public class SharingPanelService extends PanelService {
     @Override
     protected List<ShellFeature> features() {
-        return PanelFeatures.none();
+        return PanelFeatures.note("Sharing",
+                "Screenshots, recordings and casting.");
     }
 }

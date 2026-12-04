@@ -10,6 +10,7 @@ import java.util.List;
 public class NotificationsPanelService extends PanelService {
     @Override
     protected List<ShellFeature> features() {
-        return PanelFeatures.none();
+        return PanelFeatures.note("Notifications",
+                "Notifications and toasts.");
     }
 }

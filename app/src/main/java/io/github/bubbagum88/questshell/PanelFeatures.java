@@ -11,9 +11,10 @@ import java.util.List;
  * What each SystemUX panel shows when Betta stands in for it (systemux
  * flavor): the Settings panel Betta's settings, Quick Settings Betta's quick
  * settings. The bar and the Library keep Betta's whole screen for now, so
- * betta mode still has a way to every screen. A panel Betta has no screen
- * for yet shows nothing and keeps its #main hidden
- * ({@link PanelService#features()}).
+ * betta mode still has a way to every screen. Every other panel shows its
+ * own screen: its name and what it will hold ({@link PanelNote}) until it is
+ * rebuilt from its spec. {@link #none()} (hidden #main) is kept for a panel
+ * that must never draw.
  */
 public final class PanelFeatures {
     private PanelFeatures() {}
@@ -28,6 +29,11 @@ public final class PanelFeatures {
 
     public static List<ShellFeature> quickSettings() {
         return Collections.singletonList(new QuickSettingsFeature());
+    }
+
+    /** A panel not rebuilt yet: its name and what it will hold. */
+    public static List<ShellFeature> note(String title, String note) {
+        return Collections.singletonList(new PanelNote(title, note));
     }
 
     public static List<ShellFeature> none() {

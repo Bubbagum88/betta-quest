@@ -10,6 +10,7 @@ import java.util.List;
 public class ControlBarPanelService extends PanelService {
     @Override
     protected List<ShellFeature> features() {
-        return PanelFeatures.none();
+        return PanelFeatures.note("Control bar",
+                "The bar under an app's window: back, resize, close.");
     }
 }

@@ -10,6 +10,7 @@ import java.util.List;
 public class VirtualObjectsPanelService extends PanelService {
     @Override
     protected List<ShellFeature> features() {
-        return PanelFeatures.none();
+        return PanelFeatures.note("Virtual objects",
+                "Objects placed in the home.");
     }
 }

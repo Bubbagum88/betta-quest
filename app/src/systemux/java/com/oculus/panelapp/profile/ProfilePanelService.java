@@ -10,6 +10,7 @@ import java.util.List;
 public class ProfilePanelService extends PanelService {
     @Override
     protected List<ShellFeature> features() {
-        return PanelFeatures.none();
+        return PanelFeatures.note("Profile",
+                "Your headset profile, with no Meta account.");
     }
 }

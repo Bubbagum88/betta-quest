@@ -10,6 +10,7 @@ import java.util.List;
 public class AuiInternalSettingsPanelService extends PanelService {
     @Override
     protected List<ShellFeature> features() {
-        return PanelFeatures.none();
+        return PanelFeatures.note("Shell options",
+                "Betta shell debug options.");
     }
 }
