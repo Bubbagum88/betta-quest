@@ -1,9 +1,8 @@
 package io.github.bubbagum88.questshell.settings;
 
-import java.util.LinkedHashMap;
+import io.github.bubbagum88.questshell.core.MetaPreferences;
+
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Meta's own telemetry switches (spec 10), in Meta's preferences store,
@@ -60,25 +59,8 @@ final class TelemetrySwitches {
         return command.toString();
     }
 
-    private static final Pattern LINE = Pattern.compile("^\\[(\\S+) : (.*)\\] retrieved successfully$");
-
-    /**
-     * Reads {@code oculuspreferences --getc} output: lines like
-     * {@code [telemetry_state : "on"] retrieved successfully}. Quotes around
-     * a string value are removed; other lines are skipped.
-     */
+    /** Reads {@code oculuspreferences --getc} output ({@link MetaPreferences#parse}). */
     static Map<String, String> parse(String output) {
-        Map<String, String> out = new LinkedHashMap<>();
-        if (output == null) return out;
-        for (String raw : output.split("\n")) {
-            Matcher m = LINE.matcher(raw.trim());
-            if (!m.matches()) continue;
-            String value = m.group(2).trim();
-            if (value.length() >= 2 && value.startsWith("\"") && value.endsWith("\"")) {
-                value = value.substring(1, value.length() - 1);
-            }
-            out.put(m.group(1), value);
-        }
-        return out;
+        return MetaPreferences.parse(output);
     }
 }
