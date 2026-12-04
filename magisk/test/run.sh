@@ -120,6 +120,9 @@ boot
 check "next boot after that: Meta's SystemUX" '[ -e "$M/skip_mount" ] && [ ! -e "$M/system/priv-app/SystemUX" ]'
 fresh; with_sux; echo betta > "$M/mode"; boot
 printf 'I am_crash: [2101,0,com.oculus.vrshell,1,x]\nI am_crash: [2102,0,com.oculus.vrshell,1,x]\nI am_crash: [2103,0,com.oculus.vrshell,1,x]\n' > "$CRASHES"; booted
+check "VrShell crash loop counts" '[ -f "$M/tripped" ]'
+fresh; with_sux; echo betta > "$M/mode"; boot
+printf 'I am_crash: [2101,0,com.oculus.guardian,1,x]\nI am_crash: [2102,0,com.oculus.guardian,1,x]\nI am_crash: [2103,0,com.oculus.guardian,1,x]\n' > "$CRASHES"; booted
 check "other apps' crashes don't count" '[ ! -f "$M/tripped" ]'
 
 D=$T/sux-data; export BETTA_SYSTEMUX_DATA=$D

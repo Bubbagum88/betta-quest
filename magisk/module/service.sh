@@ -33,17 +33,19 @@ case "$(cat "$MODDIR/active_mode" 2>/dev/null)" in
     # SystemUX isn't a persistent process: VrShell starts it when it binds a
     # panel, which needs the headset awake. So "not running" says nothing (a
     # headset asleep since boot tripped the first test). What does say
-    # something is crashing: 3 crashes of com.oculus.systemux in the first
+    # something is crashing: 3 crashes of com.oculus.systemux, or of VrShell
+    # (it aborts when a well-known panel lacks what it needs: the first
+    # headset test looped every 3 s on a missing "toast" layer), in the first
     # WATCH seconds after boot trip it.
     crashes=0
     for _ in $(seq 1 $((WATCH / 30))); do
-      crashes=$(logcat -b events -d -s am_crash 2>/dev/null | grep -c 'com\.oculus\.systemux')
+      crashes=$(logcat -b events -d -s am_crash 2>/dev/null | grep -cE 'com\.oculus\.(systemux|vrshell),')
       [ "$crashes" -ge 3 ] && break
       sleep 30
     done
     if [ "$crashes" -ge 3 ]; then
-      echo "Betta's SystemUX crashed $crashes times after boot" > "$MODDIR/tripped"
-      say "Betta's SystemUX crashed $crashes times: Meta's SystemUX comes back at the next reboot"
+      echo "SystemUX or VrShell crashed $crashes times after boot" > "$MODDIR/tripped"
+      say "SystemUX or VrShell crashed $crashes times: Meta's SystemUX comes back at the next reboot"
     else
       say "Betta's SystemUX: $crashes crashes in the first $WATCH s (pid now: $(pidof com.oculus.systemux))"
     fi ;;

@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The layers VrShell requires of each well-known panel (systemux flavor).
+    VrShell aborts if a well-known panel lacks one (first headset test,
+    2026-12-04: "Layer toast is required for panel 1 ... AnytimeUI"). Names
+    and options as the v50 SystemUX declares them (names only). Betta draws
+    only #main; the others are declared and left unused.
+-->
+<resources>
+    <string-array name="sux_anytimeuiandroidpanelservice_main">
+        <item>name:#main</item>
+    </string-array>
+    <string-array name="sux_anytimeuiandroidpanelservice_droptargetlayer">
+        <item>name:dropTargetLayer</item>
+    </string-array>
+    <string-array name="sux_anytimeuiandroidpanelservice_tooltip">
+        <item>name:tooltip</item>
+    </string-array>
+    <string-array name="sux_anytimeuiandroidpanelservice_toast">
+        <item>name:toast</item>
+        <item>InhibitCapture</item>
+        <item>RemoveCaptureProxy</item>
+    </string-array>
+    <string-array name="sux_anytimeuiandroidpanelservice_draggable">
+        <item>name:draggable</item>
+        <item>ZeroCopyTW</item>
+    </string-array>
+    <array name="sux_anytimeuiandroidpanelservice_layers">
+        <item>@array/sux_anytimeuiandroidpanelservice_main</item>
+        <item>@array/sux_anytimeuiandroidpanelservice_droptargetlayer</item>
+        <item>@array/sux_anytimeuiandroidpanelservice_tooltip</item>
+        <item>@array/sux_anytimeuiandroidpanelservice_toast</item>
+        <item>@array/sux_anytimeuiandroidpanelservice_draggable</item>
+    </array>
+    <string-array name="sux_controlbarpanelservice_main">
+        <item>name:#main</item>
+        <item>ZeroCopyTW</item>
+    </string-array>
+    <string-array name="sux_controlbarpanelservice_controlbar1">
+        <item>name:controlbar1</item>
+    </string-array>
+    <string-array name="sux_controlbarpanelservice_controlbar2">
+        <item>name:controlbar2</item>
+    </string-array>
+    <string-array name="sux_controlbarpanelservice_controlbar3">
+        <item>name:controlbar3</item>
+    </string-array>
+    <string-array name="sux_controlbarpanelservice_controlbar4">
+        <item>name:controlbar4</item>
+    </string-array>
+    <array name="sux_controlbarpanelservice_layers">
+        <item>@array/sux_controlbarpanelservice_main</item>
+        <item>@array/sux_controlbarpanelservice_controlbar1</item>
+        <item>@array/sux_controlbarpanelservice_controlbar2</item>
+        <item>@array/sux_controlbarpanelservice_controlbar3</item>
+        <item>@array/sux_controlbarpanelservice_controlbar4</item>
+    </array>
+    <string-array name="sux_librarypanelservice_main">
+        <item>name:#main</item>
+        <item>ZeroCopyTW</item>
+    </string-array>
+    <string-array name="sux_librarypanelservice_draggable">
+        <item>name:draggable</item>
+        <item>ZeroCopyTW</item>
+    </string-array>
+    <array name="sux_librarypanelservice_layers">
+        <item>@array/sux_librarypanelservice_main</item>
+        <item>@array/sux_librarypanelservice_draggable</item>
+    </array>
+    <string-array name="sux_appmenupanelservice_main">
+        <item>name:#main</item>
+        <item>ZeroCopyTW</item>
+    </string-array>
+    <string-array name="sux_appmenupanelservice_draggable">
+        <item>name:draggable</item>
+        <item>ZeroCopyTW</item>
+    </string-array>
+    <array name="sux_appmenupanelservice_layers">
+        <item>@array/sux_appmenupanelservice_main</item>
+        <item>@array/sux_appmenupanelservice_draggable</item>
+    </array>
+    <string-array name="sux_auiinternalsettingspanelservice_main">
+        <item>name:#main</item>
+        <item>ZeroCopyTW</item>
+    </string-array>
+    <string-array name="sux_auiinternalsettingspanelservice_draggable">
+        <item>name:draggable</item>
+        <item>ZeroCopyTW</item>
+    </string-array>
+    <array name="sux_auiinternalsettingspanelservice_layers">
+        <item>@array/sux_auiinternalsettingspanelservice_main</item>
+        <item>@array/sux_auiinternalsettingspanelservice_draggable</item>
+    </array>
+    <string-array name="sux_fileviewerpanelservice_videos">
+        <item>name:videos</item>
+    </string-array>
+    <string-array name="sux_fileviewerpanelservice_images">
+        <item>name:images</item>
+    </string-array>
+    <string-array name="sux_fileviewerpanelservice_main">
+        <item>name:#main</item>
+        <item>ZeroCopyTW</item>
+    </string-array>
+    <array name="sux_fileviewerpanelservice_layers">
+        <item>@array/sux_fileviewerpanelservice_videos</item>
+        <item>@array/sux_fileviewerpanelservice_images</item>
+        <item>@array/sux_fileviewerpanelservice_main</item>
+    </array>
+    <string-array name="sux_virtualobjectspanelservice_main">
+        <item>name:#main</item>
+    </string-array>
+    <string-array name="sux_virtualobjectspanelservice_mirror">
+        <item>name:mirror</item>
+    </string-array>
+    <string-array name="sux_virtualobjectspanelservice_portal">
+        <item>name:portal</item>
+    </string-array>
+    <array name="sux_virtualobjectspanelservice_layers">
+        <item>@array/sux_virtualobjectspanelservice_main</item>
+        <item>@array/sux_virtualobjectspanelservice_mirror</item>
+        <item>@array/sux_virtualobjectspanelservice_portal</item>
+    </array>
+    <string-array name="sux_destinationuipanelservice_main">
+        <item>name:#main</item>
+        <item>ZeroCopyTW</item>
+    </string-array>
+    <array name="sux_destinationuipanelservice_layers">
+        <item>@array/sux_destinationuipanelservice_main</item>
+    </array>
+    <string-array name="sux_quicksettingspanelservice_main">
+        <item>name:#main</item>
+        <item>ZeroCopyTW</item>
+    </string-array>
+    <array name="sux_quicksettingspanelservice_layers">
+        <item>@array/sux_quicksettingspanelservice_main</item>
+    </array>
+    <string-array name="sux_settingspanelservice_main">
+        <item>name:#main</item>
+        <item>ZeroCopyTW</item>
+    </string-array>
+    <array name="sux_settingspanelservice_layers">
+        <item>@array/sux_settingspanelservice_main</item>
+    </array>
+    <string-array name="sux_sharingpanelservice_main">
+        <item>name:#main</item>
+        <item>ZeroCopyTW</item>
+    </string-array>
+    <array name="sux_sharingpanelservice_layers">
+        <item>@array/sux_sharingpanelservice_main</item>
+    </array>
+    <string-array name="sux_notificationspanelservice_main">
+        <item>name:#main</item>
+        <item>ZeroCopyTW</item>
+    </string-array>
+    <array name="sux_notificationspanelservice_layers">
+        <item>@array/sux_notificationspanelservice_main</item>
+    </array>
+    <string-array name="sux_profilepanelservice_main">
+        <item>name:#main</item>
+        <item>ZeroCopyTW</item>
+    </string-array>
+    <array name="sux_profilepanelservice_layers">
+        <item>@array/sux_profilepanelservice_main</item>
+    </array>
+</resources>
