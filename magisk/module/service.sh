@@ -3,9 +3,9 @@
 #  1. Once the boot completes, resets post-fs-data.sh's count of unfinished
 #     boots. Waits up to 10 minutes, then gives up (the count stays, which is
 #     what an unfinished boot should look like).
-#  2. In betta mode: watches the first 10 minutes for Betta's SystemUX
-#     (process com.oculus.systemux) crashing. 3 crashes write tripped, so the
-#     NEXT boot brings Meta's SystemUX back. It never reboots by itself.
+#  2. In betta mode: watches the first 10 minutes for crashes of Betta's
+#     SystemUX (com.oculus.systemux) or VrShell. 3 crashes write tripped, so
+#     the NEXT boot brings Meta's SystemUX back. It never reboots by itself.
 #  3. In meta mode: deletes what Betta's SystemUX left in the package's data
 #     folder, so Meta's SystemUX gets its folder back as it was.
 MODDIR=${0%/*}
