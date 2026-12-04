@@ -25,13 +25,14 @@ import java.nio.charset.StandardCharsets;
  *
  * <p>Safety: it listens on one abstract socket with a random name, serves
  * one connection, refuses any peer whose uid isn't Betta's, takes only the
- * three commands below, and exits when that connection closes or none comes
+ * four commands below, and exits when that connection closes or none comes
  * within 30 s. It writes no files, so uninstalling Betta leaves nothing.
  *
  * <pre>
  * launch DISPLAY COMPONENT              am start --display DISPLAY -n COMPONENT
  * touch DISPLAY ACTION X Y DOWNTIME     one MotionEvent on DISPLAY
  * key DISPLAY KEYCODE                   key down + up on DISPLAY
+ * text DISPLAY HEX                      UTF-8 text (hex-encoded), typed as key events
  * </pre>
  */
 public final class RootHelper {
@@ -102,6 +103,21 @@ public final class RootHelper {
                             KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_KEYBOARD);
                     ok &= injector.inject(ev, display);
                 }
+                return ok ? "ok" : "err inject";
+            }
+            case "text": {
+                // Hex so spaces and any character survive the line protocol.
+                int display = Integer.parseInt(a[1]);
+                String hex = a.length > 2 ? a[2] : "";
+                if (hex.length() % 2 != 0 || !hex.matches("[0-9a-f]*")) return "err bad text";
+                byte[] bytes = new byte[hex.length() / 2];
+                for (int i = 0; i < bytes.length; i++)
+                    bytes[i] = (byte) Integer.parseInt(hex.substring(2 * i, 2 * i + 2), 16);
+                char[] chars = new String(bytes, StandardCharsets.UTF_8).toCharArray();
+                KeyEvent[] events = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD).getEvents(chars);
+                if (events == null) return "err no keys for that text";
+                boolean ok = true;
+                for (KeyEvent ev : events) ok &= injector.inject(KeyEvent.changeTimeRepeat(ev, SystemClock.uptimeMillis(), 0), display);
                 return ok ? "ok" : "err inject";
             }
             default:
