@@ -29,7 +29,9 @@ import java.util.List;
  * dialogs.
  */
 public final class SettingsFeature implements ShellFeature {
-    private static final SettingsPages<SettingsSection> PAGES = new SettingsPages<SettingsSection>()
+    /** Betta's own sections, on spec 08's pages. */
+    private static SettingsPages<SettingsSection> ownSections() {
+        return new SettingsPages<SettingsSection>()
             .add("network", "adb", "Wireless adb", new AdbSection(), "adb", "debugging", "port", "wifi")
             .add("bluetooth", "controllers", "Controllers", new PairingSection(), "pair", "touch", "controller")
             .add("display", "brightness", "Brightness (test)", new BrightnessSection(), "screen", "brightness")
@@ -42,6 +44,22 @@ public final class SettingsFeature implements ShellFeature {
             .add("telemetry", "meta", "Telemetry", new TelemetrySection(), "privacy", "analytics", "logging")
             .add("customization", "pins", "Pinned apps", new PinsSection(), "pin", "dock", "order", "favourite")
             .add("customization", "led", "Status LED", new LedSection(), "led", "light", "colour", "color");
+    }
+
+    /**
+     * Betta's sections plus QuestEnhancer's tweaks (its catalog, one section
+     * each on the page for its area), so QE's fixes live in Settings too.
+     */
+    static SettingsPages<SettingsSection> build(Context context) {
+        SettingsPages<SettingsSection> pages = ownSections();
+        for (Tweak tweak : TweakCatalog.load(context)) {
+            pages.add(tweak.page(), "qe-" + tweak.id, tweak.name, new TweakSection(tweak),
+                    tweak.area, tweak.id, "questenhancer", "qe");
+        }
+        return pages;
+    }
+
+    private SettingsPages<SettingsSection> pages;
 
     private ShellHost host;
     private LinearLayout root;
@@ -57,6 +75,7 @@ public final class SettingsFeature implements ShellFeature {
     public View createView(ShellHost host, ViewGroup parent) {
         this.host = host;
         Context context = parent.getContext();
+        pages = build(context);
         root = new LinearLayout(context);
         root.setOrientation(LinearLayout.VERTICAL);
         back = new Button(context);
@@ -107,7 +126,7 @@ public final class SettingsFeature implements ShellFeature {
                     || (event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER
                         && event.getAction() == KeyEvent.ACTION_UP);
             if (!enter) return false;
-            List<SettingsPages.Entry<SettingsSection>> results = PAGES.search(v.getText().toString());
+            List<SettingsPages.Entry<SettingsSection>> results = pages.search(v.getText().toString());
             if (!results.isEmpty()) showPage(context, results.get(0).page, results.get(0));
             return true;
         });
@@ -116,12 +135,12 @@ public final class SettingsFeature implements ShellFeature {
     private void fillHome(Context context, LinearLayout box, String query) {
         box.removeAllViews();
         if (query.trim().isEmpty()) {
-            for (SettingsPages.Page<SettingsSection> page : PAGES.home()) {
+            for (SettingsPages.Page<SettingsSection> page : pages.home()) {
                 box.addView(button(context, page.title, v -> showPage(context, page, null)));
             }
             return;
         }
-        List<SettingsPages.Entry<SettingsSection>> results = PAGES.search(query);
+        List<SettingsPages.Entry<SettingsSection>> results = pages.search(query);
         if (results.isEmpty()) {
             box.addView(text(context, "No settings match \"" + query.trim() + "\"."));
             return;
