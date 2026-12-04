@@ -150,6 +150,16 @@ public final class ShellScreen implements ShellHost {
     }
 
     @Override
+    public void startSystemActivity(Intent intent) {
+        try {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            launcher.startActivity(intent);
+        } catch (ActivityNotFoundException | SecurityException e) {
+            Toast.makeText(ui, "Couldn't open that: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override
     public void refresh() {
         for (ShellFeature feature : features) feature.onAppsChanged(apps);
     }
