@@ -1,20 +1,20 @@
 package io.github.bubbagum88.questshell;
 
 import io.github.bubbagum88.questshell.core.ShellFeature;
+import io.github.bubbagum88.questshell.library.LibraryFeature;
 import io.github.bubbagum88.questshell.notifications.NotificationsFeature;
-import io.github.bubbagum88.questshell.notifications.ToastFeature;
 import io.github.bubbagum88.questshell.quicksettings.QuickSettingsFeature;
 import io.github.bubbagum88.questshell.settings.SettingsFeature;
 
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
 /**
  * What each SystemUX panel shows when Betta stands in for it (systemux
  * flavor): the Settings panel Betta's settings, Quick Settings Betta's quick
- * settings, Notifications the notifications list (spec 13). The bar and the Library keep Betta's whole screen for now, so
- * betta mode still has a way to every screen. Every other panel shows its
+ * settings, Notifications the notifications list (spec 13), the Library
+ * the app library (spec 15). The bar keeps Betta's whole
+ * screen for now, so betta mode still has a way to every screen. Every other panel shows its
  * own screen: its name and what it will hold ({@link PanelNote}) until it is
  * rebuilt from its spec. {@link #none()} (hidden #main) is kept for a panel
  * that must never draw.
@@ -34,9 +34,14 @@ public final class PanelFeatures {
         return Collections.singletonList(new QuickSettingsFeature());
     }
 
-    /** The notifications panel: the toast slot over the full list. */
+    /** The Library panel (spec 15). No toast slot: the bar shows toasts. */
+    public static List<ShellFeature> library() {
+        return Collections.singletonList(new LibraryFeature());
+    }
+
+    /** The notifications panel: the full list. No toast slot: the bar shows toasts. */
     public static List<ShellFeature> notifications() {
-        return Arrays.asList(new ToastFeature(), new NotificationsFeature(false));
+        return Collections.singletonList(new NotificationsFeature(false));
     }
 
     /** A panel not rebuilt yet: its name and what it will hold. */
