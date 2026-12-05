@@ -1,153 +1,157 @@
 # Betta-Quest
 
 A clean-room, open-source rewrite of Meta's SystemUX, the Quest's system
-UI (dock, Library, Settings, quick settings, notifications), starting with
-the Quest 1 on firmware v50. Betta isn't a launcher app: it's meant to
-replace SystemUX, one part at a time. It also takes over the settings and
+UI (dock, Library, Settings, Quick Settings, notifications), and step by
+step of the VR shell around it, starting with the Quest 1 on firmware v50.
+Betta isn't a launcher app: it's meant to **be** the system, replacing
+Meta's SystemUX one part at a time. It also takes over the settings and
 tweaks that [QuestEnhancer](https://github.com/Bubbagum88/QuestEnhancer)
 adds to Meta's shell today. Modular, community-built, accountless, no
 telemetry.
 
-Today Betta runs as an ordinary app alongside Meta's SystemUX. Next it
-becomes a privileged system app (a Magisk module), then a VrShell panel,
-and then it takes over SystemUX's panels.
-
-Until 0.11 the app was called **Quest Shell** (package
-`io.github.bubbagum88.questshell`). Betta is a new package
-(`io.github.bubbagum88.betta`): uninstall Quest Shell once, it does not
-update into Betta.
-
-**Status: early preview.** 0.11 installs and runs on a Quest 1 (v50) as
-an app. Its screens and settings have not been checked on a headset yet.
-
-Betta grew out of the `shell` branch of
-[Bubbagum88/QuestEnhancer](https://github.com/Bubbagum88/QuestEnhancer) and
-moved here with its full history on 2026-12-01. QuestEnhancer (the Xposed
-module and Quest 1 fixes) stays in its own repository.
+> **Status: early alpha, for testers.** The latest build (0.37) compiles
+> and passes its automated tests, but **none of 0.37 has been run on a
+> headset yet**. Betta's panel inside VrShell may still be blank. Don't use
+> it as your everyday system. Reports, with logs, are very welcome.
 
 ## What it is, and what it isn't
 
 - **Our own code, written from scratch.** It contains no Meta code or
   binaries, and none may be added: this repository is public (GPL-3.0).
-  It is not a modified copy of Meta's SystemUX.
-- **Accountless.** The app list comes from Android itself, not from Meta's
-  store service, and pins and settings live in the app's own storage. No
+  Features are written from behaviour specs (clean room), not from Meta's
+  code.
+- **Accountless.** The app list comes from Android itself, not Meta's
+  store service, and pins and settings live in Betta's own storage. No
   Meta account, server or feature flag is involved.
-- **Modular.** Each part (Library, dock, each setting) is its own module
-  and can be left out of a build.
-- **Not yet in SystemUX's place.** Today it runs as an app in a 2D window
-  next to Meta's SystemUX. Meta's dock bar is compiled into VrShell, Meta's
-  native 3D shell, so taking its place needs a redirect inside VrShell or
-  a takeover of the SystemUX package. The plan above covers both. The 3D
-  home itself (VrShell) waits for the LineageOS port.
+- **Modular.** Each part (Library, dock, Quick Settings, each setting) is
+  its own module and can be left out of a build.
+- **Not yet in SystemUX's place by default.** The released APK runs as an
+  ordinary app beside Meta's SystemUX. A separate system build, which takes
+  SystemUX's place, is in the repository for testers (see below).
 
-## What works today
+## What's in it
 
-- **Library**: every installed app that can be launched, including VR apps
-  that have no normal launcher entry, each marked VR or 2D. Search by name
-  (Enter opens the first app found),
-  filter (All apps, VR, 2D, Sideloaded, Store apps, System, Hidden) and sort (most
-  or least recent, name A to Z or Z to A); filter and sort are remembered.
-  "All apps" leaves out system apps; the System filter shows them.
-- **Pins**: long-press an app to pin it. Any number, in your order (Move
-  left / Move right).
-- **Recents** in the dock, after the pins: the apps you opened last, from
-  Android's usage history and launches from Betta. 4 by default; pick
-  0 to 8 in the dock. Pinned apps are not repeated. Long-press > Remove
-  from recents.
-- **Customize the dock** (Customize button under it): pick a layout (*Row*:
-  one scrolling row; *Wrap*: tiles wrap onto more lines; *Two rows*: pins
-  above, recents below), a tile size (Small, Medium, Large), and whether
-  app names and VR/2D badges show. Reset goes back to the defaults.
-- **Launch**, **App info** and **Uninstall** (the system's uninstall prompt)
-  from the long-press menu.
-- **Hide** and **Rename** (long-press). A hidden app leaves every list
-  but the Library's *Hidden* filter, where long-press > Unhide brings it
-  back; a pinned app stays in the dock. A renamed app is found by either
-  name; Rename > Own name undoes it. Both are kept in Betta's own
-  storage. The idea comes from Lightning Launcher (see Credits).
-- The list updates when apps are installed or removed.
-- **Settings** (each section opens on its own):
-  - *Brightness (test)*: writes Android's own brightness setting, to find
-    out whether it reaches the Quest 1 panel at all (Meta's slider uses its
-    VR runtime). Grant once: `adb shell appops set
-    io.github.bubbagum88.betta WRITE_SETTINGS allow`.
-  - *Storage*: free space and the 10 biggest apps (with usage access, app
-    data and cache count too).
-  - *Android settings*: Android's own Developer options, Apps and Date &
-    time pages, not Meta's.
-  - Root sections (need root through Magisk; pick "Forever" in its
-    prompt). They drive QuestEnhancer's own tools and keep no state of
-    their own:
-    - *Status LED*: effect, colour, brightness and speed while worn, and
-      the charging effect and colour (`questled`, QuestEnhancer fix 09).
-    - *Backlight*: hold the display at a value (`qebacklight`, fix 12).
-    - *Controllers*: pair a right or left Touch controller with the
-      firmware's `pairing_ctl`.
-    - *Wireless adb*: adb over Wi-Fi on port 5555 from the next restart
-      (`persist.adb.tcp.port`; a system setting, so it stays if Betta
-      is uninstalled).
-    - *Telemetry*: Meta's own telemetry switches (the managed-device
-      telemetry switch, Share additional data, Browser analytics, Crash
-      reports), read and set in Meta's preferences store with
-      `oculuspreferences`. Meta's settings, so they stay if Betta is
-      uninstalled.
-- **Meta's Library** button (stock Quest firmware only) opens Meta's own
-  Library. QuestEnhancer can make the dock's Library button open Betta
-  instead (Manager > Library tiles); this button keeps Meta's one
-  click away.
-- **Quick settings**: clock, headset battery, a media volume slider (it
-  follows the volume buttons), and Wi-Fi and Bluetooth status with a
-  shortcut to their settings. Wi-Fi and Bluetooth can't be switched from
-  here: Android 10 doesn't let apps do that.
+Two builds come from the same code:
 
-### Usage access (optional)
+| Build | Package | What it is |
+| --- | --- | --- |
+| **Betta** (the release APK) | `io.github.bubbagum88.betta` | An app: Betta's screen in a 2D window, as a VrShell panel, and in Betta Home. |
+| **Betta System** (testers only, not released) | `com.oculus.systemux` | Takes Meta's SystemUX's place through the Magisk module. Each of SystemUX's panels shows Betta's screen for it. |
 
-Recent-first sorting, "last used", total size and recents from apps opened
-outside Betta need Android's usage
-access, a permission you grant once. Over adb:
+What Betta's screen holds (none of it checked on a headset in 0.37):
 
-```
-adb shell appops set io.github.bubbagum88.betta GET_USAGE_STATS allow
-```
+- **Library**: every app that can be launched, including VR apps with no
+  normal launcher entry, marked VR or 2D. Search (Enter opens the first
+  result), filter, sort, Betta's own "new" mark, and a long-press app menu.
+- **Dock**: pins in your order, recents after them, and Customize (layout,
+  tile size, names and badges).
+- **Quick Settings**: clock, battery, volume, Wi-Fi and Bluetooth status,
+  microphone off, do not disturb and hand tracking.
+- **Notifications**: a list and toasts.
+- **Settings**, laid out like Quest Settings, with a home page, search and
+  pages. It includes hide/rename and pins, storage, Android's own pages,
+  a brightness test, and QuestEnhancer's fixes. The root pages are status
+  LED, backlight, controller pairing, wireless adb, Meta's telemetry
+  switches and **button remapping** (each controller button can take
+  another's job, using Meta's own mapping setting, with Reset).
+- **Betta's own navigation**: Betta opens its own screens and links
+  (`systemux://settings/...` and the like) instead of handing each one to
+  Meta's shell.
+- **Betta as a VrShell panel service**, the form Meta's own system screens
+  take. Betta's screen was first seen inside VrShell this way in 0.25. The
+  panel bring-up now copies what stock SystemUX sends, based on a capture
+  by Anonymous950, to fix blank panels; that fix is untested.
+- **Betta Home** (experimental): an open-source VR home written from the
+  OpenXR spec. It has a room, laser and hand pointing, a keyboard panel,
+  and Betta's screen on a panel. Apps opened from it get panels of their
+  own, which needs root.
+- **Betta System only**: Profile (account-free) and Files (your captures)
+  panels.
 
-Without it, "recent" means most recently installed or updated, Settings ›
-Storage can't show app sizes, and dock recents only count apps opened from
-Betta.
+## Requirements
 
-## What it will do
-
-Planned, in rough order; nothing below is built yet.
-
-1. Try v0.1 on a headset and fix what that finds.
-2. Bring QuestEnhancer's features over one at a time, each rewritten as a
-   module of its own. Plain-Android ones come first (brightness, status LED,
-   sounds), then settings pages. QuestEnhancer's hooks keep doing those jobs
-   on Meta's shell until the module replacing them works.
-3. Read how VrShell hosts panels and picks the dock, to see whether
-   Betta can sit in the dock's place on stock firmware.
-4. For a future open OS (LineageOS with an open VR runtime, where Meta's
-   shell doesn't exist), the same core with a VR front end.
+- An **Oculus Quest 1 on firmware v50**, with developer mode on and adb or
+  SideQuest. Other headsets and firmware are untested.
+- **Root is optional.** The app itself installs without it. Root (Magisk)
+  is needed for Settings' root pages, for opening apps inside Betta Home,
+  and for the system build.
+- [QuestEnhancer](https://github.com/Bubbagum88/QuestEnhancer) is optional.
+  The LED and backlight pages drive its tools when they're installed.
 
 ## Install
 
-You need a Quest 1 with developer mode on. Root is not needed for v0.1.
+1. Download the APK from the latest
+   [release](https://github.com/Bubbagum88/betta-quest/releases), for
+   example `betta-r162-10851cc.apk`.
+2. Install it from a PC:
+   ```
+   adb install -r betta-r162-10851cc.apk
+   ```
+   (On Windows in PowerShell, from the platform-tools folder: `.\adb ...`.)
+   SideQuest works too.
+3. Open **Betta** from Library > Unknown sources.
 
-1. Open the latest successful run under
-   [Actions](https://github.com/Bubbagum88/betta-quest/actions?query=branch%3Amain)
-   for the `main` branch and download the `betta-r<run>-<commit>`
-   artifact (a zip holding the APK).
-2. Install it: `adb install betta-r<run>-<commit>.apk`, or with SideQuest.
-3. Find **Betta** in the library under Unknown Sources.
+Every build since 0.12 is signed with the same key, so a newer build
+installs over an older one and keeps your pins. Coming from 0.11 or the old
+**Quest Shell** app (`io.github.bubbagum88.questshell`)? Uninstall it once
+first: it was signed differently and won't update into Betta.
 
-Every build is signed with the same key (`app/betta-debug.keystore`,
-committed on purpose), so a newer build installs over an older one and keeps
-your pins. Builds before 0.12 used a new key each time: uninstall one of
-those once first. The key isn't secret, so anyone can sign an APK that
-installs over Betta: install Betta only from this repository's releases.
+The signing key (`app/betta-debug.keystore`) is committed on purpose, so
+anyone can sign an APK that installs over Betta. Install Betta only from
+this repository's releases or its own CI builds.
 
-To remove it, uninstall it like any app. Its only data is its own pins
-file, which Android deletes with the app, so nothing is left behind.
+### Optional permissions (over adb)
+
+```
+adb shell appops set io.github.bubbagum88.betta GET_USAGE_STATS allow
+adb shell appops set io.github.bubbagum88.betta WRITE_SETTINGS allow
+```
+
+The first gives recent-first sorting, sizes in Storage and dock recents
+from apps opened outside Betta. The second is only for the brightness test.
+Root pages ask Magisk for root the first time; pick "Forever".
+
+### Opening Betta's other forms
+
+- **Window**: open Betta from the Library.
+- **VrShell panel** (put the headset on first):
+  ```
+  adb shell am broadcast -a com.oculus.vrshell.intent.action.LAUNCH -n com.oculus.vrshell/.ShellControlBroadcastReceiver -d io.github.bubbagum88.betta/io.github.bubbagum88.questshell.PanelService
+  ```
+- **Betta Home**: open "Betta Home" from Library > Unknown sources.
+
+### Testers only: the system build
+
+`magisk/` builds a Magisk module that installs Betta as a privileged
+system app. In its **betta** mode it hides Meta's SystemUX and puts Betta
+System (`betta-systemux-r<run>-<commit>.apk`, from CI) in its place. The
+last headset test of that mode left VrShell restarting in a loop, with no
+menus and no Guardian prompt. A fix is merged but untested, so neither the
+module nor the system APK is released. If you try it, learn the rollback
+first. It needs no screen and no root:
+
+```
+adb shell touch /data/local/tmp/betta-safe
+adb reboot
+```
+
+Details are in [magisk/README.md](magisk/README.md).
+
+## Removing it
+
+Uninstall it like any app. Its only data is its pins and preferences,
+which Android deletes with it. Button remapping, the adb port and Meta's
+telemetry switches are system settings, so they stay as you set them: use
+**Reset** under Button remapping first if you changed it. The LED and
+backlight settings belong to QuestEnhancer's modules. If you installed the
+Magisk module, remove it in Magisk and reboot; it removes what it added.
+
+## Building from CI
+
+Every push to `main` builds in
+[Actions](https://github.com/Bubbagum88/betta-quest/actions?query=branch%3Amain).
+The `betta-r<run>-<commit>` artifact holds the Betta APK, the Betta System
+APK, the xr-probe APK and the Magisk module zip.
 
 ## How it's built
 
@@ -155,10 +159,16 @@ file, which Android deletes with the app, so nothing is left behind.
 | --- | --- |
 | `core` | The app catalog (with last-used times, `Usage`), pin storage (rules in `PinOrder`, with unit tests), the shared app tile and long-press menu, and the `ShellFeature` / `ShellHost` interfaces. |
 | `feature-dock` | The dock: pins and recents. Layouts are swappable: each implements `DockLayout` and is listed in `DockLayouts.ALL`; style in `DockStyle` (unit tests). |
-| `feature-quicksettings` | Clock, battery, volume, Wi-Fi and Bluetooth (words in `StatusText`, with unit tests). Brightness, mic, guardian and the rest need Meta's settings and come later. |
-| `feature-settings` | Settings sections, one class each (`SettingsSection`); rules in `SettingsText`, with unit tests. `RootSection` runs root tools off the main thread; their fixed choices and commands are in `RootOptions`, with unit tests. `core` has `Root` (`su -c`). |
-| `feature-library` | The app grid with search, filter and sort (rules in `LibraryQuery`, with unit tests). |
-| `app` | The window: stacks the features listed in `Features.java` and gives them the app list. |
+| `feature-quicksettings` | Clock, battery, volume, Wi-Fi and Bluetooth status, mic, do not disturb and hand tracking (words in `StatusText`, with unit tests). |
+| `feature-settings` | Settings laid out as Quest Settings (`SettingsPages`), one class per section (`SettingsSection`), QuestEnhancer's fixes (`TweakCatalog`), button remapping (`ButtonMapping`), with unit tests. `RootSection` runs root tools off the main thread; `core` has `Root` (`su -c`). |
+| `feature-library` | The app grid with search, filter and sort (`LibraryQuery`) and the "new" mark (`LibrarySeen`), with unit tests. |
+| `feature-notifications` | The notification list and toasts (`NotificationHub`, `ToastQueue`). |
+| `feature-profile` | The account-free Profile panel (system build). |
+| `feature-files` | The captures panel (system build). |
+| `xr-home` | Betta Home: the OpenXR room, pointers and panels (native code). |
+| `xr-probe` | A developer tool: what Meta's OpenXR runtime offers a non-Meta app. |
+| `magisk` | The Magisk module, its rollbacks and its PC tests. |
+| `app` | The window, the VrShell panel service, Betta Home's activity and the two builds (`betta`, `systemux`). The window's features are listed in `Features.java`, each panel's in `PanelFeatures.java`. |
 
 Rules:
 
@@ -182,15 +192,23 @@ cd betta-quest
 ./gradlew testDebugUnitTest :app:assembleDebug     (gradlew.bat on Windows)
 ```
 
-The APK is `app/build/outputs/apk/debug/app-debug.apk`. CI runs the same
+The APKs are `app/build/outputs/apk/betta/debug/app-betta-debug.apk` (Betta) and
+`app/build/outputs/apk/systemux/debug/app-systemux-debug.apk` (Betta System). CI runs the same
 build on every push (`.github/workflows/build.yml`).
 
 ## Testing it
 
-Reports from a headset are the most useful thing right now: whether your
-apps all appear and are marked VR or 2D correctly, whether launching works
-from the window, and whether pins survive a restart. Send what you saw to the maintainer,
-Bubbagum88.
+Reports from a headset are the most useful thing right now. Useful checks:
+does Betta's window open and do its screens work, does the VrShell panel show
+Betta's screen or a blank frame, does Betta Home start, and do pins survive
+a restart. A log helps a lot:
+
+```
+adb logcat -d > betta-log.txt
+```
+
+Send what you saw, and the log, to the maintainer, Bubbagum88, or open an
+issue.
 
 ## Licence
 
@@ -214,7 +232,12 @@ specs (clean room), not from Meta's code.
   them. None of QuestEnhancer's code is in Betta's files today; Betta's root
   settings drive QuestEnhancer's tools (`questled`, `qebacklight`) when
   they are installed.
+- Anonymous950 also captured what stock SystemUX sends on VrShell's panel
+  socket; Betta's panel bring-up copies that behaviour (no Meta code).
 - [Lightning Launcher](https://github.com/threethan/LightningLauncher) by
   Ethan Medeiros (threethan), GPL-3.0: the design of hiding and renaming
   apps, Enter in search opening the first result, and opening Meta's
-  `systemux://` pages through VrShell (`MetaShell`).
+  `systemux://` pages through VrShell (`MetaShell`). Its launcher-app
+  features (window sizes, time used) have been removed from Betta.
+- Betta Home uses the [Khronos OpenXR loader](https://github.com/KhronosGroup/OpenXR-SDK)
+  (Apache-2.0).
