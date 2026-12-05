@@ -101,18 +101,34 @@ public class PanelService extends Service implements PanelLink.Listener {
             };
             presentation.show();
             Log.i(TAG, "presentation shown");
-            // Show #main once the first frame is drawn (stock's "loading complete").
-            View decor = presentation.getWindow().getDecorView();
-            decor.getViewTreeObserver().addOnDrawListener(new ViewTreeObserver.OnDrawListener() {
-                private boolean done;
-                @Override
-                public void onDraw() {
-                    if (done) return;
-                    done = true;
-                    decor.post(() -> {
-                        if (link != null) link.contentReady();
-                    });
+            // Show #main once a frame has actually been committed to the
+            // surface (stock's "loading complete"). The earlier signal was a
+            // per-draw ViewTreeObserver.OnDrawListener added after show(): it
+            // fires only while the tree keeps drawing, so a heavy static
+            // screen whose one first draw slipped past it never called
+            // contentReady and stayed hidden. On the headset (2026-12-05
+            // betta-mode test) this was the dock (AnytimeUI) panel: it sent
+            // the hidden bring-up (layerVisibility #main 0) but never
+            // "loading complete", while the light note panels happened to
+            // fire and showed. registerFrameCommitCallback (API 29, == our
+            // minSdk) fires exactly once after the next frame is committed to
+            // the display; posting past show() so the decor is attached and
+            // its observer alive, then invalidating, guarantees that frame is
+            // scheduled even for a screen that would otherwise draw only once.
+            final View decor = presentation.getWindow().getDecorView();
+            decor.post(() -> {
+                ViewTreeObserver vto = decor.getViewTreeObserver();
+                if (vto == null || !vto.isAlive()) {
+                    // No live observer to hang a frame callback on: the window
+                    // is already gone or never attached; show now rather than
+                    // leave #main hidden forever.
+                    if (link != null) link.contentReady();
+                    return;
                 }
+                vto.registerFrameCommitCallback(() -> {
+                    if (link != null) link.contentReady();
+                });
+                decor.invalidate();
             });
         } catch (RuntimeException e) {
             Log.w(TAG, "can't show the presentation", e);
