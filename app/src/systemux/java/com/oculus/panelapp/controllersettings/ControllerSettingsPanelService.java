@@ -6,11 +6,10 @@ import io.github.bubbagum88.questshell.core.ShellFeature;
 
 import java.util.List;
 
-/** Betta's stand-in for the SystemUX panel VrShell knows by this name (generated stub). */
+/** Betta's controller settings panel (spec 21), under the name VrShell knows. */
 public class ControllerSettingsPanelService extends PanelService {
     @Override
     protected List<ShellFeature> features() {
-        return PanelFeatures.note("Controllers",
-                "Remap, swap hands, haptics, pairing.");
+        return PanelFeatures.controllerSettings();
     }
 }

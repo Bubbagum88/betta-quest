@@ -6,11 +6,12 @@ import io.github.bubbagum88.questshell.core.ShellFeature;
 
 import java.util.List;
 
-/** Betta's stand-in for the SystemUX panel VrShell knows by this name (generated stub). */
+/** Kept as a note: stock's inspector only reads Meta's servers (account-only), which Betta drops. */
 public class NotificationInspectorPanelService extends PanelService {
     @Override
     protected List<ShellFeature> features() {
         return PanelFeatures.note("Notification inspector",
-                "Every notification and where it came from.");
+                "Meta's version shows a notification's record from Meta's servers, "
+                        + "so it needs a Meta account. Betta has no account and nothing to show here.");
     }
 }

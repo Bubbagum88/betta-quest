@@ -32,6 +32,11 @@ public final class PanelFeatures {
         return Collections.singletonList(new SettingsFeature());
     }
 
+    /** The controller settings panel (spec 21): Settings at its button remapping. */
+    public static List<ShellFeature> controllerSettings() {
+        return Collections.singletonList(new SettingsFeature("controllers/mapping"));
+    }
+
     public static List<ShellFeature> quickSettings() {
         return Collections.singletonList(new QuickSettingsFeature());
     }
