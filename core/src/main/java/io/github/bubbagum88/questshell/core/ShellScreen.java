@@ -66,12 +66,14 @@ public final class ShellScreen implements ShellHost {
         int pad = Math.round(16 * density);
         root.setPadding(pad, pad, pad, pad);
         for (ShellFeature feature : features) {
-            TextView heading = new TextView(ui);
-            heading.setText(feature.title());
-            heading.setTextColor(0xFFFFFFFF);
-            heading.setTextSize(18);
-            heading.setPadding(0, Math.round(8 * density), 0, Math.round(8 * density));
-            root.addView(heading);
+            if (!feature.title().isEmpty()) {   // an empty title: no heading (the toast slot)
+                TextView heading = new TextView(ui);
+                heading.setText(feature.title());
+                heading.setTextColor(0xFFFFFFFF);
+                heading.setTextSize(18);
+                heading.setPadding(0, Math.round(8 * density), 0, Math.round(8 * density));
+                root.addView(heading);
+            }
             View v = feature.createView(this, root);
             root.addView(v, feature.fillsSpace()
                     ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)

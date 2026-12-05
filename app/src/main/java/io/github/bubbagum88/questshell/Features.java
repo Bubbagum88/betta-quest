@@ -3,6 +3,8 @@ package io.github.bubbagum88.questshell;
 import io.github.bubbagum88.questshell.core.ShellFeature;
 import io.github.bubbagum88.questshell.dock.DockFeature;
 import io.github.bubbagum88.questshell.library.LibraryFeature;
+import io.github.bubbagum88.questshell.notifications.NotificationsFeature;
+import io.github.bubbagum88.questshell.notifications.ToastFeature;
 import io.github.bubbagum88.questshell.quicksettings.QuickSettingsFeature;
 import io.github.bubbagum88.questshell.settings.SettingsFeature;
 
@@ -18,7 +20,9 @@ final class Features {
 
     static List<ShellFeature> create() {
         return Arrays.asList(
+                new ToastFeature(),
                 new QuickSettingsFeature(),
+                new NotificationsFeature(true),
                 new SettingsFeature(),
                 new DockFeature(),
                 new LibraryFeature());
