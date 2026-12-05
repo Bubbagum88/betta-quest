@@ -15,6 +15,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import io.github.bubbagum88.questshell.core.AppEntry;
+import io.github.bubbagum88.questshell.core.Route;
 import io.github.bubbagum88.questshell.core.ShellFeature;
 import io.github.bubbagum88.questshell.core.ShellHost;
 
@@ -68,6 +69,8 @@ public final class SettingsFeature implements ShellFeature {
     private LinearLayout content;
     private Button back;
     private SettingsPages.Page<SettingsSection> openPage;
+    /** A link that came before the view was built. */
+    private String pendingPath;
 
     @Override public String title() { return "Settings"; }
 
@@ -93,7 +96,22 @@ public final class SettingsFeature implements ShellFeature {
         root.addView(scroll, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         showHome(context, "");
+        if (pendingPath != null) openPath(pendingPath);
+        pendingPath = null;
         return root;
+    }
+
+    /** {@code systemux://settings/<page>/<section>} opens that page at that section (spec 08). */
+    @Override
+    public void onLink(Route route) {
+        if (!"settings".equals(route.destination()) || route.path().isEmpty()) return;
+        if (root == null) pendingPath = route.path();
+        else openPath(route.path());
+    }
+
+    private void openPath(String path) {
+        SettingsPages.Entry<SettingsSection> entry = pages.find(path);
+        if (entry != null) showPage(root.getContext(), entry.page, entry);
     }
 
     /** Back goes up one level: a page to home. On home it does nothing. */

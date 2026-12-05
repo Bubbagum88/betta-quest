@@ -23,6 +23,7 @@ public class HomeActivity extends Activity {
             // ui as the launcher too: its startActivity opens apps in
             // windows inside Home when it can (see LaunchContext).
             ShellScreen screen = new ShellScreen(ui, ui, Features.create());
+            screen.setRouter(BettaPanels.router(ui, ui));
             return new PanelContent() {
                 @Override public android.view.View view() { return screen.view(); }
                 @Override public void onShow() { screen.onShow(); }

@@ -91,7 +91,10 @@ public class PanelService extends Service implements PanelLink.Listener {
                     // Betta's screen: views in the presentation, apps started
                     // from the service so they open on the headset's display.
                     screen = new ShellScreen(getContext(), PanelService.this, shown);
+                    screen.setRouter(BettaPanels.router(getContext(), PanelService.this));
                     setContentView(screen.view());
+                    // What VrShell opened this panel for (a settings page, say).
+                    if (environment != null) screen.onLink(environment.link);
                     input = new PanelInput(getWindow().getDecorView(), w, h);
                     screen.onShow();
                 }

@@ -28,4 +28,11 @@ public interface ShellFeature {
 
     /** The window left the front: stop listening. */
     default void onHide() {}
+
+    /**
+     * The panel was opened for this route (a {@code systemux://} link from
+     * VrShell, say {@code systemux://settings/sound/notifications}). A
+     * feature that can show part of itself for the route does so.
+     */
+    default void onLink(Route route) {}
 }

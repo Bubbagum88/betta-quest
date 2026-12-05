@@ -17,6 +17,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         screen = new ShellScreen(this, this, Features.create());
+        screen.setRouter(BettaPanels.router(this, this));
         setContentView(screen.view());
     }
 
