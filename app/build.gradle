@@ -7,8 +7,8 @@ android {
         applicationId 'io.github.bubbagum88.betta'
         minSdk 29
         targetSdk 29          // the Quest 1 is Android 10
-        versionCode 36
-        versionName '0.36'
+        versionCode 37
+        versionName '0.37'
     }
     // A fixed key, so each CI build installs over the last one (the runner's
     // own debug key is new every run) and the system-app module can update
@@ -55,4 +55,5 @@ dependencies {
     implementation project(':feature-settings')
     implementation project(':feature-notifications')
     implementation project(':feature-profile')
+    implementation project(':feature-files')
 }
