@@ -6,8 +6,8 @@ package io.github.bubbagum88.questshell.core;
  *
  * <p>This turns a route's destination string (from the well-known catalog of
  * Betta's shell-behaviour spec 40) into a value a feature can switch on. Betta
- * only has a few screens today (the dock/home, the library, quick settings and
- * settings); the rest of Meta's destinations are recognised so a router can
+ * only has a few screens today (the dock/home, the library, quick settings,
+ * settings and notifications); the rest of Meta's destinations are recognised so a router can
  * tell "a screen Betta owns" from "hand this to Meta for now" ({@link
  * MetaShell}) rather than dropping it.
  *
@@ -19,11 +19,11 @@ public enum ShellDestination {
     LIBRARY("library", true),
     QUICK_SETTINGS("quick_settings", true),
     SETTINGS("settings", true),
+    NOTIFICATIONS("notifications", true),
 
     // Recognised destinations Betta does not have a screen for yet. Kept so a
     // router can fall back to Meta instead of dropping the route.
     STORE("store", false),
-    NOTIFICATIONS("notifications", false),
     PROFILE("profile", false),
     PEOPLE("people", false),
     PARTIES("parties", false),

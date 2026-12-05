@@ -30,4 +30,10 @@ public interface ShellHost {
 
     /** Asks every feature to redraw (after a pin change, say). */
     void refresh();
+
+    /**
+     * Opens a shell link ({@code systemux://...}): a Betta screen when Betta
+     * has one, else Meta's (spec 29). Does nothing in a host with no router.
+     */
+    void open(String link);
 }

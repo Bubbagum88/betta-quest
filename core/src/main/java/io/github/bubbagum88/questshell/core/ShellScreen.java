@@ -15,6 +15,7 @@ import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Betta's screen: the features stacked top to bottom, fed the app list. The
@@ -38,6 +39,7 @@ public final class ShellScreen implements ShellHost {
     private View view;
     private int loadGeneration;
     private boolean shown, destroyed;
+    private Consumer<String> router;
 
     /** Reloads the apps when one is installed, updated or removed. */
     private final BroadcastReceiver packagesChanged = new BroadcastReceiver() {
@@ -157,6 +159,23 @@ public final class ShellScreen implements ShellHost {
         } catch (ActivityNotFoundException | SecurityException e) {
             Toast.makeText(ui, "Couldn't open that: " + e.getMessage(), Toast.LENGTH_LONG).show();
         }
+    }
+
+    /** Who opens links for {@link #open}: the host's {@code ShellDispatcher}. */
+    public void setRouter(Consumer<String> router) {
+        this.router = router;
+    }
+
+    @Override
+    public void open(String link) {
+        if (router != null && link != null) router.accept(link);
+    }
+
+    /** The panel was opened for {@code link}: each feature may show part of itself for it. */
+    public void onLink(String link) {
+        if (link == null) return;
+        Route route = Route.parse(link);
+        for (ShellFeature feature : features) feature.onLink(route);
     }
 
     @Override

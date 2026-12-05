@@ -13,11 +13,11 @@ public class ShellDestinationTest {
         assertTrue(ShellDestination.LIBRARY.supported());
         assertTrue(ShellDestination.QUICK_SETTINGS.supported());
         assertTrue(ShellDestination.SETTINGS.supported());
+        assertTrue(ShellDestination.NOTIFICATIONS.supported());
     }
 
     @Test public void recognisedButUnbuiltScreensAreNotSupported() {
         assertFalse(ShellDestination.STORE.supported());
-        assertFalse(ShellDestination.NOTIFICATIONS.supported());
         assertFalse(ShellDestination.WIFI.supported());
         assertFalse(ShellDestination.KEYBOARD.supported());
     }

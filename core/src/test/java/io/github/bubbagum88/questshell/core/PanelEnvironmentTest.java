@@ -1,6 +1,7 @@
 package io.github.bubbagum88.questshell.core;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -37,6 +38,16 @@ public class PanelEnvironmentTest {
         assertEquals(240, e.density);
         assertEquals(1280, e.widthPx);
         assertEquals(800, e.heightPx);
+    }
+
+    @Test
+    public void linkFromIntentDataElseUri() {
+        assertEquals("systemux://settings/sound",
+                PanelEnvironment.parse(env("intent_data", "systemux://settings/sound")).link);
+        assertEquals("vrdesktop://com.x/.Main",
+                PanelEnvironment.parse(env("intent_data", "com.x/.Main", "uri", "vrdesktop://com.x/.Main")).link);
+        assertNull(PanelEnvironment.parse(env("intent_data", "com.x")).link);
+        assertNull(PanelEnvironment.parse(env()).link);
     }
 
     @Test
