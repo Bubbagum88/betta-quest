@@ -3,11 +3,9 @@ package io.github.bubbagum88.questshell;
 import io.github.bubbagum88.questshell.core.ShellFeature;
 import io.github.bubbagum88.questshell.library.LibraryFeature;
 import io.github.bubbagum88.questshell.notifications.NotificationsFeature;
-import io.github.bubbagum88.questshell.notifications.ToastFeature;
 import io.github.bubbagum88.questshell.quicksettings.QuickSettingsFeature;
 import io.github.bubbagum88.questshell.settings.SettingsFeature;
 
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -41,9 +39,9 @@ public final class PanelFeatures {
         return Collections.singletonList(new LibraryFeature());
     }
 
-    /** The notifications panel: the toast slot over the full list. */
+    /** The notifications panel: the full list. No toast slot: the bar shows toasts. */
     public static List<ShellFeature> notifications() {
-        return Arrays.asList(new ToastFeature(), new NotificationsFeature(false));
+        return Collections.singletonList(new NotificationsFeature(false));
     }
 
     /** A panel not rebuilt yet: its name and what it will hold. */
