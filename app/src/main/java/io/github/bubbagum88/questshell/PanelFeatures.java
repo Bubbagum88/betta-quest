@@ -3,6 +3,7 @@ package io.github.bubbagum88.questshell;
 import io.github.bubbagum88.questshell.core.ShellFeature;
 import io.github.bubbagum88.questshell.library.LibraryFeature;
 import io.github.bubbagum88.questshell.notifications.NotificationsFeature;
+import io.github.bubbagum88.questshell.profile.ProfileFeature;
 import io.github.bubbagum88.questshell.quicksettings.QuickSettingsFeature;
 import io.github.bubbagum88.questshell.settings.SettingsFeature;
 
@@ -42,6 +43,11 @@ public final class PanelFeatures {
     /** The notifications panel: the full list. No toast slot: the bar shows toasts. */
     public static List<ShellFeature> notifications() {
         return Collections.singletonList(new NotificationsFeature(false));
+    }
+
+    /** The profile panel (spec 16): the local, account-free identity. */
+    public static List<ShellFeature> profile() {
+        return Collections.singletonList(new ProfileFeature());
     }
 
     /** A panel not rebuilt yet: its name and what it will hold. */

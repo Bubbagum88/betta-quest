@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Account-free: a local name needs no permissions, and nothing is sent. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" />
