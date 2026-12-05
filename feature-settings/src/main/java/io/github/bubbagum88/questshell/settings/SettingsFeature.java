@@ -35,6 +35,8 @@ public final class SettingsFeature implements ShellFeature {
         return new SettingsPages<SettingsSection>()
             .add("network", "adb", "Wireless adb", new AdbSection(), "adb", "debugging", "port", "wifi")
             .add("bluetooth", "controllers", "Controllers", new PairingSection(), "pair", "touch", "controller")
+            .add("controllers", "mapping", "Button remapping", new ButtonMappingSection(),
+                    "remap", "buttons", "swap", "accessibility", "controller", "trigger", "grip")
             .add("display", "brightness", "Brightness (test)", new BrightnessSection(), "screen", "brightness")
             .add("display", "backlight", "Backlight", new BacklightSection(), "persistence", "screen")
             .add("apps", "android", "Android settings", new AndroidPagesSection(),
@@ -71,6 +73,13 @@ public final class SettingsFeature implements ShellFeature {
     private SettingsPages.Page<SettingsSection> openPage;
     /** A link that came before the view was built. */
     private String pendingPath;
+
+    public SettingsFeature() {}
+
+    /** Settings opened at {@code page} or {@code page/section} (the controller settings panel, say). */
+    public SettingsFeature(String startPath) {
+        pendingPath = startPath;
+    }
 
     @Override public String title() { return "Settings"; }
 

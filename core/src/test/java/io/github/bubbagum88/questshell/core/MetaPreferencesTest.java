@@ -28,4 +28,15 @@ public class MetaPreferencesTest {
         assertEquals("false", v.get("mic_muted"));
         assertEquals(2, v.size());
     }
+
+    @Test
+    public void jsonValueIsSingleQuotedAndNumbersOnly() {
+        assertEquals("oculuspreferences --setc controller_key_mapping '{\"0\":1}'",
+                MetaPreferences.setJsonCommand("controller_key_mapping", "{\"0\":1}"));
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void jsonValueRefusesQuotesBreakingOut() {
+        MetaPreferences.setJsonCommand("controller_key_mapping", "{}'; reboot; '");
+    }
 }

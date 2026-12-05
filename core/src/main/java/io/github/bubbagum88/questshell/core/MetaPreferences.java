@@ -26,6 +26,17 @@ public final class MetaPreferences {
         return TOOL + " --setc " + checked(key) + " " + checked(value);
     }
 
+    /**
+     * Sets a JSON value made only of numbers, quotes, colons, commas and
+     * braces (a button mapping, say), single-quoted for the shell.
+     */
+    public static String setJsonCommand(String key, String json) {
+        if (json == null || !json.matches("[{}0-9\":, ]*")) {
+            throw new IllegalArgumentException("not a numbers-only JSON value: " + json);
+        }
+        return TOOL + " --setc " + checked(key) + " '" + json + "'";
+    }
+
     /** Keys and values are plain words: nothing a shell would read as more. */
     private static String checked(String word) {
         if (word == null || !word.matches("[A-Za-z0-9_.-]+")) {
