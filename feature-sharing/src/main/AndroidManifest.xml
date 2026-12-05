@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The headset's own Horizon service does the capturing; Betta only asks it
+     with startService and needs no permission of its own. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" />

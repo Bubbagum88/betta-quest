@@ -6,6 +6,7 @@ import io.github.bubbagum88.questshell.files.FilesFeature;
 import io.github.bubbagum88.questshell.notifications.NotificationsFeature;
 import io.github.bubbagum88.questshell.profile.ProfileFeature;
 import io.github.bubbagum88.questshell.quicksettings.QuickSettingsFeature;
+import io.github.bubbagum88.questshell.sharing.SharingFeature;
 import io.github.bubbagum88.questshell.settings.SettingsFeature;
 
 import java.util.Collections;
@@ -59,6 +60,11 @@ public final class PanelFeatures {
     /** The files panel (spec 22): the headset's own screenshots and recordings. */
     public static List<ShellFeature> files() {
         return Collections.singletonList(new FilesFeature());
+    }
+
+    /** The sharing panel (spec 22): take a photo, record a video. */
+    public static List<ShellFeature> sharing() {
+        return Collections.singletonList(new SharingFeature());
     }
 
     /** A panel not rebuilt yet: its name and what it will hold. */
