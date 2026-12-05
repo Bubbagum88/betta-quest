@@ -11,7 +11,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * The user's own changes to apps: hidden apps, new names and window sizes. Kept in this
+ * The user's own changes to apps: hidden apps and new names. Kept in this
  * app's own preferences, so Android deletes them with Quest Shell.
  *
  * Hiding and renaming follow Lightning Launcher's design (its Hidden group
@@ -22,11 +22,24 @@ public final class AppCustom {
     private static final String FILE = "custom";
     private static final String KEY_HIDDEN = "hidden";
     private static final String KEY_NAMES = "names";
-    private static final String KEY_SIZE = "size_";
+    /** Per-app window sizes from earlier builds; removed (the feature is gone). */
+    private static final String OLD_KEY_SIZE = "size_";
     private final SharedPreferences prefs;
 
     public AppCustom(Context context) {
         prefs = Storage.prefs(context, FILE);
+        forgetWindowSizes();
+    }
+
+    /** Drops the window sizes earlier builds saved, so nothing of that feature is left. */
+    private void forgetWindowSizes() {
+        SharedPreferences.Editor editor = null;
+        for (String key : prefs.getAll().keySet()) {
+            if (!key.startsWith(OLD_KEY_SIZE)) continue;
+            if (editor == null) editor = prefs.edit();
+            editor.remove(key);
+        }
+        if (editor != null) editor.apply();
     }
 
     public boolean isHidden(String pkg) {
@@ -56,16 +69,6 @@ public final class AppCustom {
             return;   // only thrown for a null key
         }
         prefs.edit().putString(KEY_NAMES, names.toString()).apply();
-    }
-
-    /** The window size a 2D app opens in (OWN unless the user picked one). */
-    public WindowSize windowSize(String pkg) {
-        return WindowSize.named(prefs.getString(KEY_SIZE + pkg, null));
-    }
-
-    public void setWindowSize(String pkg, WindowSize size) {
-        if (size == WindowSize.OWN) prefs.edit().remove(KEY_SIZE + pkg).apply();
-        else prefs.edit().putString(KEY_SIZE + pkg, size.name()).apply();
     }
 
     /** Sets an app's shown name and hidden flag from the saved changes. */
