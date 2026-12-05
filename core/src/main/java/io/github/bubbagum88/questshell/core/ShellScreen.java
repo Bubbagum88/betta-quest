@@ -137,9 +137,7 @@ public final class ShellScreen implements ShellHost {
     @Override
     public void launch(AppEntry app) {
         try {
-            WindowSize size = app.vr ? WindowSize.OWN : custom.windowSize(app.packageName);
-            if (size == WindowSize.OWN) launcher.startActivity(app.launchIntent);
-            else WindowLaunch.open(launcher, size, app.launchIntent);
+            launcher.startActivity(app.launchIntent);
             recents.touch(app.packageName);
         } catch (ActivityNotFoundException | SecurityException e) {
             Toast.makeText(ui, "Couldn't open " + app.label + ": " + e.getMessage(), Toast.LENGTH_LONG).show();

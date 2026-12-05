@@ -49,9 +49,6 @@ module and Quest 1 fixes) stays in its own repository.
   filter (All apps, VR, 2D, Sideloaded, Store apps, System, Hidden) and sort (most
   or least recent, name A to Z or Z to A); filter and sort are remembered.
   "All apps" leaves out system apps; the System filter shows them.
-- **Details** (long-press > Details): version, VR or 2D, where it came from
-  (Meta store, sideloaded, system), APK size, total size, install and update
-  dates, last used, total time used, and Open / App info / Uninstall.
 - **Pins**: long-press an app to pin it. Any number, in your order (Move
   left / Move right).
 - **Recents** in the dock, after the pins: the apps you opened last, from
@@ -69,10 +66,6 @@ module and Quest 1 fixes) stays in its own repository.
   back; a pinned app stays in the dock. A renamed app is found by either
   name; Rename > Own name undoes it. Both are kept in Betta's own
   storage. The idea comes from Lightning Launcher (see Credits).
-- **Window size** for 2D apps (long-press > Window size): the app's own
-  window, or phone, small 4:3, medium, large or huge 16:9, portrait or wide
-  21:9, remembered per app. Not every app accepts a set size. Taken from
-  Lightning Launcher (see Credits); not yet tried on a Quest 1.
 - The list updates when apps are installed or removed.
 - **Settings** (each section opens on its own):
   - *Brightness (test)*: writes Android's own brightness setting, to find
@@ -118,8 +111,8 @@ access, a permission you grant once. Over adb:
 adb shell appops set io.github.bubbagum88.betta GET_USAGE_STATS allow
 ```
 
-Without it, "recent" means most recently installed or updated, details
-say "needs usage access", and dock recents only count apps opened from
+Without it, "recent" means most recently installed or updated, Settings ›
+Storage can't show app sizes, and dock recents only count apps opened from
 Betta.
 
 ## What it will do
@@ -160,7 +153,7 @@ file, which Android deletes with the app, so nothing is left behind.
 
 | Module | What it holds |
 | --- | --- |
-| `core` | The app catalog (with usage times, `Usage`), the details page, pin storage (rules in `PinOrder`, with unit tests), the shared app tile and long-press menu, and the `ShellFeature` / `ShellHost` interfaces. |
+| `core` | The app catalog (with last-used times, `Usage`), pin storage (rules in `PinOrder`, with unit tests), the shared app tile and long-press menu, and the `ShellFeature` / `ShellHost` interfaces. |
 | `feature-dock` | The dock: pins and recents. Layouts are swappable: each implements `DockLayout` and is listed in `DockLayouts.ALL`; style in `DockStyle` (unit tests). |
 | `feature-quicksettings` | Clock, battery, volume, Wi-Fi and Bluetooth (words in `StatusText`, with unit tests). Brightness, mic, guardian and the rest need Meta's settings and come later. |
 | `feature-settings` | Settings sections, one class each (`SettingsSection`); rules in `SettingsText`, with unit tests. `RootSection` runs root tools off the main thread; their fixed choices and commands are in `RootOptions`, with unit tests. `core` has `Root` (`su -c`). |
@@ -223,7 +216,5 @@ specs (clean room), not from Meta's code.
   they are installed.
 - [Lightning Launcher](https://github.com/threethan/LightningLauncher) by
   Ethan Medeiros (threethan), GPL-3.0: the design of hiding and renaming
-  apps, time used in Details, Enter in search opening the first result,
-  and the window-size launch (`WindowLaunch`, `WindowSize` and core's
-  manifest adapt its chain-load activities). Files that adapt its code say
-  so at the top.
+  apps, Enter in search opening the first result, and opening Meta's
+  `systemux://` pages through VrShell (`MetaShell`).
