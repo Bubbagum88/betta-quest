@@ -30,6 +30,7 @@ final class BettaPanels implements ShellNavHost.PanelTargets {
             case QUICK_SETTINGS: return PANELAPP + "quicksettings.QuickSettingsPanelService";
             case SETTINGS: return PANELAPP + "settings.SettingsPanelService";
             case NOTIFICATIONS: return PANELAPP + "notifications.NotificationsPanelService";
+            case PROFILE: return PANELAPP + "profile.ProfilePanelService";
             default: return null;   // HOME: no home panel; the rest: Meta's for now
         }
     }

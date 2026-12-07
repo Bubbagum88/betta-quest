@@ -36,4 +36,6 @@ public interface ShellHost {
      * has one, else Meta's (spec 29). Does nothing in a host with no router.
      */
     void open(String link);
+
+    default void sendCommand(String... commands) {}
 }

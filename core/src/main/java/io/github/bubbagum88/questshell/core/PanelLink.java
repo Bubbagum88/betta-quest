@@ -70,10 +70,21 @@ public final class PanelLink {
     private boolean contentReady;
     private PanelEnvironment environment;
     private boolean linked;
+    private int defaultWidth = DEFAULT_WIDTH;
+    private int defaultHeight = DEFAULT_HEIGHT;
+
+    public void setDefaultSize(int width, int height) {
+        defaultWidth = width;
+        defaultHeight = height;
+    }
 
     public PanelLink(Context context) {
         ours = new Messenger(new Handler(Looper.getMainLooper(), this::onMessage));
         shellUid = uidOf(context, VRSHELL);
+    }
+
+    public void sendCommand(String... commands) {
+        if (socket != null) socket.sendCommand(commands);
     }
 
     private static int uidOf(Context context, String pkg) {
@@ -122,6 +133,10 @@ public final class PanelLink {
     public IBinder binder() {
         linked = true;
         return ours.getBinder();
+    }
+
+    public void sendCommand(String command) {
+        if (socket != null) socket.sendCommand(command);
     }
 
     /**
@@ -232,8 +247,8 @@ public final class PanelLink {
             // A panel service gets no panelActivityWidthPx/HeightPx: VrShell
             // rejects "configure 3 0 0 0 0 0" (Bad Command Argument, headset
             // 0.21), so fall back to Betta's panel size.
-            int width = environment != null && environment.widthPx > 0 ? environment.widthPx : DEFAULT_WIDTH;
-            int height = environment != null && environment.heightPx > 0 ? environment.heightPx : DEFAULT_HEIGHT;
+            int width = environment != null && environment.widthPx > 0 ? environment.widthPx : defaultWidth;
+            int height = environment != null && environment.heightPx > 0 ? environment.heightPx : defaultHeight;
             // A new session: #main shows once the listener has drawn into it again.
             contentReady = false;
             socket = new PanelSocket(pfd, width, height, mainVisible);

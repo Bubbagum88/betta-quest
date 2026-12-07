@@ -20,11 +20,11 @@ public enum ShellDestination {
     QUICK_SETTINGS("quick_settings", true),
     SETTINGS("settings", true),
     NOTIFICATIONS("notifications", true),
+    PROFILE("profile", true),
 
     // Recognised destinations Betta does not have a screen for yet. Kept so a
     // router can fall back to Meta instead of dropping the route.
     STORE("store", false),
-    PROFILE("profile", false),
     PEOPLE("people", false),
     PARTIES("parties", false),
     BROWSER("browser", false),

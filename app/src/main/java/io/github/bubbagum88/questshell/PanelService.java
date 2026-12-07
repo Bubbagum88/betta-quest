@@ -46,6 +46,13 @@ public class PanelService extends Service implements PanelLink.Listener {
     private ShellScreen screen;
     private PanelInput input;
 
+    protected int getDefaultWidth() {
+        return PanelLink.DEFAULT_WIDTH;
+    }
+    protected int getDefaultHeight() {
+        return PanelLink.DEFAULT_HEIGHT;
+    }
+
     /** What this panel shows; empty for none. Betta's own panel: everything. */
     protected List<ShellFeature> features() {
         return Features.create();
@@ -56,6 +63,7 @@ public class PanelService extends Service implements PanelLink.Listener {
         Log.i(TAG, "bound: " + intent);
         if (link == null) {
             link = new PanelLink(this);
+            link.setDefaultSize(getDefaultWidth(), getDefaultHeight());
             link.setListener(this);
             link.setMainVisible(!features().isEmpty());
         }
@@ -70,8 +78,8 @@ public class PanelService extends Service implements PanelLink.Listener {
             Log.i(TAG, getClass().getName() + ": no Betta screen for this panel yet; #main stays hidden");
             return;
         }
-        int width = environment != null && environment.widthPx > 0 ? environment.widthPx : PanelLink.DEFAULT_WIDTH;
-        int height = environment != null && environment.heightPx > 0 ? environment.heightPx : PanelLink.DEFAULT_HEIGHT;
+        int width = environment != null && environment.widthPx > 0 ? environment.widthPx : getDefaultWidth();
+        int height = environment != null && environment.heightPx > 0 ? environment.heightPx : getDefaultHeight();
         int density = environment != null ? environment.density : 160;
         DisplayManager dm = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
         try {
@@ -91,7 +99,40 @@ public class PanelService extends Service implements PanelLink.Listener {
                     // Betta's screen: views in the presentation, apps started
                     // from the service so they open on the headset's display.
                     screen = new ShellScreen(getContext(), PanelService.this, shown);
-                    screen.setRouter(BettaPanels.router(getContext(), PanelService.this));
+                    screen.setRouter(route -> {
+                        if (link != null && route != null && route.startsWith("systemux://")) {
+                            try {
+                                String json = new org.json.JSONObject()
+                                        .put("componentName", route)
+                                        .put("timestamp", System.currentTimeMillis())
+                                        .put("skipDestinationUi", false)
+                                        .toString();
+                                link.sendCommand("launch " + json);
+                                return;
+                            } catch (org.json.JSONException ignored) {}
+                        }
+                        BettaPanels.router(getContext(), PanelService.this).accept(route);
+                    });
+                    screen.setAppLauncher(app -> {
+                        if (link != null) {
+                            try {
+                                String target = app.launchIntent != null && app.launchIntent.getComponent() != null
+                                        ? app.launchIntent.getComponent().flattenToShortString()
+                                        : app.packageName;
+                                String json = new org.json.JSONObject()
+                                        .put("componentName", target)
+                                        .put("timestamp", System.currentTimeMillis())
+                                        .put("skipDestinationUi", false)
+                                        .toString();
+                                link.sendCommand("launch " + json);
+                            } catch (org.json.JSONException e) {
+                                throw new IllegalStateException("Failed to build launch JSON", e);
+                            }
+                        }
+                    });
+                    screen.setCommandSender(commands -> {
+                        if (link != null) link.sendCommand(commands);
+                    });
                     setContentView(screen.view());
                     // What VrShell opened this panel for (a settings page, say).
                     if (environment != null) screen.onLink(environment.link);
@@ -133,6 +174,10 @@ public class PanelService extends Service implements PanelLink.Listener {
         } catch (RuntimeException e) {
             Log.w(TAG, "can't show the presentation", e);
         }
+    }
+
+    protected void sendCommand(String... commands) {
+        if (link != null) link.sendCommand(commands);
     }
 
     @Override
