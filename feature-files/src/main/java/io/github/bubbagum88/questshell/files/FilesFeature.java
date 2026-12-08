@@ -1,9 +1,11 @@
 package io.github.bubbagum88.questshell.files;
 
+import android.Manifest;
 import android.content.ActivityNotFoundException;
 import android.content.ContentUris;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Handler;
@@ -17,6 +19,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import io.github.bubbagum88.questshell.core.AppEntry;
+import io.github.bubbagum88.questshell.core.Root;
 import io.github.bubbagum88.questshell.core.ShellFeature;
 import io.github.bubbagum88.questshell.core.ShellHost;
 
@@ -131,6 +134,15 @@ public final class FilesFeature implements ShellFeature {
         if (list == null) return;
         list.removeAllViews();
         if (items.isEmpty()) {
+            if (context.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE)
+                    != PackageManager.PERMISSION_GRANTED) {
+                // A runtime permission: even as a system app nobody has granted it.
+                list.addView(text("Betta can't see your captures: it needs storage access.", false));
+                TextView grant = text("Allow with root", true);
+                grant.setOnClickListener(v -> grantStorage());
+                list.addView(grant);
+                return;
+            }
             list.addView(text("No screenshots or recordings yet.", false));
             return;
         }
@@ -145,6 +157,20 @@ public final class FilesFeature implements ShellFeature {
             });
             list.addView(row);
         }
+    }
+
+    /** {@code pm grant} as root: a fixed command with Betta's own package name. */
+    private void grantStorage() {
+        String pkg = context.getPackageName();
+        new Thread(() -> {
+            Root.Result r = Root.run("pm grant " + pkg + " " + Manifest.permission.READ_EXTERNAL_STORAGE, 30);
+            main.post(() -> {
+                if (!r.ok()) {
+                    Toast.makeText(context, "Couldn't allow it: " + r.output, Toast.LENGTH_LONG).show();
+                }
+                load();
+            });
+        }, "files-grant").start();
     }
 
     private void open(Item item) {

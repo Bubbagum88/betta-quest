@@ -1,10 +1,12 @@
 package io.github.bubbagum88.questshell.core;
 
+import android.Manifest;
 import android.app.AppOpsManager;
 import android.app.usage.UsageEvents;
 import android.app.usage.UsageStats;
 import android.app.usage.UsageStatsManager;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.os.Process;
 
 import java.util.ArrayList;
@@ -15,7 +17,9 @@ import java.util.Map;
 /**
  * When apps were last used, from Android's usage stats. Needs usage access,
  * a special permission the user grants (or over adb:
- * {@code appops set io.github.bubbagum88.questshell GET_USAGE_STATS allow}).
+ * {@code appops set io.github.bubbagum88.betta GET_USAGE_STATS allow}). As a
+ * system app Betta holds PACKAGE_USAGE_STATS and the appop stays at its
+ * default, which Android reads as "check the permission".
  */
 public final class Usage {
     private static final long TWO_YEARS_MS = 2L * 365 * 24 * 60 * 60 * 1000;
@@ -27,6 +31,10 @@ public final class Usage {
         if (ops == null) return false;
         int mode = ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(),
                 context.getPackageName());
+        if (mode == AppOpsManager.MODE_DEFAULT) {
+            return context.checkSelfPermission(Manifest.permission.PACKAGE_USAGE_STATS)
+                    == PackageManager.PERMISSION_GRANTED;
+        }
         return mode == AppOpsManager.MODE_ALLOWED;
     }
 

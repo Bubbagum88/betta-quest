@@ -42,8 +42,10 @@ import java.util.List;
 public final class SharingFeature implements ShellFeature {
     private Context context;
     private Button recordButton;
-    private boolean recording;
-    private String recordingUuid;
+    // Static: a recording outlives the panel; reopening Sharing must still
+    // show Stop, not start a second recording.
+    private static boolean recording;
+    private static String recordingUuid;
 
     private final Handler main = new Handler(Looper.getMainLooper());
 
@@ -60,7 +62,7 @@ public final class SharingFeature implements ShellFeature {
         Button photo = button(column, "Take photo");
         photo.setOnClickListener(v -> photo());
 
-        recordButton = button(column, Captures.recordLabel(false));
+        recordButton = button(column, Captures.recordLabel(recording));
         recordButton.setOnClickListener(v -> toggleRecording());
 
         column.addView(note(column,
@@ -99,7 +101,7 @@ public final class SharingFeature implements ShellFeature {
             if (recordingUuid != null) {
                 stop.putExtra(Captures.EXTRA_RECORDING_UUID, recordingUuid);
             }
-            start(stop);
+            if (!start(stop)) return;   // still recording: keep Stop
             recording = false;
             recordingUuid = null;
             recordButton.setText(Captures.recordLabel(false));

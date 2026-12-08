@@ -16,6 +16,13 @@ public final class ToastQueue {
 
     public int waiting() { return waiting.size(); }
 
+    /** True when the toast for {@code key} is shown or waiting. */
+    public boolean contains(String key) {
+        if (current != null && current.key.equals(key)) return true;
+        for (Note n : waiting) if (n.key.equals(key)) return true;
+        return false;
+    }
+
     /** Adds a toast. True when it took the empty slot (start its timer). */
     public boolean offer(Note note) {
         if (current != null && current.key.equals(note.key)) {

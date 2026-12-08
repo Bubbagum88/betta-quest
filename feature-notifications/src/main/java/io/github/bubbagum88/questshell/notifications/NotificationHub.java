@@ -106,6 +106,10 @@ public final class NotificationHub {
         Note note = toNote(service, sbn, ranking);
         raw.put(sbn.getKey(), sbn);
         notes.put(sbn.getKey(), note);
+        // An update to a notification already toasted (progress, a new
+        // message): refresh its toast if it is shown or queued. offer() only
+        // replaces an existing key; it never adds a new toast here.
+        if (toasted.contains(note.key) && toasts.contains(note.key)) toasts.offer(note);
         NotificationPrefs prefs = new NotificationPrefs(service);
         String blocked = NotificationRules.toastBlocked(note, doNotDisturb(service), prefs.toasts(),
                 prefs.muted(note.packageName), toasted.contains(note.key));
