@@ -33,4 +33,14 @@ public class ToastQueueTest {
         assertNull(q.current());
         assertNull(q.advance());
     }
+
+    @Test
+    public void containsShownAndWaiting() {
+        ToastQueue q = new ToastQueue();
+        q.offer(note("a", "p", "A", null, null, 4, 1));
+        q.offer(note("b", "p", "B", null, null, 4, 2));
+        assertTrue(q.contains("a"));
+        assertTrue(q.contains("b"));
+        assertFalse(q.contains("c"));
+    }
 }

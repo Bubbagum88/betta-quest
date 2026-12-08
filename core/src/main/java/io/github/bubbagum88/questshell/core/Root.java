@@ -36,9 +36,17 @@ public final class Root {
             process.getOutputStream().close();
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             Thread reader = new Thread(() -> copy(process.getInputStream(), out), "su-output");
+            reader.setDaemon(true);   // never keeps the app alive on a hung command
             reader.start();
             if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
-                process.destroy();
+                // Kill su, and close our end so the reader stops even if a
+                // root child still holds the pipe.
+                process.destroyForcibly();
+                try {
+                    process.getInputStream().close();
+                } catch (Exception ignored) {
+                    // already closed
+                }
                 return new Result(-1, "Timed out after " + timeoutSeconds + " s");
             }
             reader.join(1000);
