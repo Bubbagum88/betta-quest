@@ -96,9 +96,10 @@ installs over an older one and keeps your pins. Coming from 0.11 or the old
 **Quest Shell** app (`io.github.bubbagum88.questshell`)? Uninstall it once
 first: it was signed differently and won't update into Betta.
 
-The signing key (`app/betta-debug.keystore`) is committed on purpose, so
-anyone can sign an APK that installs over Betta. Install Betta only from
-this repository's releases or its own CI builds.
+This repository's CI signs with a private key kept in its GitHub secrets,
+so only its own builds install over Betta. An APK you build yourself is
+signed with the committed debug key (`app/betta-debug.keystore`) and won't
+install over a CI build: uninstall Betta first (you lose your pins).
 
 ### Optional permissions (over adb)
 

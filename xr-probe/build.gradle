@@ -16,12 +16,21 @@ android {
     }
     buildFeatures { prefab true }
     externalNativeBuild { cmake { path 'src/main/cpp/CMakeLists.txt' } }
+    // The same key as Betta (app/build.gradle).
     signingConfigs {
         debug {
-            storeFile file('../app/betta-debug.keystore')
-            storePassword 'android'
-            keyAlias 'androiddebugkey'
-            keyPassword 'android'
+            def ks = System.getenv('BETTA_KEYSTORE')
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('BETTA_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('BETTA_KEY_ALIAS')
+                keyPassword System.getenv('BETTA_KEY_PASSWORD')
+            } else {
+                storeFile file('../app/betta-debug.keystore')
+                storePassword 'android'
+                keyAlias 'androiddebugkey'
+                keyPassword 'android'
+            }
         }
     }
     lint {

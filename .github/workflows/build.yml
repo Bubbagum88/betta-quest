@@ -17,6 +17,27 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
+      # The private signing key (app/build.gradle). Secrets aren't given to
+      # pull requests from forks; those build with the committed debug key.
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.BETTA_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.BETTA_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.BETTA_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.BETTA_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::warning::No BETTA_KEYSTORE_B64 secret: signing with the committed debug key"
+            exit 0
+          fi
+          ks="$RUNNER_TEMP/betta-release.keystore"
+          echo "$KEYSTORE_B64" | base64 -d > "$ks"
+          {
+            echo "BETTA_KEYSTORE=$ks"
+            echo "BETTA_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "BETTA_KEY_ALIAS=$KEY_ALIAS"
+            echo "BETTA_KEY_PASSWORD=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+          } >> "$GITHUB_ENV"
       - name: Test and build
         run: gradle --no-daemon testDebugUnitTest :app:assembleDebug :xr-probe:assembleDebug
       # betta-r<run>-<short commit>.apk; the artifact has the same name.
@@ -34,6 +55,8 @@ jobs:
           echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "sux=betta-systemux-r${{ github.run_number }}-$short" >> "$GITHUB_OUTPUT"
           ls -l out
+          # Which key signed this build (compare before installing over Betta).
+          keytool -printcert -jarfile "out/$name.apk" | grep -m1 SHA256
       # The Magisk module that installs this APK as a system app (magisk/README.md).
       - name: Magisk module
         run: |

@@ -91,10 +91,13 @@ settings, once it has `WRITE_SECURE_SETTINGS`) is Betta's job to undo.
 
 ## Known limits
 
-- **Signing key.** CI signs with a debug key that changes every build. A
-  system app whose key changes between module versions is a risk at boot
-  (what Android 10 does was not checked). Betta needs a fixed key before
-  the module is updated in place.
+- **Signing key.** CI signs with a fixed private key from the repository's
+  secrets (the committed debug key when the secret isn't set, as in local
+  builds). Don't flash a module whose APKs are signed with a different key
+  over an installed one: a system app whose key changes between module
+  versions is a risk at boot (what Android 10 does was not checked). When
+  the key changes, remove the module and reboot before flashing the new
+  one (not tested yet).
 - **Updates go through a new module zip**, not `adb install`: an `adb
   install` over a system app becomes a data copy that stays as a normal app
   when the module is removed.
