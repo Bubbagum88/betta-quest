@@ -113,6 +113,21 @@ final class PanelSocket implements Runnable {
         return new String[] {"layerVisibility " + MAIN_LAYER + " 1", "loading complete", "nop"};
     }
 
+    void sendCommand(String... commands) {
+        new Thread(() -> {
+            synchronized (this) {
+                if (stopped) return;
+                try {
+                    String[] withNop = java.util.Arrays.copyOf(commands, commands.length + 1);
+                    withNop[commands.length] = "nop";
+                    send(withNop);
+                } catch (IOException e) {
+                    Log.w(TAG, "can't send commands", e);
+                }
+            }
+        }, "betta-panel-cmd").start();
+    }
+
     /**
      * The answer to a read that carried input: keeps VrShell sending input.
      * {@code layerVisibility #main 1} works (0.16). 0.19 tries
@@ -187,6 +202,19 @@ final class PanelSocket implements Runnable {
         }
     }
 
+    void sendCommand(String command) {
+        new Thread(() -> {
+            synchronized (this) {
+                if (stopped) return;
+                try {
+                    send(command, "nop");
+                } catch (IOException e) {
+                    Log.w(TAG, "can't send command: " + command, e);
+                }
+            }
+        }, "betta-panel-cmd").start();
+    }
+
     @Override
     public void run() {
         long messages = 0;
@@ -226,7 +254,8 @@ final class PanelSocket implements Runnable {
                         if (ready && visible) send(shown());
                     }
                 } else if (sawInput) {
-                    send(inputReply);
+                    // send(inputReply);
+                    send("nop");
                 }
             }
             Log.i(TAG, "socket closed after " + messages + " messages in, " + bytes

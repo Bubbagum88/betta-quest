@@ -12,7 +12,9 @@ import android.widget.EditText;
 import android.widget.PopupMenu;
 import android.widget.Toast;
 
-/** The long-press menu every feature shows for an app. */
+/**
+ * The long-press menu every feature shows for an app.
+ */
 public final class AppMenu {
     private static final int FORGET = 7;
     private static final int PIN = 1;
@@ -46,7 +48,8 @@ public final class AppMenu {
         popup.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
                 case PIN:
-                    if (pinned) pins.remove(app.packageName); else pins.add(app.packageName);
+                    if (pinned) pins.remove(app.packageName);
+                    else pins.add(app.packageName);
                     break;
                 case FORGET:
                     host.recents().remove(app.packageName);
@@ -61,8 +64,7 @@ public final class AppMenu {
                     app.hidden = !app.hidden;
                     host.custom().setHidden(app.packageName, app.hidden);
                     if (app.hidden) {
-                        Toast.makeText(context, app.label + " is hidden. The Library's Hidden filter shows it.",
-                                Toast.LENGTH_LONG).show();
+                        Toast.makeText(context, app.label + " is hidden. The Library's Hidden filter shows it.", Toast.LENGTH_LONG).show();
                     }
                     break;
                 case RENAME:
@@ -83,7 +85,9 @@ public final class AppMenu {
         popup.show();
     }
 
-    /** Asks for a new name; an empty name or "Own name" goes back to the app's own. */
+    /**
+     * Asks for a new name; an empty name or "Own name" goes back to the app's own.
+     */
     private static void showRename(ShellHost host, AppEntry app) {
         Context context = host.context();
         EditText input = new EditText(context);
@@ -91,13 +95,7 @@ public final class AppMenu {
         input.setText(app.label);
         input.setSelection(app.label.length());
         input.setHint(app.realLabel);
-        new AlertDialog.Builder(context)
-                .setTitle("Rename " + app.realLabel)
-                .setView(input)
-                .setPositiveButton("Save", (d, w) -> rename(host, app, input.getText().toString()))
-                .setNeutralButton("Own name", (d, w) -> rename(host, app, null))
-                .setNegativeButton("Cancel", null)
-                .show();
+        Dialogs.show(context, new AlertDialog.Builder(context).setTitle("Rename " + app.realLabel).setView(input).setPositiveButton("Save", (d, w) -> rename(host, app, input.getText().toString())).setNeutralButton("Own name", (d, w) -> rename(host, app, null)).setNegativeButton("Cancel", null).show());
     }
 
     private static void rename(ShellHost host, AppEntry app, String name) {
@@ -107,8 +105,7 @@ public final class AppMenu {
     }
 
     public static void openAppInfo(Context context, AppEntry app) {
-        open(context, new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                Uri.fromParts("package", app.packageName, null)));
+        open(context, new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.packageName, null)));
     }
 
     public static void openUninstall(Context context, AppEntry app) {

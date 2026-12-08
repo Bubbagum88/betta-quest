@@ -21,6 +21,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import io.github.bubbagum88.questshell.core.AppEntry;
+import io.github.bubbagum88.questshell.core.Dialogs;
 import io.github.bubbagum88.questshell.core.Root;
 import io.github.bubbagum88.questshell.core.ShellFeature;
 import io.github.bubbagum88.questshell.core.ShellHost;
@@ -43,14 +44,22 @@ public final class NotificationsFeature implements ShellFeature {
     private boolean watching;
     private final Runnable redraw = this::draw;
 
-    /** @param compact the newest few only, for a screen shared with other features */
+    /**
+     * @param compact the newest few only, for a screen shared with other features
+     */
     public NotificationsFeature(boolean compact) {
         this.compact = compact;
     }
 
-    @Override public String title() { return "Notifications"; }
+    @Override
+    public String title() {
+        return "Notifications";
+    }
 
-    @Override public boolean fillsSpace() { return !compact; }
+    @Override
+    public boolean fillsSpace() {
+        return !compact;
+    }
 
     @Override
     public View createView(ShellHost host, ViewGroup parent) {
@@ -70,14 +79,15 @@ public final class NotificationsFeature implements ShellFeature {
         } else {
             ScrollView scroll = new ScrollView(context);
             scroll.addView(list);
-            column.addView(scroll, new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+            column.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         }
         draw();
         return column;
     }
 
-    @Override public void onAppsChanged(List<AppEntry> apps) {}
+    @Override
+    public void onAppsChanged(List<AppEntry> apps) {
+    }
 
     @Override
     public void onShow() {
@@ -111,11 +121,16 @@ public final class NotificationsFeature implements ShellFeature {
 
         List<NotificationRules.Group> all = NotificationRules.grouped(notes, null);
         if (all.size() > 1 && !compact) {
-            filters.addView(button(filter == null ? "• All" : "All", () -> { filter = null; draw(); }));
+            filters.addView(button(filter == null ? "• All" : "All", () -> {
+                filter = null;
+                draw();
+            }));
             for (NotificationRules.Group g : all) {
                 String label = g.appLabel + " (" + g.notes.size() + ")";
-                filters.addView(button(g.packageName.equals(filter) ? "• " + label : label,
-                        () -> { filter = g.packageName; draw(); }));
+                filters.addView(button(g.packageName.equals(filter) ? "• " + label : label, () -> {
+                    filter = g.packageName;
+                    draw();
+                }));
             }
         }
         if (filter != null && NotificationRules.grouped(notes, filter).isEmpty()) filter = null;
@@ -159,7 +174,9 @@ public final class NotificationsFeature implements ShellFeature {
         return box;
     }
 
-    /** The full list in a dialog, from the compact view. */
+    /**
+     * The full list in a dialog, from the compact view.
+     */
     private void showAll() {
         NotificationsFeature full = new NotificationsFeature(false);
         LinearLayout holder = new LinearLayout(context);
@@ -168,28 +185,23 @@ public final class NotificationsFeature implements ShellFeature {
         // The dialog sizes its view to fit; the list needs a height to scroll in.
         FrameLayout frame = new FrameLayout(context);
         frame.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(480)));
-        new AlertDialog.Builder(context)
-                .setTitle("Notifications")
-                .setView(frame)
-                .setPositiveButton("Close", null)
-                .setOnDismissListener(d -> full.onHide())
-                .show();
+        Dialogs.show(context, new AlertDialog.Builder(context).setTitle("Notifications").setView(frame).setPositiveButton("Close", null).setOnDismissListener(d -> full.onHide()));
     }
 
-    /** Grants Betta's own listener as root (a fixed command: no typed text). */
+    /**
+     * Grants Betta's own listener as root (a fixed command: no typed text).
+     */
     private void grantWithRoot() {
         String component = NotificationHub.component(context).flattenToString();
         new Thread(() -> {
             Root.Result result = Root.run("cmd notification allow_listener " + component, 30);
-            main.post(() -> say(result.ok() ? "Notification access allowed."
-                    : "Couldn't allow it (" + result.output + ")."));
+            main.post(() -> say(result.ok() ? "Notification access allowed." : "Couldn't allow it (" + result.output + ")."));
         }, "notifications-grant").start();
     }
 
     private void openListenerSettings() {
         try {
-            context.startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            context.startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         } catch (ActivityNotFoundException e) {
             say("This firmware has no notification access page.");
         }

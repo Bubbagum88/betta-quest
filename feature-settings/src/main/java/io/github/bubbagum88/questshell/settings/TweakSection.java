@@ -10,6 +10,8 @@ import android.widget.TextView;
 import java.util.Collections;
 import java.util.Map;
 
+import io.github.bubbagum88.questshell.core.Dialogs;
+
 /**
  * A QuestEnhancer tweak as a Settings section: runs its check as root and
  * draws its switches, choices and buttons from the check's output, as QE's
@@ -102,11 +104,11 @@ final class TweakSection extends RootSection {
             go.run();
             return;
         }
-        new AlertDialog.Builder(context)
+        Dialogs.show(context, new AlertDialog.Builder(context)
                 .setMessage(question)
                 .setPositiveButton("Yes", (d, w) -> go.run())
                 .setNegativeButton("No", (d, w) -> { if (cancelled != null) cancelled.run(); })
                 .setOnCancelListener(d -> { if (cancelled != null) cancelled.run(); })
-                .show();
+        );
     }
 }

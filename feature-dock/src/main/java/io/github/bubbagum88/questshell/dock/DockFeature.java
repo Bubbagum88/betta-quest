@@ -15,6 +15,7 @@ import android.widget.Switch;
 import android.widget.TextView;
 
 import io.github.bubbagum88.questshell.core.AppEntry;
+import io.github.bubbagum88.questshell.core.Dialogs;
 import io.github.bubbagum88.questshell.core.ShellFeature;
 import io.github.bubbagum88.questshell.core.ShellHost;
 import io.github.bubbagum88.questshell.core.Tiles;
@@ -168,7 +169,7 @@ public final class DockFeature implements ShellFeature {
                 .setPositiveButton("Close", null)
                 .setNeutralButton("Reset", (d, w) -> apply(DockStyle.defaults()))
                 .create();
-        dialog.show();
+        Dialogs.show(context, dialog);
     }
 
     private interface IntChoice { void picked(int index); }

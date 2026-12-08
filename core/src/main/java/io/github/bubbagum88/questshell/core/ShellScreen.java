@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
@@ -40,12 +41,18 @@ public final class ShellScreen implements ShellHost {
     private int loadGeneration;
     private boolean shown, destroyed;
     private Consumer<String> router;
+    private Consumer<AppEntry> appLauncher;
+
+    private final SharedPreferences pinsPrefs;
+    private final SharedPreferences recentsPrefs;
+    private final SharedPreferences customPrefs;
+    private final SharedPreferences.OnSharedPreferenceChangeListener prefsChanged;
 
     /** Reloads the apps when one is installed, updated or removed. */
     private final BroadcastReceiver packagesChanged = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
-            reload();
+        reload();
         }
     };
 
@@ -56,6 +63,31 @@ public final class ShellScreen implements ShellHost {
         pins = new Pins(launcher);
         recents = new Recents(launcher);
         custom = new AppCustom(launcher);
+
+        pinsPrefs = Storage.prefs(launcher, "pins");
+        recentsPrefs = Storage.prefs(launcher, "recents");
+        customPrefs = Storage.prefs(launcher, "custom");
+        prefsChanged = (prefs, key) -> {
+            if (destroyed || !shown) return;
+            main.post(() -> {
+                if (destroyed || !shown) return;
+                if (prefs == customPrefs) {
+                    for (AppEntry entry : apps) custom.apply(entry);
+                }
+                refresh();
+            });
+        };
+    }
+
+    private Consumer<String[]> commandSender;
+
+    public void setCommandSender(Consumer<String[]> commandSender) {
+        this.commandSender = commandSender;
+    }
+
+    @Override
+    public void sendCommand(String... commands) {
+        if (commandSender != null) commandSender.accept(commands);
     }
 
     /** The screen's view, built on first call. */
@@ -90,6 +122,9 @@ public final class ShellScreen implements ShellHost {
     public void onShow() {
         if (shown || destroyed) return;
         shown = true;
+        pinsPrefs.registerOnSharedPreferenceChangeListener(prefsChanged);
+        recentsPrefs.registerOnSharedPreferenceChangeListener(prefsChanged);
+        customPrefs.registerOnSharedPreferenceChangeListener(prefsChanged);
         IntentFilter filter = new IntentFilter();
         filter.addAction(Intent.ACTION_PACKAGE_ADDED);
         filter.addAction(Intent.ACTION_PACKAGE_REMOVED);
@@ -104,6 +139,9 @@ public final class ShellScreen implements ShellHost {
     public void onHide() {
         if (!shown) return;
         shown = false;
+        pinsPrefs.unregisterOnSharedPreferenceChangeListener(prefsChanged);
+        recentsPrefs.unregisterOnSharedPreferenceChangeListener(prefsChanged);
+        customPrefs.unregisterOnSharedPreferenceChangeListener(prefsChanged);
         launcher.unregisterReceiver(packagesChanged);
         for (ShellFeature feature : features) feature.onHide();
     }
@@ -138,6 +176,11 @@ public final class ShellScreen implements ShellHost {
 
     @Override
     public void launch(AppEntry app) {
+        if (appLauncher != null) {
+            appLauncher.accept(app);
+            recents.touch(app.packageName);
+            return;
+        }
         try {
             launcher.startActivity(app.launchIntent);
             recents.touch(app.packageName);
@@ -164,6 +207,10 @@ public final class ShellScreen implements ShellHost {
     /** Who opens links for {@link #open}: the host's {@code ShellDispatcher}. */
     public void setRouter(Consumer<String> router) {
         this.router = router;
+    }
+
+    public void setAppLauncher(Consumer<AppEntry> appLauncher) {
+        this.appLauncher = appLauncher;
     }
 
     @Override

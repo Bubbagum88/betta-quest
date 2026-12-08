@@ -29,6 +29,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import io.github.bubbagum88.questshell.core.AppEntry;
+import io.github.bubbagum88.questshell.core.Dialogs;
 import io.github.bubbagum88.questshell.core.MetaShell;
 import io.github.bubbagum88.questshell.core.ShellFeature;
 import io.github.bubbagum88.questshell.core.ShellHost;
@@ -294,7 +295,7 @@ public final class LibraryFeature implements ShellFeature {
             }));
         }
 
-        dialog.show();
+        Dialogs.show(context, dialog);
     }
 
     private interface OnClick { void clicked(View v); }

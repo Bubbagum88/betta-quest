@@ -1,14 +1,22 @@
 package io.github.bubbagum88.questshell.core;
 
+import android.annotation.SuppressLint;
 import android.os.SystemClock;
 import android.util.Log;
 import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.Display;
+import android.view.WindowManager;
 
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
+
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
 
 /**
  * Turns VrShell's {@code inputFrame} commands into touches on a view
@@ -24,64 +32,122 @@ import org.json.JSONObject;
 public final class PanelInput {
     private static final String TAG = "Betta/PanelInput";
     private static final int LOG_FIRST = 40;
+    private static final long ACTION_BUTTONS = PanelButton.buttonsToValue(EnumSet.of(PanelButton.A, PanelButton.X, PanelButton.RIGHT_TRIGGER, PanelButton.TOUCH, PanelButton.JOYSTICK_PRESS, PanelButton.REMOTE_TRIGGER));
 
     private final View target;
     private final int width;
     private final int height;
     private int activeId = -1;
+    private boolean isDown;
     private long downTime;
     private float lastX, lastY;
     private int logged;
+    private final List<View> windowViews;
+    private final Object windowLock;
+    private View touchTarget;
 
+    @SuppressWarnings("unchecked")
     public PanelInput(View target, int width, int height) {
         this.target = target;
         this.width = width;
         this.height = height;
-    }
-
-    /** Handles one command; ignores everything but inputFrame. Main thread. */
-    public void onCommand(String command) {
-        if (!command.startsWith("inputFrame ")) return;
-        JSONArray devices;
+        List<View> views = null;
+        Object lock = null;
         try {
-            devices = new JSONObject(command.substring("inputFrame ".length())).getJSONArray("devices");
-        } catch (JSONException e) {
-            if (logged++ < LOG_FIRST) Log.w(TAG, "bad inputFrame: " + command);
-            return;
+            @SuppressLint("PrivateApi") Class<?> wmg = Class.forName("android.view.WindowManagerGlobal");
+            Object instance = wmg.getMethod("getInstance").invoke(null);
+            @SuppressLint("DiscouragedPrivateApi") Field viewsField = wmg.getDeclaredField("mViews");
+            viewsField.setAccessible(true);
+            @SuppressLint("DiscouragedPrivateApi") Field lockField = wmg.getDeclaredField("mLock");
+            lockField.setAccessible(true);
+            views = (List<View>) viewsField.get(instance);
+            lock = lockField.get(instance);
+        } catch (ReflectiveOperationException e) {
+            Log.e(TAG, "WindowManagerGlobal unavailable; popups/dialogs won't receive touches", e);
         }
-        for (int i = 0; i < devices.length(); i++) {
-            JSONObject d = devices.optJSONObject(i);
-            if (d == null) continue;
-            int id = d.optInt("id", -1);
-            double cx = d.optDouble("cursorX", 0);
-            double cy = d.optDouble("cursorY", 0);
-            boolean touching = d.optBoolean("touchingState", false);
-            if ((cx != 0 || cy != 0 || touching) && logged < LOG_FIRST) {
-                logged++;
-                Log.i(TAG, "device " + id + " cursor " + cx + "," + cy + " touching " + touching
-                        + " direct " + d.optBoolean("directState", false));
+        this.windowViews = views;
+        this.windowLock = lock;
+    }
+
+    /**
+     * Handles one command; ignores everything but inputFrame. Main thread.
+     */
+    public void onCommand(String command) {
+        String[] splitCommand = command.split(" ");
+        String commandType = splitCommand[0];
+        if ("layeredInput".equals(commandType)) {
+            if (splitCommand.length >= 6 && "#main".equals(splitCommand[1])) {
+                try {
+                    float x = (float) (Double.parseDouble(splitCommand[2]) * width);
+                    float y = (float) ((1.0 - Double.parseDouble(splitCommand[3])) * height);
+                    long buttons = Long.parseLong(splitCommand[4]);
+                    long flags = Long.parseLong(splitCommand[5]);
+
+                    boolean pointerValid = (flags & 1L) != 0;
+                    boolean inside = pointerValid && x >= 0 && x <= width && y >= 0 && y <= height;
+                    boolean pressed = (buttons & ACTION_BUTTONS) != 0;
+
+                    if (pressed && isDown) {
+                        if (x != lastX || y != lastY) send(MotionEvent.ACTION_MOVE, x, y);
+                    } else if (pressed && inside) {
+                        isDown = true;
+                        downTime = SystemClock.uptimeMillis();
+                        send(MotionEvent.ACTION_DOWN, x, y);
+                    } else if (!pressed && isDown) {
+                        isDown = false;
+                        send(MotionEvent.ACTION_UP, lastX, lastY);
+                    }
+                } catch (NumberFormatException e) {
+                    if (logged++ < LOG_FIRST) Log.w(TAG, "bad layeredInput: " + command);
+                }
+            } else {
+                if (logged++ < LOG_FIRST) Log.w(TAG, "bad layeredInput: " + command);
             }
-            float x = toPixels(cx, width);
-            float y = toPixels(cy, height);
-            if (activeId == -1 && touching) {
-                activeId = id;
-                downTime = SystemClock.uptimeMillis();
-                send(MotionEvent.ACTION_DOWN, x, y);
-                Log.i(TAG, "down (device " + id + ") at " + x + "," + y);
-            } else if (id == activeId && touching) {
-                if (x != lastX || y != lastY) send(MotionEvent.ACTION_MOVE, x, y);
-            } else if (id == activeId) {
-                send(MotionEvent.ACTION_UP, lastX, lastY);
-                Log.i(TAG, "up (device " + id + ") at " + lastX + "," + lastY);
-                activeId = -1;
+        } else if ("inputFrame".equals(commandType)) {
+            JSONArray devices;
+            try {
+                devices = new JSONObject(command.substring("inputFrame ".length())).getJSONArray("devices");
+            } catch (JSONException e) {
+                if (logged++ < LOG_FIRST) Log.w(TAG, "bad inputFrame: " + command);
+                return;
+            }
+            for (int i = 0; i < devices.length(); i++) {
+                JSONObject d = devices.optJSONObject(i);
+                if (d == null) continue;
+                int id = d.optInt("id", -1);
+                double cx = d.optDouble("cursorX", 0);
+                double cy = d.optDouble("cursorY", 0);
+                boolean touching = d.optBoolean("touchingState", false);
+                if ((cx != 0 || cy != 0 || touching) && logged < LOG_FIRST) {
+                    logged++;
+                    Log.i(TAG, "device " + id + " cursor " + cx + "," + cy + " touching " + touching
+                            + " direct " + d.optBoolean("directState", false));
+                }
+                float x = toPixels(cx, width);
+                float y = toPixels(cy, height);
+                if (activeId == -1 && touching) {
+                    activeId = id;
+                    downTime = SystemClock.uptimeMillis();
+                    send(MotionEvent.ACTION_DOWN, x, y);
+                    Log.i(TAG, "down (device " + id + ") at " + x + "," + y);
+                } else if (id == activeId && touching) {
+                    if (x != lastX || y != lastY) send(MotionEvent.ACTION_MOVE, x, y);
+                } else if (id == activeId) {
+                    send(MotionEvent.ACTION_UP, lastX, lastY);
+                    Log.i(TAG, "up (device " + id + ") at " + lastX + "," + lastY);
+                    activeId = -1;
+                }
             }
         }
     }
 
-    /** Lets go of a pointer that is still down (the panel went away). */
+    /**
+     * Lets go of a pointer that is still down (the panel went away).
+     */
     public void cancel() {
-        if (activeId != -1) {
+        if (activeId != -1 || isDown) {
             send(MotionEvent.ACTION_CANCEL, lastX, lastY);
+            isDown = false;
             activeId = -1;
         }
     }
@@ -95,7 +161,75 @@ public final class PanelInput {
         lastY = y;
         MotionEvent event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x, y, 0);
         event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
-        target.dispatchTouchEvent(event);
+        dispatchToDisplayWindows(event, x, y);
         event.recycle();
+    }
+
+    private void dispatchToDisplayWindows(MotionEvent event, float x, float y) {
+        Display display = target != null ? target.getDisplay() : null;
+        if (display == null || windowViews == null || windowLock == null) {
+            if (target != null) target.dispatchTouchEvent(event);
+            return;
+        }
+
+        int action = event.getActionMasked();
+        if (action != MotionEvent.ACTION_DOWN) {
+            View active = touchTarget;
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                touchTarget = null;
+            }
+            if (active != null && active.isAttachedToWindow()) {
+                dispatchWithOffset(active, event);
+            } else {
+                target.dispatchTouchEvent(event);
+            }
+            return;
+        }
+
+        int displayId = display.getDisplayId();
+        List<View> onDisplay = new ArrayList<>();
+        synchronized (windowLock) {
+            for (View v : windowViews) {
+                if (v.getVisibility() == View.VISIBLE
+                        && v.getDisplay() != null
+                        && v.getDisplay().getDisplayId() == displayId) {
+                    onDisplay.add(v);
+                }
+            }
+        }
+
+        int[] loc = new int[2];
+        for (int i = onDisplay.size() - 1; i >= 0; i--) {
+            View v = onDisplay.get(i);
+            v.getLocationOnScreen(loc);
+            float lx = x - loc[0];
+            float ly = y - loc[1];
+            boolean inside = lx >= 0 && lx < v.getWidth() && ly >= 0 && ly < v.getHeight();
+            if (inside) {
+                touchTarget = v;
+                dispatchWithOffset(v, event);
+                return;
+            }
+            if (v.getLayoutParams() instanceof WindowManager.LayoutParams) {
+                int flags = ((WindowManager.LayoutParams) v.getLayoutParams()).flags;
+                if ((flags & WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH) != 0) {
+                    event.setAction(MotionEvent.ACTION_OUTSIDE);
+                    dispatchWithOffset(v, event);
+                    event.setAction(MotionEvent.ACTION_DOWN);
+                }
+                if ((flags & WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) == 0) {
+                    return; // modal dialog/popup consumes outside touches
+                }
+            }
+        }
+        target.dispatchTouchEvent(event);
+    }
+
+    private static void dispatchWithOffset(View v, MotionEvent event) {
+        int[] loc = new int[2];
+        v.getLocationOnScreen(loc);
+        event.offsetLocation(-loc[0], -loc[1]);
+        v.dispatchTouchEvent(event);
+        event.offsetLocation(loc[0], loc[1]);
     }
 }

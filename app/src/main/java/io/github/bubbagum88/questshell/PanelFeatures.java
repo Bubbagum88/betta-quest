@@ -8,6 +8,7 @@ import io.github.bubbagum88.questshell.profile.ProfileFeature;
 import io.github.bubbagum88.questshell.quicksettings.QuickSettingsFeature;
 import io.github.bubbagum88.questshell.sharing.SharingFeature;
 import io.github.bubbagum88.questshell.settings.SettingsFeature;
+import io.github.bubbagum88.questshell.destination.DestinationFeature;
 
 import java.util.Collections;
 import java.util.List;
@@ -27,6 +28,10 @@ public final class PanelFeatures {
 
     public static List<ShellFeature> all() {
         return Features.create();
+    }
+
+    public static List<ShellFeature> dock() {
+        return Collections.singletonList(new DockBar());
     }
 
     public static List<ShellFeature> settings() {
@@ -65,6 +70,11 @@ public final class PanelFeatures {
     /** The sharing panel (spec 22): take a photo, record a video. */
     public static List<ShellFeature> sharing() {
         return Collections.singletonList(new SharingFeature());
+    }
+
+    /** The destination panel (spec 19): UI that shows while running an app. */
+    public static List<ShellFeature> destinationUi() {
+        return Collections.singletonList(new DestinationFeature());
     }
 
     /** A panel not rebuilt yet: its name and what it will hold. */
