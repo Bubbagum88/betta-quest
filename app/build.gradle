@@ -12,14 +12,25 @@ android {
     }
     // A fixed key, so each CI build installs over the last one (the runner's
     // own debug key is new every run) and the system-app module can update
-    // Betta in place. Not a secret: anyone can build an APK that installs over
-    // Betta with it, the same choice as QuestEnhancer's committed key.
+    // Betta in place. CI signs with the private key in the repository's
+    // secrets (BETTA_KEYSTORE and the rest, set by .github/workflows/build.yml),
+    // so only this repository's builds can update an installed Betta. Without
+    // them (local builds, pull requests from forks) the committed debug key is
+    // used, and those APKs won't install over a CI build.
     signingConfigs {
         debug {
-            storeFile file('betta-debug.keystore')
-            storePassword 'android'
-            keyAlias 'androiddebugkey'
-            keyPassword 'android'
+            def ks = System.getenv('BETTA_KEYSTORE')
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('BETTA_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('BETTA_KEY_ALIAS')
+                keyPassword System.getenv('BETTA_KEY_PASSWORD')
+            } else {
+                storeFile file('betta-debug.keystore')
+                storePassword 'android'
+                keyAlias 'androiddebugkey'
+                keyPassword 'android'
+            }
         }
     }
     buildTypes {
