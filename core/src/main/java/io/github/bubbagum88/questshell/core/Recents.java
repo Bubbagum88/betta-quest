@@ -9,6 +9,7 @@ import org.json.JSONException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Recently used apps, newest first, kept in this app's own preferences (up
@@ -22,6 +23,7 @@ public final class Recents {
     private static final String KEY_SYNCED = "synced_until";
     public static final int DEFAULT_SLOTS = 4;
     private final SharedPreferences prefs;
+    private static final CopyOnWriteArrayList<Runnable> LISTENERS = new CopyOnWriteArrayList<>();
 
     public Recents(Context context) {
         prefs = Storage.prefs(context, FILE);
@@ -58,6 +60,9 @@ public final class Recents {
     public void setSlots(int slots) {
         prefs.edit().putInt(KEY_SLOTS, Math.max(0, slots)).apply();
     }
+
+    public static void watch(Runnable listener) { LISTENERS.addIfAbsent(listener); }
+    public static void unwatch(Runnable listener) { LISTENERS.remove(listener); }
 
     public List<String> visible(List<String> pins, Set<String> installed) {
         return RecentOrder.visible(list(), pins, installed, slots());

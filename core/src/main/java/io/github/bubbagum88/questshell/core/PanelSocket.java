@@ -22,7 +22,7 @@ import java.nio.charset.StandardCharsets;
  * {@code loading complete} ({@link #shown}). Stock sends no {@code configure}
  * from a panel service, so neither do we. VrShell sends the next input only
  * after the panel answers the last one (0.15), so every read that carried
- * input is answered ({@link #inputReply}).
+ * input is answered with nop.
  *
  * <p>Everything is logged under Betta/PanelSocket: incoming commands (first
  * 60 whole, cut to 300 characters, then one in 500), every sent flush up to
@@ -30,9 +30,8 @@ import java.nio.charset.StandardCharsets;
  */
 final class PanelSocket implements Runnable {
     private static final String TAG = "Betta/PanelSocket";
-    private static final int LOG_FIRST = 60;
+    private static final int LOG_FIRST = 100;
     private static final int LOG_EVERY = 500;
-    private static final int MAX_CHARS = 4096;
     static final String MAIN_LAYER = "#main";
 
     private final ParcelFileDescriptor descriptor;
@@ -40,11 +39,11 @@ final class PanelSocket implements Runnable {
     private final int height;
     private final Thread thread;
     private final OutputStream out;
-    private final String inputReply;
     private final boolean visible;
     private volatile boolean stopped;
     private volatile boolean ready;
     private boolean configured;
+    private boolean awaitLayerShow;
     private long flushes;
 
     /** Every whole command VrShell sends, on the socket thread. */
@@ -56,6 +55,12 @@ final class PanelSocket implements Runnable {
 
     void setCommands(Commands commands) {
         this.commands = commands;
+    }
+
+    private Runnable onLayerConfigured;
+
+    void setOnLayerConfigured(Runnable onLayerConfigured) {
+        this.onLayerConfigured = onLayerConfigured;
     }
 
     PanelSocket(ParcelFileDescriptor descriptor, int width, int height) {
@@ -73,8 +78,6 @@ final class PanelSocket implements Runnable {
         this.width = width;
         this.height = height;
         out = new FileOutputStream(descriptor.getFileDescriptor());
-        inputReply = inputReply(systemProperty("debug.betta.panel_ack", "wait"));
-        Log.i(TAG, "input reply: " + inputReply);
         thread = new Thread(this, "betta-panel-socket");
         thread.setDaemon(true);
     }
@@ -128,22 +131,6 @@ final class PanelSocket implements Runnable {
         }, "betta-panel-cmd").start();
     }
 
-    /**
-     * The answer to a read that carried input: keeps VrShell sending input.
-     * {@code layerVisibility #main 1} works (0.16). 0.19 tries
-     * {@code layerWaitForUpdate #main} by default, the panel-library word for
-     * "a new frame is coming" (spec 17), in case VrShell only latches #main's
-     * new frames after it: on the headset the window drew into #main's
-     * surface, yet #main showed an empty frame. Chosen with
-     * {@code debug.betta.panel_ack} = {@code wait} (default) or
-     * {@code visibility}.
-     */
-    static String inputReply(String ack) {
-        return "visibility".equals(ack)
-                ? "layerVisibility " + MAIN_LAYER + " 1"
-                : "layerWaitForUpdate " + MAIN_LAYER;
-    }
-
     private static String systemProperty(String name, String fallback) {
         try {
             Object value = Class.forName("android.os.SystemProperties")
@@ -194,10 +181,18 @@ final class PanelSocket implements Runnable {
         }, "betta-panel-show").start();
     }
 
+    private static boolean onlyNop(String... commands) {
+        for (String c : commands) {
+            if (!"nop".equals(c)) return false;
+        }
+        return true;
+    }
+
     private synchronized void send(String... commands) throws IOException {
         out.write(frame(commands));
-        flushes++;
-        if (flushes <= LOG_FIRST || flushes % LOG_EVERY == 0) {
+        if (!onlyNop(commands)) {
+        // if (flushes <= LOG_FIRST || flushes % LOG_EVERY == 0) {
+            flushes++;
             Log.i(TAG, "sent #" + flushes + ": " + String.join(" | ", commands));
         }
     }
@@ -231,7 +226,7 @@ final class PanelSocket implements Runnable {
                     int b = buffer[i] & 0xff;
                     if (b == 0) {
                         messages++;
-                        if (messages <= LOG_FIRST || messages % LOG_EVERY == 0) {
+                        if ((messages <= LOG_FIRST || messages % LOG_EVERY == 0) && !isInput(current)) {
                             Log.i(TAG, "#" + messages + " (" + bytes + " bytes so far): "
                                     + (current.length() > 300 ? current.substring(0, 300) + "..." : current));
                         }
@@ -239,7 +234,7 @@ final class PanelSocket implements Runnable {
                         if (isInput(current)) sawInput = true;
                         if (firstWord(current).equals("foreground")) sawForeground = true;
                         current.setLength(0);
-                    } else if (current.length() < MAX_CHARS) {
+                    } else {
                         if (b >= 0x20 && b < 0x7f) current.append((char) b);
                         else current.append(String.format("\\x%02x", b));
                     }
@@ -247,14 +242,20 @@ final class PanelSocket implements Runnable {
                 if (stopped) break;
                 if ((sawInput && !configured) || (sawForeground && configured)) {
                     // First input, or back in the foreground (VrShell resets
-                    // #main to 0 x 0 then): the bring-up, then show if drawn.
+                    // #main to 0 x 0 then): send the bring-up first, then let
+                    // PanelService attach/draw on the next input read (after
+                    // VrShell processes layerResize / ResetSurface).
                     synchronized (this) {
                         configured = true;
+                        ready = false;
+                        awaitLayerShow = true;
                         send(startup(width, height));
-                        if (ready && visible) send(shown());
                     }
                 } else if (sawInput) {
-                    // send(inputReply);
+                    if (awaitLayerShow) {
+                        awaitLayerShow = false;
+                        if (onLayerConfigured != null) onLayerConfigured.run();
+                    }
                     send("nop");
                 }
             }

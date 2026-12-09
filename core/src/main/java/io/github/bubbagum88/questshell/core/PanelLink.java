@@ -54,6 +54,9 @@ public final class PanelLink {
     public interface Listener {
         void onMainSurface(Surface surface, PanelEnvironment environment);
 
+        /** VrShell has processed #main's layerResize; attach the surface and draw. */
+        default void onLayerConfigured() {}
+
         /** A command from VrShell (for example inputFrame), on the main thread. */
         default void onCommand(String command) {}
     }
@@ -254,6 +257,9 @@ public final class PanelLink {
             socket = new PanelSocket(pfd, width, height, mainVisible);
             socket.setCommands(command -> mainHandler.post(() -> {
                 if (listener != null) listener.onCommand(command);
+            }));
+            socket.setOnLayerConfigured(() -> mainHandler.post(() -> {
+                if (listener != null) listener.onLayerConfigured();
             }));
             socket.start();
         }

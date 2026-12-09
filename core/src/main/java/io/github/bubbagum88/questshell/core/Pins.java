@@ -8,6 +8,7 @@ import org.json.JSONException;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * The pinned apps, in order, kept in this app's own preferences. No limit
@@ -18,6 +19,10 @@ public final class Pins {
     private static final String FILE = "pins";
     private static final String KEY = "packages";
     private final SharedPreferences prefs;
+    private static final CopyOnWriteArrayList<Runnable> LISTENERS = new CopyOnWriteArrayList<>();
+
+    public static void watch(Runnable listener) { LISTENERS.addIfAbsent(listener); }
+    public static void unwatch(Runnable listener) { LISTENERS.remove(listener); }
 
     public Pins(Context context) {
         prefs = Storage.prefs(context, FILE);
@@ -53,5 +58,6 @@ public final class Pins {
 
     private void save(List<String> pins) {
         prefs.edit().putString(KEY, new JSONArray(pins).toString()).apply();
+        for (Runnable listener : LISTENERS) listener.run();
     }
 }

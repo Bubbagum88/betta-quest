@@ -5,4 +5,8 @@ android {
     compileSdk 34
     defaultConfig { minSdk 29 }
 }
-dependencies { testImplementation 'junit:junit:4.13.2' }
+
+dependencies {
+    compileOnly project(':hidden-api')
+    testImplementation 'junit:junit:4.13.2'
+}

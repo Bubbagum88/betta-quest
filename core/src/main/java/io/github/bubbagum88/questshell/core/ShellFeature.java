@@ -35,4 +35,6 @@ public interface ShellFeature {
      * feature that can show part of itself for the route does so.
      */
     default void onLink(Route route) {}
+
+    default void onCommand(String command) {}
 }

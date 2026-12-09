@@ -56,6 +56,10 @@ public final class ShellScreen implements ShellHost {
         }
     };
 
+    private final Runnable storeChanged = () -> main.post(() -> {
+        if (!destroyed && shown) refresh();
+    });
+
     public ShellScreen(Context ui, Context launcher, List<ShellFeature> features) {
         this.ui = ui;
         this.launcher = launcher;
@@ -131,6 +135,8 @@ public final class ShellScreen implements ShellHost {
         filter.addAction(Intent.ACTION_PACKAGE_CHANGED);
         filter.addDataScheme("package");
         launcher.registerReceiver(packagesChanged, filter);
+        Pins.watch(storeChanged);
+        Recents.watch(storeChanged);
         for (ShellFeature feature : features) feature.onShow();
         reload();
     }
@@ -143,6 +149,8 @@ public final class ShellScreen implements ShellHost {
         recentsPrefs.unregisterOnSharedPreferenceChangeListener(prefsChanged);
         customPrefs.unregisterOnSharedPreferenceChangeListener(prefsChanged);
         launcher.unregisterReceiver(packagesChanged);
+        Pins.unwatch(storeChanged);
+        Recents.unwatch(storeChanged);
         for (ShellFeature feature : features) feature.onHide();
     }
 
@@ -152,7 +160,7 @@ public final class ShellScreen implements ShellHost {
     }
 
     /** Reads the package list off the main thread (icons are slow to load). */
-    private void reload() {
+    public void reload() {
         final int generation = ++loadGeneration;
         final Context app = launcher.getApplicationContext();
         new Thread(() -> {
@@ -179,11 +187,13 @@ public final class ShellScreen implements ShellHost {
         if (appLauncher != null) {
             appLauncher.accept(app);
             recents.touch(app.packageName);
+            refresh();
             return;
         }
         try {
             launcher.startActivity(app.launchIntent);
             recents.touch(app.packageName);
+            refresh();
         } catch (ActivityNotFoundException | SecurityException e) {
             Toast.makeText(ui, "Couldn't open " + app.label + ": " + e.getMessage(), Toast.LENGTH_LONG).show();
         }
@@ -228,5 +238,9 @@ public final class ShellScreen implements ShellHost {
     @Override
     public void refresh() {
         for (ShellFeature feature : features) feature.onAppsChanged(apps);
+    }
+
+    public void onCommand(String command) {
+        for (ShellFeature feature : features) feature.onCommand(command);
     }
 }

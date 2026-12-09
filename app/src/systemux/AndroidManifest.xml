@@ -10,6 +10,10 @@
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.REAL_GET_TASKS"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.SET_ACTIVITY_WATCHER"
+        tools:ignore="ProtectedPermissions" />
     <application android:label="Betta System" tools:replace="android:label">
         <service android:name="com.oculus.panelapp.androiddialog.AndroidDialogPanelService" android:exported="true">
             <intent-filter>

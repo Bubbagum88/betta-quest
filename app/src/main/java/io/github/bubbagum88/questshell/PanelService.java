@@ -42,9 +42,11 @@ public class PanelService extends Service implements PanelLink.Listener {
 
     private PanelLink link;
     private VirtualDisplay display;
+    private Surface mainSurface;
     private Presentation presentation;
     private ShellScreen screen;
     private PanelInput input;
+    private String pendingLink;
 
     protected int getDefaultWidth() {
         return PanelLink.DEFAULT_WIDTH;
@@ -78,12 +80,14 @@ public class PanelService extends Service implements PanelLink.Listener {
             Log.i(TAG, getClass().getName() + ": no Betta screen for this panel yet; #main stays hidden");
             return;
         }
+        mainSurface = surface;
+        pendingLink = environment != null ? environment.link : null;
         int width = environment != null && environment.widthPx > 0 ? environment.widthPx : getDefaultWidth();
         int height = environment != null && environment.heightPx > 0 ? environment.heightPx : getDefaultHeight();
         int density = environment != null ? environment.density : 160;
         DisplayManager dm = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
         try {
-            display = dm.createVirtualDisplay("BettaPanel", width, height, density, surface, 0);
+            display = dm.createVirtualDisplay("BettaPanel", width, height, density, null, 0);
         } catch (RuntimeException e) {
             Log.w(TAG, "can't make the panel display", e);
             return;
@@ -134,43 +138,11 @@ public class PanelService extends Service implements PanelLink.Listener {
                         if (link != null) link.sendCommand(commands);
                     });
                     setContentView(screen.view());
-                    // What VrShell opened this panel for (a settings page, say).
-                    if (environment != null) screen.onLink(environment.link);
+                    if (pendingLink != null) screen.onLink(pendingLink);
                     input = new PanelInput(getWindow().getDecorView(), w, h);
                     screen.onShow();
                 }
             };
-            presentation.show();
-            Log.i(TAG, "presentation shown");
-            // Show #main once a frame has actually been committed to the
-            // surface (stock's "loading complete"). The earlier signal was a
-            // per-draw ViewTreeObserver.OnDrawListener added after show(): it
-            // fires only while the tree keeps drawing, so a heavy static
-            // screen whose one first draw slipped past it never called
-            // contentReady and stayed hidden. On the headset (2026-12-05
-            // betta-mode test) this was the dock (AnytimeUI) panel: it sent
-            // the hidden bring-up (layerVisibility #main 0) but never
-            // "loading complete", while the light note panels happened to
-            // fire and showed. registerFrameCommitCallback (API 29, == our
-            // minSdk) fires exactly once after the next frame is committed to
-            // the display; posting past show() so the decor is attached and
-            // its observer alive, then invalidating, guarantees that frame is
-            // scheduled even for a screen that would otherwise draw only once.
-            final View decor = presentation.getWindow().getDecorView();
-            decor.post(() -> {
-                ViewTreeObserver vto = decor.getViewTreeObserver();
-                if (vto == null || !vto.isAlive()) {
-                    // No live observer to hang a frame callback on: the window
-                    // is already gone or never attached; show now rather than
-                    // leave #main hidden forever.
-                    if (link != null) link.contentReady();
-                    return;
-                }
-                vto.registerFrameCommitCallback(() -> {
-                    if (link != null) link.contentReady();
-                });
-                decor.invalidate();
-            });
         } catch (RuntimeException e) {
             Log.w(TAG, "can't show the presentation", e);
         }
@@ -183,6 +155,45 @@ public class PanelService extends Service implements PanelLink.Listener {
     @Override
     public void onCommand(String command) {
         if (input != null) input.onCommand(command);
+        if (command == null) return;
+        if (command.startsWith("onDeepLink ")) {
+            String deepLink = command.substring("onDeepLink ".length());
+            if (screen != null) screen.onLink(deepLink);
+            else pendingLink = deepLink;
+        } else if ("foreground".equals(command) || command.startsWith("foreground ")) {
+            if (screen != null) screen.reload();
+        } else if (screen != null) {
+            screen.onCommand(command);
+        }
+    }
+
+    @Override
+    public void onLayerConfigured() {
+        if (display == null || mainSurface == null || presentation == null) return;
+        if (!presentation.isShowing()) {
+            display.setSurface(mainSurface);
+            presentation.show();
+        } else {
+            display.setSurface(null);
+            display.setSurface(mainSurface);
+        }
+        final View decor = presentation.getWindow() != null
+                ? presentation.getWindow().getDecorView() : null;
+        if (decor == null) {
+            if (link != null) link.contentReady();
+            return;
+        }
+        decor.post(() -> {
+            ViewTreeObserver vto = decor.getViewTreeObserver();
+            if (vto == null || !vto.isAlive()) {
+                if (link != null) link.contentReady();
+                return;
+            }
+            vto.registerFrameCommitCallback(() -> {
+                if (link != null) link.contentReady();
+            });
+            decor.invalidate();
+        });
     }
 
     private void hide() {
@@ -203,6 +214,8 @@ public class PanelService extends Service implements PanelLink.Listener {
             display.release();
             display = null;
         }
+        mainSurface = null;
+        pendingLink = null;
     }
 
     @Override
