@@ -1,6 +1,7 @@
 package io.github.bubbagum88.questshell;
 
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
@@ -9,6 +10,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -21,7 +23,6 @@ import io.github.bubbagum88.questshell.core.AppEntry;
 import io.github.bubbagum88.questshell.core.ForegroundApp;
 import io.github.bubbagum88.questshell.core.ShellFeature;
 import io.github.bubbagum88.questshell.core.ShellHost;
-import io.github.bubbagum88.questshell.core.Tiles;
 import io.github.bubbagum88.questshell.core.VrButtons;
 
 import java.util.ArrayList;
@@ -32,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * Compact single-row dock panel that opens other screens as separate panels.
@@ -66,6 +68,8 @@ final class DockBar implements ShellFeature {
     private final Map<String, RunningApp> running = new HashMap<>();
     private String lastStatusJson;
     private final Map<String, RunningApp> panelApps = new HashMap<>();
+    private FrameLayout librarySlot;
+    private final Map<String, RunningApp> panelServices = new HashMap<>();
     private String foregroundVrPkg;
     private Runnable activityWatch;
     private boolean otherPanelActive;
@@ -116,7 +120,8 @@ final class DockBar implements ShellFeature {
         View spacer = new View(context);
         row.addView(spacer, new LinearLayout.LayoutParams(0, 0, 1f));
 
-        row.addView(navButton(context, "Library", "systemux://library"));
+        librarySlot = new FrameLayout(context);
+        row.addView(librarySlot);
 
         HorizontalScrollView scroll = new HorizontalScrollView(context);
         scroll.setFillViewport(true);
@@ -162,6 +167,7 @@ final class DockBar implements ShellFeature {
         if (json.equals(lastStatusJson)) return;
 
         Map<String, RunningApp> next = new HashMap<>();
+        Map<String, RunningApp> nextServices = new HashMap<>();
         boolean anotherActive = false;
         try {
             JSONObject root = new JSONObject(json);
@@ -222,9 +228,12 @@ final class DockBar implements ShellFeature {
                     if ("Foreground".equals(state) && (hasFocused || (fgCount > 1 && name.equals(mostRecent0)))) {
                         state = "Background";
                     }
+
+                    RunningApp entry = new RunningApp(pkg, state, allPanelIds.get(i));
+                    nextServices.put(name, entry);
                     RunningApp prev = next.get(pkg);
                     if (prev == null || (prev.isBackground() && !"Background".equals(state))) {
-                        next.put(pkg, new RunningApp(pkg, state, allPanelIds.get(i)));
+                        next.put(pkg, entry);
                     }
                 }
             }
@@ -236,6 +245,8 @@ final class DockBar implements ShellFeature {
         lastStatusJson = json;
         panelApps.clear();
         panelApps.putAll(next);
+        panelServices.clear();
+        panelServices.putAll(nextServices);
         otherPanelActive = anotherActive;
         updateForegroundPackage();
         rebuildTiles();
@@ -325,6 +336,11 @@ final class DockBar implements ShellFeature {
         if (foregroundVrPkg != null && added.add(foregroundVrPkg)) {
             addTile(byPkg.get(foregroundVrPkg));
         }
+        if (librarySlot != null) {
+            librarySlot.removeAllViews();
+            librarySlot.addView(systemIconTile(context, R.drawable.ic_library, "Library",
+                    "systemux://library", "com.oculus.panelapp.library.LibraryPanelService"));
+        }
     }
 
     private void sendSystemAction(String actionType, List<Integer> targetPanelIds) {
@@ -345,45 +361,82 @@ final class DockBar implements ShellFeature {
 
     private void addTile(AppEntry app) {
         if (app == null) return;
-        View tile = Tiles.bind(null, tiles, app);
-        float density = tile.getResources().getDisplayMetrics().density;
-
-        int pillSpace = Math.round(5 * density);
-        tile.setPadding(0, pillSpace, 0, pillSpace);
-        Tiles.style(tile, 40, 44, false, false);
-        tile.setBackground(null); // No background on the container
-
-        ImageView iconView = tile.findViewById(io.github.bubbagum88.questshell.core.R.id.icon);
-        if (iconView != null) {
-            iconView.setClipToOutline(true);
+        Context context = tiles.getContext();
+        float density = context.getResources().getDisplayMetrics().density;
+        tiles.addView(buildIconTile(context, runningState(app.packageName), iconView -> {
+            iconView.setImageDrawable(app.icon);
+            iconView.setContentDescription(app.label);
             iconView.setBackground(shape(0xFF000000, 10 * density));
+        }, v -> {
+            RunningApp current = runningState(app.packageName);
+            if (current == null) {
+                host.launch(app);
+            } else if (app.vr || current.isImmersive() || current.panelIds.isEmpty()) {
+                host.open("systemux://destination_ui");
+            } else {
+                sendSystemAction(
+                        current.isBackground() ? "foregroundPanels" : "backgroundPanels",
+                        current.panelIds);
+            }
+        }, v -> {
+            host.showAppMenu(v, app);
+            return true;
+        }));
+    }
 
-            iconView.setForeground(tileHighlight(density));
-            iconView.setDefaultFocusHighlightEnabled(false);
+    private View systemIconTile(Context context, int iconRes, String label, String link, String serviceClass) {
+        float density = context.getResources().getDisplayMetrics().density;
+        int iconPad = Math.round(8 * density);
+        String fullName = host.context().getPackageName() + "/" + serviceClass;
+        return buildIconTile(context, panelServices.get(fullName), iconView -> {
+            iconView.setPadding(iconPad, iconPad, iconPad, iconPad);
+            iconView.setImageResource(iconRes);
+            iconView.setImageTintList(ColorStateList.valueOf(
+                    context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_btn_text)));
+            iconView.setContentDescription(label);
+            iconView.setBackground(shape(
+                    context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_btn_secondary),
+                    10 * density));
+        }, v -> {
+            RunningApp current = panelServices.get(fullName);
+            if (current == null || current.panelIds.isEmpty()) {
+                host.open(link);
+            } else {
+                sendSystemAction(
+                        current.isBackground() ? "foregroundPanels" : "backgroundPanels",
+                        current.panelIds);
+            }
+        }, null);
+    }
 
-            iconView.setOnClickListener(v -> {
-                RunningApp current = runningState(app.packageName);
-                if (current == null) {
-                    host.launch(app);
-                } else if (app.vr || current.isImmersive() || current.panelIds.isEmpty()) {
-                    host.open("systemux://destination_ui");
-                } else {
-                    sendSystemAction(
-                            current.isBackground() ? "foregroundPanels" : "backgroundPanels",
-                            current.panelIds);
-                }
-            });
+    private View buildIconTile(Context context, RunningApp state,
+                               Consumer<ImageView> configureIcon,
+                               View.OnClickListener onClick,
+                               View.OnLongClickListener onLongClick) {
+        float density = context.getResources().getDisplayMetrics().density;
+        int pillSpace = Math.round(5 * density);
+        int width = Math.round(44 * density);
+        int iconSize = Math.round(40 * density);
 
-            iconView.setOnLongClickListener(v -> {
-                host.showAppMenu(v, app);
-                return true;
-            });
-        }
+        LinearLayout tile = new LinearLayout(context);
+        tile.setOrientation(LinearLayout.VERTICAL);
+        tile.setGravity(Gravity.CENTER_HORIZONTAL);
+        tile.setPadding(0, pillSpace, 0, state != null ? 0 : pillSpace);
+        tile.setLayoutParams(new ViewGroup.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        RunningApp state = runningState(app.packageName);
-        if (state != null && tile instanceof LinearLayout) {
-            tile.setPadding(0, pillSpace, 0, 0);
-            View indicator = new View(tile.getContext());
+        ImageView iconView = new ImageView(context);
+        iconView.setLayoutParams(new LinearLayout.LayoutParams(iconSize, iconSize));
+        iconView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        iconView.setClipToOutline(true);
+        iconView.setForeground(tileHighlight(density));
+        iconView.setDefaultFocusHighlightEnabled(false);
+        iconView.setOnClickListener(onClick);
+        if (onLongClick != null) iconView.setOnLongClickListener(onLongClick);
+        configureIcon.accept(iconView);
+        tile.addView(iconView);
+
+        if (state != null) {
+            View indicator = new View(context);
             GradientDrawable pill = new GradientDrawable();
             pill.setCornerRadius(2 * density);
             pill.setColor(state.isBackground() ? 0xFF888888 : 0xFF4C8BF5);
@@ -391,10 +444,10 @@ final class DockBar implements ShellFeature {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     Math.round(16 * density), Math.round(3 * density));
             lp.topMargin = Math.round(2 * density);
-            ((LinearLayout) tile).addView(indicator, lp);
+            tile.addView(indicator, lp);
         }
 
-        tiles.addView(tile);
+        return tile;
     }
 
     private Button navButton(Context context, String label, String link) {
