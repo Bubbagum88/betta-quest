@@ -165,15 +165,24 @@ final class DockBar implements ShellFeature {
         boolean anotherActive = false;
         try {
             JSONObject root = new JSONObject(json);
+            JSONArray mr = root.optJSONArray("mostRecent");
+            String mostRecent0 = (mr != null && mr.length() > 0) ? mr.optString(0, "") : "";
             JSONArray appState = root.optJSONArray("appState");
             if (appState != null) {
+                List<String> names = new ArrayList<>();
+                List<String> pkgs = new ArrayList<>();
+                List<String> states = new ArrayList<>();
+                List<List<Integer>> allPanelIds = new ArrayList<>();
+                boolean hasFocused = false;
+                int fgCount = 0;
+
                 for (int i = 0; i < appState.length(); i++) {
                     JSONObject app = appState.optJSONObject(i);
                     if (app == null) continue;
                     String name = app.optString("name", "");
                     int slash = name.indexOf('/');
                     String pkg = slash > 0 ? name.substring(0, slash) : name;
-                    String topState = app.optString("state", "");
+                    String topState = "";
                     List<Integer> panelIds = new ArrayList<>();
                     JSONArray panels = app.optJSONArray("panels");
                     if (panels != null) {
@@ -186,13 +195,36 @@ final class DockBar implements ShellFeature {
                                     && !name.endsWith("DestinationUiPanelService")) {
                                 anotherActive = true;
                             }
+                            if ("Focused".equals(pState)) topState = "Focused";
+                            else if ("Foreground".equals(pState) && !"Focused".equals(topState)) topState = "Foreground";
+                            else if (topState.isEmpty()) topState = pState;
+
                             int id = panel.optInt("panelId", -1);
                             if (id >= 0) panelIds.add(id);
-                            if (topState.isEmpty()) topState = panel.optString("state", "");
                         }
                     }
+                    if (topState.isEmpty()) topState = app.optString("state", "");
+                    if ("Focused".equals(topState)) hasFocused = true;
+                    else if ("Foreground".equals(topState)) fgCount++;
+
                     if (!pkg.isEmpty()) {
-                        next.put(pkg, new RunningApp(pkg, topState, panelIds));
+                        names.add(name);
+                        pkgs.add(pkg);
+                        states.add(topState);
+                        allPanelIds.add(panelIds);
+                    }
+                }
+
+                for (int i = 0; i < pkgs.size(); i++) {
+                    String name = names.get(i);
+                    String pkg = pkgs.get(i);
+                    String state = states.get(i);
+                    if ("Foreground".equals(state) && (hasFocused || (fgCount > 1 && name.equals(mostRecent0)))) {
+                        state = "Background";
+                    }
+                    RunningApp prev = next.get(pkg);
+                    if (prev == null || (prev.isBackground() && !"Background".equals(state))) {
+                        next.put(pkg, new RunningApp(pkg, state, allPanelIds.get(i)));
                     }
                 }
             }
