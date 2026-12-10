@@ -16,9 +16,9 @@ import io.github.bubbagum88.questshell.core.Route;
 import io.github.bubbagum88.questshell.core.ShellFeature;
 import io.github.bubbagum88.questshell.core.ShellHost;
 import io.github.bubbagum88.questshell.core.Usage;
+import io.github.bubbagum88.questshell.core.VrButtons;
 
 import java.util.List;
-import java.util.function.Consumer;
 
 /** Pause / prelaunch screen for DestinationUiPanelService. */
 final public class DestinationFeature implements ShellFeature {
@@ -46,7 +46,7 @@ final public class DestinationFeature implements ShellFeature {
         box.setPadding(pad, pad, pad, pad);
 
         heading = new TextView(context);
-        heading.setTextColor(0xFFFFFFFF);
+        heading.setTextColor(context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_text_primary));
         heading.setTextSize(24);
         heading.setTypeface(Typeface.DEFAULT_BOLD);
         heading.setGravity(Gravity.CENTER);
@@ -57,18 +57,20 @@ final public class DestinationFeature implements ShellFeature {
         buttons.setOrientation(LinearLayout.HORIZONTAL);
         buttons.setGravity(Gravity.CENTER);
 
-        primary = button(context, "Resume", v -> {
+        primary = VrButtons.make(context, "Resume", VrButtons.Style.PRIMARY, v -> {
             if (prelaunchApp != null) host.sendCommand("systemux resumeDeferredLaunch");
             else host.sendCommand("systemux pauseStateResult resume");
         });
-        secondary = button(context, "Quit", v -> {
+        secondary = VrButtons.make(context, "Quit", VrButtons.Style.DANGER, v -> {
             if (prelaunchApp != null) host.sendCommand("quitAndHide");
             else host.sendCommand("systemux pauseStateResult quit", "quitAndHide");
         });
+        Button sharing = VrButtons.make(context, "Sharing", VrButtons.Style.SECONDARY,
+                v -> host.open("systemux://sharing"));
 
-        buttons.addView(primary);
-        buttons.addView(secondary);
-        buttons.addView(button(context, "Sharing", v -> host.open("systemux://sharing")));
+        buttons.addView(primary, VrButtons.gapParams(context, 12, 0));
+        buttons.addView(secondary, VrButtons.gapParams(context, 12, 0));
+        buttons.addView(sharing);
         box.addView(buttons);
 
         refreshLabel();
@@ -95,10 +97,12 @@ final public class DestinationFeature implements ShellFeature {
             heading.setText(labelFor(prelaunchApp));
             primary.setText("Open");
             secondary.setText("Cancel");
+            VrButtons.apply(secondary, VrButtons.Style.SECONDARY);
             return;
         }
         primary.setText("Resume");
         secondary.setText("Quit");
+        VrButtons.apply(secondary, VrButtons.Style.DANGER);
 
         String pkg = null;
         List<String> recent = Usage.foregroundSince(context, System.currentTimeMillis() - 3600_000L);
@@ -120,13 +124,5 @@ final public class DestinationFeature implements ShellFeature {
         } catch (PackageManager.NameNotFoundException e) {
             return pkg;
         }
-    }
-
-    private static Button button(Context context, String label, View.OnClickListener click) {
-        Button b = new Button(context);
-        b.setText(label);
-        b.setAllCaps(false);
-        b.setOnClickListener(click);
-        return b;
     }
 }

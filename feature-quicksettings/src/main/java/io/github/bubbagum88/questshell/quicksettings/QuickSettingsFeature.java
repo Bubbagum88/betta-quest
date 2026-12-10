@@ -249,7 +249,7 @@ public final class QuickSettingsFeature implements ShellFeature {
     }
 
     private void style(TextView view) {
-        view.setTextColor(0xFFFFFFFF);
+        view.setTextColor(context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_text_primary));
         view.setTextSize(15);
     }
 

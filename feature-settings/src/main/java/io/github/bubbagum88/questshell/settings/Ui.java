@@ -26,6 +26,7 @@ final class Ui {
     static TextView text(Context context, String text) {
         TextView view = new TextView(context);
         view.setText(text);
+        view.setTextColor(context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_text_primary));
         view.setTextIsSelectable(true);
         return view;
     }
@@ -34,6 +35,7 @@ final class Ui {
     static Switch toggle(Context context, String label, boolean on, Consumer<Boolean> changed) {
         Switch view = new Switch(context);
         view.setText(label);
+        view.setTextColor(context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_text_primary));
         view.setChecked(on);
         view.setOnCheckedChangeListener((button, checked) -> changed.accept(checked));
         return view;

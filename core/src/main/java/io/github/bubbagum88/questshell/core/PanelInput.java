@@ -45,6 +45,9 @@ public final class PanelInput {
     private final List<View> windowViews;
     private final Object windowLock;
     private View touchTarget;
+    private boolean isHovering;
+    private boolean blockDownUntilRelease;
+    private View hoverTarget;
 
     @SuppressWarnings("unchecked")
     public PanelInput(View target, int width, int height) {
@@ -88,14 +91,39 @@ public final class PanelInput {
                     boolean pressed = (buttons & ACTION_BUTTONS) != 0;
 
                     if (pressed && isDown) {
-                        if (x != lastX || y != lastY) send(MotionEvent.ACTION_MOVE, x, y);
-                    } else if (pressed && inside) {
+                        if (!inside) {
+                            isDown = false;
+                            blockDownUntilRelease = true;
+                            send(MotionEvent.ACTION_CANCEL, lastX, lastY);
+                            if (isHovering) {
+                                isHovering = false;
+                                sendHover(MotionEvent.ACTION_HOVER_EXIT, lastX, lastY);
+                            }
+                        } else if (x != lastX || y != lastY) {
+                            send(MotionEvent.ACTION_MOVE, x, y);
+                        }
+                    } else if (pressed && inside && !blockDownUntilRelease) {
                         isDown = true;
                         downTime = SystemClock.uptimeMillis();
                         send(MotionEvent.ACTION_DOWN, x, y);
-                    } else if (!pressed && isDown) {
-                        isDown = false;
-                        send(MotionEvent.ACTION_UP, lastX, lastY);
+                    } else if (!pressed) {
+                        blockDownUntilRelease = false;
+                        if (isDown) {
+                            isDown = false;
+                            if (inside) {
+                                if (x != lastX || y != lastY) send(MotionEvent.ACTION_MOVE, x, y);
+                                send(MotionEvent.ACTION_UP, x, y);
+                            } else {
+                                send(MotionEvent.ACTION_CANCEL, lastX, lastY);
+                            }
+                        }
+                        if (inside) {
+                            isHovering = true;
+                            sendHover(MotionEvent.ACTION_HOVER_MOVE, x, y);
+                        } else if (isHovering) {
+                            isHovering = false;
+                            sendHover(MotionEvent.ACTION_HOVER_EXIT, lastX, lastY);
+                        }
                     }
                 } catch (NumberFormatException e) {
                     if (logged++ < LOG_FIRST) Log.w(TAG, "bad layeredInput: " + command);
@@ -145,6 +173,11 @@ public final class PanelInput {
      * Lets go of a pointer that is still down (the panel went away).
      */
     public void cancel() {
+        blockDownUntilRelease = false;
+        if (isHovering) {
+            isHovering = false;
+            sendHover(MotionEvent.ACTION_HOVER_EXIT, lastX, lastY);
+        }
         if (activeId != -1 || isDown) {
             send(MotionEvent.ACTION_CANCEL, lastX, lastY);
             isDown = false;
@@ -230,6 +263,84 @@ public final class PanelInput {
         v.getLocationOnScreen(loc);
         event.offsetLocation(-loc[0], -loc[1]);
         v.dispatchTouchEvent(event);
+        event.offsetLocation(loc[0], loc[1]);
+    }
+
+    private void sendHover(int action, float x, float y) {
+        lastX = x;
+        lastY = y;
+        long now = SystemClock.uptimeMillis();
+        MotionEvent event = MotionEvent.obtain(now, now, action, x, y, 0);
+        event.setSource(InputDevice.SOURCE_MOUSE);
+        dispatchHoverToDisplayWindows(event, x, y);
+        event.recycle();
+    }
+
+    private void dispatchHoverToDisplayWindows(MotionEvent event, float x, float y) {
+        Display display = target != null ? target.getDisplay() : null;
+        if (display == null || windowViews == null || windowLock == null) {
+            if (target != null) target.dispatchGenericMotionEvent(event);
+            return;
+        }
+
+        if (event.getActionMasked() == MotionEvent.ACTION_HOVER_EXIT) {
+            if (hoverTarget != null && hoverTarget.isAttachedToWindow()) {
+                dispatchGenericWithOffset(hoverTarget, event);
+            } else {
+                target.dispatchGenericMotionEvent(event);
+            }
+            hoverTarget = null;
+            return;
+        }
+
+        View hit = findDisplayWindowAt(display.getDisplayId(), x, y);
+        if (hoverTarget != null && hoverTarget != hit && hoverTarget.isAttachedToWindow()) {
+            MotionEvent exit = MotionEvent.obtain(event);
+            exit.setAction(MotionEvent.ACTION_HOVER_EXIT);
+            dispatchGenericWithOffset(hoverTarget, exit);
+            exit.recycle();
+        }
+        hoverTarget = hit;
+        if (hit != null) {
+            dispatchGenericWithOffset(hit, event);
+        }
+    }
+
+    private View findDisplayWindowAt(int displayId, float x, float y) {
+        List<View> onDisplay = new ArrayList<>();
+        synchronized (windowLock) {
+            for (View v : windowViews) {
+                if (v.getVisibility() == View.VISIBLE
+                        && v.getDisplay() != null
+                        && v.getDisplay().getDisplayId() == displayId) {
+                    onDisplay.add(v);
+                }
+            }
+        }
+        int[] loc = new int[2];
+        for (int i = onDisplay.size() - 1; i >= 0; i--) {
+            View v = onDisplay.get(i);
+            v.getLocationOnScreen(loc);
+            float lx = x - loc[0];
+            float ly = y - loc[1];
+            if (lx >= 0 && lx < v.getWidth() && ly >= 0 && ly < v.getHeight()) {
+                return v;
+            }
+            if (v.getLayoutParams() instanceof WindowManager.LayoutParams) {
+                int flags = ((WindowManager.LayoutParams) v.getLayoutParams()).flags;
+                if ((flags & WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) == 0) {
+                    return null;
+                }
+            }
+        }
+        return target;
+    }
+
+    private static void dispatchGenericWithOffset(View v, MotionEvent event) {
+        int[] loc = new int[2];
+        v.getLocationOnScreen(loc);
+        event.offsetLocation(-loc[0], -loc[1]);
+        v.dispatchGenericMotionEvent(event);
         event.offsetLocation(loc[0], loc[1]);
     }
 }

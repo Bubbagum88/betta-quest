@@ -199,7 +199,7 @@ public final class FilesFeature implements ShellFeature {
     private TextView text(String s, boolean clickable) {
         TextView v = new TextView(context);
         v.setText(s);
-        v.setTextColor(0xFFFFFFFF);
+        v.setTextColor(context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_text_primary));
         v.setTextSize(15);
         float density = context.getResources().getDisplayMetrics().density;
         int pad = Math.round(10 * density);

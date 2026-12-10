@@ -21,7 +21,7 @@
         android:gravity="center"
         android:maxLines="2"
         android:ellipsize="end"
-        android:textColor="#FFFFFF" />
+        android:textColor="@color/vr_text_primary" />
 
     <TextView
         android:id="@+id/kind"

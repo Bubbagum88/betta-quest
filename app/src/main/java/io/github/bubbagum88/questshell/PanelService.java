@@ -46,6 +46,7 @@ public class PanelService extends Service implements PanelLink.Listener {
     private Presentation presentation;
     private ShellScreen screen;
     private PanelInput input;
+    private final List<String> pendingCommands = new java.util.ArrayList<>();
     private String pendingLink;
 
     protected int getDefaultWidth() {
@@ -100,6 +101,10 @@ public class PanelService extends Service implements PanelLink.Listener {
                 @Override
                 protected void onCreate(Bundle state) {
                     super.onCreate(state);
+                    if (getWindow() != null) {
+                        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+                        getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+                    }
                     // Betta's screen: views in the presentation, apps started
                     // from the service so they open on the headset's display.
                     screen = new ShellScreen(getContext(), PanelService.this, shown);
@@ -141,6 +146,10 @@ public class PanelService extends Service implements PanelLink.Listener {
                     if (pendingLink != null) screen.onLink(pendingLink);
                     input = new PanelInput(getWindow().getDecorView(), w, h);
                     screen.onShow();
+                    for (String cmd : pendingCommands) {
+                        screen.onCommand(cmd);
+                    }
+                    pendingCommands.clear();
                 }
             };
         } catch (RuntimeException e) {
@@ -164,6 +173,10 @@ public class PanelService extends Service implements PanelLink.Listener {
             if (screen != null) screen.reload();
         } else if (screen != null) {
             screen.onCommand(command);
+        } else if (!command.startsWith("input") && !command.startsWith("layeredInput")
+                && !command.startsWith("universalInput") && !"foreground".equals(command)
+                && !command.startsWith("foreground ")) {
+            pendingCommands.add(command);
         }
     }
 
@@ -215,6 +228,7 @@ public class PanelService extends Service implements PanelLink.Listener {
             display = null;
         }
         mainSurface = null;
+        pendingCommands.clear();
         pendingLink = null;
     }
 

@@ -60,7 +60,7 @@ public final class ProfileFeature implements ShellFeature {
         avatar = new TextView(context);
         int size = Math.round(56 * density);
         avatar.setGravity(Gravity.CENTER);
-        avatar.setTextColor(0xFFFFFFFF);
+        avatar.setTextColor(context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_text_primary));
         avatar.setTextSize(22);
         GradientDrawable circle = new GradientDrawable();
         circle.setShape(GradientDrawable.OVAL);
@@ -71,7 +71,7 @@ public final class ProfileFeature implements ShellFeature {
         row.addView(avatar, avatarLp);
 
         nameLabel = new TextView(context);
-        nameLabel.setTextColor(0xFFFFFFFF);
+        nameLabel.setTextColor(context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_text_primary));
         nameLabel.setTextSize(20);
         row.addView(nameLabel);
         column.addView(row);
@@ -83,8 +83,8 @@ public final class ProfileFeature implements ShellFeature {
         edit.setPadding(0, gap, 0, 0);
         nameEdit = new EditText(context);
         nameEdit.setHint("Your name on this headset");
-        nameEdit.setTextColor(0xFFFFFFFF);
-        nameEdit.setHintTextColor(0xFF888888);
+        nameEdit.setTextColor(context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_text_primary));
+        nameEdit.setHintTextColor(context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_text_secondary));
         nameEdit.setSingleLine(true);
         edit.addView(nameEdit, new LinearLayout.LayoutParams(Math.round(240 * density),
                 ViewGroup.LayoutParams.WRAP_CONTENT));

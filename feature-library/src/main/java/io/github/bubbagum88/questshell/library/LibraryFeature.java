@@ -90,8 +90,8 @@ public final class LibraryFeature implements ShellFeature {
         EditText searchBox = new EditText(context);
         searchBox.setHint("Search");
         searchBox.setSingleLine(true);
-        searchBox.setTextColor(0xFFFFFFFF);
-        searchBox.setHintTextColor(0xFF909090);
+        searchBox.setTextColor(context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_text_primary));
+        searchBox.setHintTextColor(context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_text_secondary));
         searchBox.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
@@ -136,7 +136,7 @@ public final class LibraryFeature implements ShellFeature {
         root.addView(bar);
 
         empty = new TextView(context);
-        empty.setTextColor(0xFFB0B0B0);
+        empty.setTextColor(context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_text_secondary));
         empty.setVisibility(View.GONE);
         root.addView(empty);
 
@@ -214,7 +214,7 @@ public final class LibraryFeature implements ShellFeature {
 
         TextView label = new TextView(context);
         label.setText(app.label);
-        label.setTextColor(0xFFFFFFFF);
+        label.setTextColor(context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_text_primary));
         label.setGravity(Gravity.CENTER);
         label.setMaxLines(1);
         label.setEllipsize(TextUtils.TruncateAt.END);
@@ -223,7 +223,7 @@ public final class LibraryFeature implements ShellFeature {
 
         TextView kind = new TextView(context);
         kind.setText(app.vr ? "VR" : "2D");
-        kind.setTextColor(0xFF909090);
+        kind.setTextColor(context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_text_secondary));
         kind.setTextSize(11);
         kind.setGravity(Gravity.CENTER);
         col.addView(kind);
@@ -261,7 +261,7 @@ public final class LibraryFeature implements ShellFeature {
 
         TextView version = new TextView(context);
         version.setText(app.versionName != null ? "Version " + app.versionName : app.packageName);
-        version.setTextColor(0xFFB0B0B0);
+        version.setTextColor(context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_text_secondary));
         box.addView(version);
 
         AlertDialog dialog = new AlertDialog.Builder(context)

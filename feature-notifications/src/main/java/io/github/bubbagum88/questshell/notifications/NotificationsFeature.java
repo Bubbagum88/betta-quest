@@ -158,7 +158,7 @@ public final class NotificationsFeature implements ShellFeature {
         if (!note.title.isEmpty()) box.addView(text(note.title, true));
         if (!note.text.isEmpty()) box.addView(text(note.text, false));
         TextView when = text(DateUtils.getRelativeTimeSpanString(note.postTime).toString(), false);
-        when.setTextColor(0xFFAAAAAA);
+        when.setTextColor(context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_text_secondary));
         box.addView(when);
         LinearLayout buttons = row();
         buttons.addView(button("Open", () -> {
@@ -220,7 +220,7 @@ public final class NotificationsFeature implements ShellFeature {
     private TextView text(String value, boolean bold) {
         TextView view = new TextView(context);
         view.setText(value);
-        view.setTextColor(0xFFFFFFFF);
+        view.setTextColor(context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_text_primary));
         view.setTextSize(15);
         if (bold) view.setTypeface(view.getTypeface(), Typeface.BOLD);
         view.setPadding(0, 0, dp(12), 0);

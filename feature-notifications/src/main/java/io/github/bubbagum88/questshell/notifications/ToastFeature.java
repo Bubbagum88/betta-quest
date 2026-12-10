@@ -37,14 +37,14 @@ public final class ToastFeature implements ShellFeature {
         box = new LinearLayout(context);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER_HORIZONTAL);
-        box.setBackgroundColor(0xFF2E3A4A);
+        box.setBackgroundColor(context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_dock_bg));
         int pad = Math.round(10 * density);
         box.setPadding(pad, pad, pad, pad);
         app = new TextView(context);
-        app.setTextColor(0xFFAAC8FF);
+        app.setTextColor(context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_text_accent));
         app.setTextSize(13);
         body = new TextView(context);
-        body.setTextColor(0xFFFFFFFF);
+        body.setTextColor(context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_text_primary));
         body.setTextSize(15);
         body.setTypeface(body.getTypeface(), Typeface.BOLD);
         body.setMaxLines(2);

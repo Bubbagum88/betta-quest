@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Panel Surfaces & Text -->
+    <color name="vr_panel_bg">#F1F5F9</color>
+    <color name="vr_text_primary">#0F172A</color>
+    <color name="vr_text_secondary">#64748B</color>
+    <color name="vr_text_accent">#1A73E8</color>
+
+    <!-- Dock -->
+    <color name="vr_dock_bg">#D9F1F5F9</color>
+    <color name="vr_dock_border">#26000000</color>
+    <color name="vr_dock_separator">#26000000</color>
+
+    <!-- Buttons -->
+    <color name="vr_btn_text">#1A202C</color>
+    <color name="vr_btn_text_disabled">#661A202C</color>
+
+    <color name="vr_btn_primary">#2563EB</color>
+    <color name="vr_btn_primary_hover">#3B82F6</color>
+    <color name="vr_btn_primary_pressed">#1D4ED8</color>
+
+    <color name="vr_btn_secondary">#E2E8F0</color>
+    <color name="vr_btn_secondary_hover">#CBD5E1</color>
+    <color name="vr_btn_secondary_pressed">#94A3B8</color>
+
+    <color name="vr_btn_danger">#DC2626</color>
+    <color name="vr_btn_danger_hover">#EF4444</color>
+    <color name="vr_btn_danger_pressed">#B91C1C</color>
+</resources>
