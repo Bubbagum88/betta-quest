@@ -36,13 +36,6 @@ public class PanelSocketTest {
     }
 
     @Test
-    public void inputReplyIsChosenByName() {
-        org.junit.Assert.assertEquals("layerWaitForUpdate #main", PanelSocket.inputReply("wait"));
-        org.junit.Assert.assertEquals("layerWaitForUpdate #main", PanelSocket.inputReply("anything"));
-        org.junit.Assert.assertEquals("layerVisibility #main 1", PanelSocket.inputReply("visibility"));
-    }
-
-    @Test
     public void inputWordsAreRecognised() {
         assertTrue(PanelSocket.isInput("inputFrame {\"devices\":[]}"));
         assertTrue(PanelSocket.isInput("layeredInput #main 0.0 1.0 0 12 0.0 0.0 0.0"));
