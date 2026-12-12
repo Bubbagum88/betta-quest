@@ -56,7 +56,10 @@ jobs:
           echo "sux=betta-systemux-r${{ github.run_number }}-$short" >> "$GITHUB_OUTPUT"
           ls -l out
           # Which key signed this build (compare before installing over Betta).
-          keytool -printcert -jarfile "out/$name.apk" | grep -m1 SHA256
+          # minSdk 29 builds have only v2 signatures, which keytool can't read.
+          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner
+          "$apksigner" verify --print-certs "out/$name.apk" | grep -m1 "SHA-256" \
+            || echo "::warning::Couldn't read the signing certificate"
       # The Magisk module that installs this APK as a system app (magisk/README.md).
       - name: Magisk module
         run: |
