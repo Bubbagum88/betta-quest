@@ -97,7 +97,12 @@ public final class PanelInput {
                 return;
             }
             if (!layer.equals(splitCommand[1])) {
-                if (isHovering) cancel();
+                // The pointer is on another layer: end this layer's touch, and
+                // if the button is still held, don't start a new one when it
+                // comes back until it's released (as when it leaves the layer).
+                boolean held = isDown;
+                if (isHovering || isDown || activeId != -1) cancel();
+                if (held) blockDownUntilRelease = true;
                 return;
             }
             try {
