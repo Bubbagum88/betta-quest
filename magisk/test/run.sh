@@ -37,13 +37,19 @@ X
 chmod +x "$B"/*
 # logcat: prints $CRASHES (the am_crash events buffer).
 # With "-b events" it prints $CRASHES; otherwise (the main buffer) $REFUSALS.
+# A "-s TAG" filter on the main buffer prints nothing, as on the headset:
+# VrShell's tags carry a prefix ("[SHL] PanelServiceConnection").
 cat > "$B/logcat" <<'X'
 #!/bin/sh
-case " $* " in *" events "*) cat "$CRASHES" 2>/dev/null ;; *) cat "$REFUSALS" 2>/dev/null ;; esac
+case " $* " in
+  *" events "*) cat "$CRASHES" 2>/dev/null ;;
+  *" -s "*) ;;
+  *) cat "$REFUSALS" 2>/dev/null ;;
+esac
 X
 chmod +x "$B/logcat"
 export PATH="$B:$PATH" AAPT2=$B/aapt2 BOOTED=$T/booted PIDS=$T/pids CRASHES=$T/crashes REFUSALS=$T/refusals BETTA_HEALTH_WATCH=60
-refusal_lines() { : > "$REFUSALS"; for i in $(seq 1 "$1"); do echo "I PanelServiceConnection: verifyFirstPartyUID Failure:  Expected APK 'com.oculus.systemux' to be signed with trusted certificate; failing authentication." >> "$REFUSALS"; done; }
+refusal_lines() { : > "$REFUSALS"; for i in $(seq 1 "$1"); do echo "I [SHL] PanelServiceConnection: verifyFirstPartyUID Failure:  Expected APK 'com.oculus.systemux' to be signed with trusted certificate; failing authentication." >> "$REFUSALS"; done; }
 crash_lines() { : > "$CRASHES"; for i in $(seq 1 "$1"); do echo "I am_crash: [10$i,0,com.oculus.systemux,1,java.lang.RuntimeException]" >> "$CRASHES"; done; }
 
 echo "== the source module"
@@ -125,7 +131,7 @@ check "3 crashes: tripped" '[ -f "$M/tripped" ]'
 fresh; with_sux; echo betta > "$M/mode"; boot; : > "$CRASHES"; refusal_lines 2; booted
 check "2 panel refusals: not tripped" '[ ! -f "$M/tripped" ]'
 fresh; with_sux; echo betta > "$M/mode"; boot; : > "$CRASHES"; refusal_lines 3; booted
-check "3 panel refusals (no VrShell trust hook): tripped" '[ -f "$M/tripped" ] && grep -q "refused" "$M/tripped"'
+check "3 panel refusals (no trust hook): tripped" '[ -f "$M/tripped" ] && grep -q "refused" "$M/tripped"'
 : > "$REFUSALS"
 boot
 check "next boot after that: Meta's SystemUX" '[ -e "$M/skip_mount" ] && [ ! -e "$M/system/priv-app/SystemUX" ]'

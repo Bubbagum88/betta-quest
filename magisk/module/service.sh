@@ -40,16 +40,17 @@ case "$(cat "$MODDIR/active_mode" 2>/dev/null)" in
     # WATCH seconds after boot trip it.
     #
     # The other way betta mode fails without a crash: VrShell accepts a
-    # well-known panel only from a Meta-signed APK (or uid 1000) unless a
-    # VrShell hook allows Betta's signer. Without it VrShell drops every
-    # panel of Betta's SystemUX, the dialog panel included, and retries every
+    # well-known panel only from a Meta-signed APK (or uid 1000) unless
+    # QuestEnhancer's system_server trust hook is loaded. Without it VrShell
+    # drops every panel of Betta's SystemUX, the dialog panel included, and retries every
     # ~13 s. That leaves no dock, and Guardian's "confirm play area" prompt
     # (a dialog on that panel) never shows, so the headset stays in Guardian
     # setup (2026-12-05 test; quest1-DECOMP spec 45). 3 refusals trip it too.
     crashes=0; refused=0
     for _ in $(seq 1 $((WATCH / 30))); do
       crashes=$(logcat -b events -d -s am_crash 2>/dev/null | grep -cE 'com\.oculus\.(systemux|vrshell),')
-      r=$(logcat -d -s PanelServiceConnection 2>/dev/null | grep -c "Expected APK 'com.oculus.systemux' to be signed with trusted certificate")
+      # No -s tag filter: VrShell's tags carry a prefix ("[SHL] PanelServiceConnection").
+      r=$(logcat -d 2>/dev/null | grep -c "Expected APK 'com.oculus.systemux' to be signed with trusted certificate")
       [ "$r" -gt "$refused" ] && refused=$r
       [ "$crashes" -ge 3 ] && break
       [ "$refused" -ge 3 ] && break
@@ -59,8 +60,8 @@ case "$(cat "$MODDIR/active_mode" 2>/dev/null)" in
       echo "SystemUX or VrShell crashed $crashes times after boot" > "$MODDIR/tripped"
       say "SystemUX or VrShell crashed $crashes times: Meta's SystemUX comes back at the next reboot"
     elif [ "$refused" -ge 3 ]; then
-      echo "VrShell refused Betta's panels $refused times (signature check, no VrShell trust hook)" > "$MODDIR/tripped"
-      say "VrShell refused Betta's panels $refused times (no trust hook): Meta's SystemUX comes back at the next reboot"
+      echo "VrShell refused Betta's panels $refused times (signature check: QuestEnhancer trust hook not loaded)" > "$MODDIR/tripped"
+      say "VrShell refused Betta's panels $refused times (QuestEnhancer trust hook not loaded): Meta's SystemUX comes back at the next reboot"
     else
       say "Betta's SystemUX: $crashes crashes, $refused panel refusals in the first $WATCH s (pid now: $(pidof com.oculus.systemux))"
     fi ;;
