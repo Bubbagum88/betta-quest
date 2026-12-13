@@ -23,6 +23,15 @@ public final class SystemDialogCatalog {
     /** The id prefix Meta's common dialogs share, e.g. {@code common_system_dialog_file_picker}. */
     public static final String COMMON_PREFIX = "common_system_dialog_";
 
+    /**
+     * The id prefix of the setup dialogs Meta's Guardian service builds, e.g.
+     * {@code GUARDIAN_BOUNDARY_CONFIRM} ("confirm play area"). Guardian is
+     * waiting on the button the user presses (quest1-DECOMP spec 45), so these
+     * are never dropped: {@link #DROPPED_ACTION} would not confirm anything,
+     * and the headset would stay in Guardian setup.
+     */
+    public static final String GUARDIAN_PREFIX = "GUARDIAN_";
+
     /** The result action Betta returns for a dropped dialog, so a requester stops waiting. */
     public static final String DROPPED_ACTION = "cancel";
 
@@ -35,7 +44,7 @@ public final class SystemDialogCatalog {
      * the explicit account/cloud/enforcement set below is dropped.
      */
     public static Disposition of(String dialogId) {
-        if (dialogId == null) return Disposition.KEEP;
+        if (dialogId == null || isGuardianDialog(dialogId)) return Disposition.KEEP;
         String name = dialogId.startsWith(COMMON_PREFIX)
                 ? dialogId.substring(COMMON_PREFIX.length())
                 : dialogId;
@@ -61,6 +70,11 @@ public final class SystemDialogCatalog {
             default:
                 return Disposition.KEEP;
         }
+    }
+
+    /** Whether this is one of Guardian's setup dialogs (always kept, see {@link #GUARDIAN_PREFIX}). */
+    public static boolean isGuardianDialog(String dialogId) {
+        return dialogId != null && dialogId.startsWith(GUARDIAN_PREFIX);
     }
 
     /** Whether Betta drops this dialog (and answers it with {@link #DROPPED_ACTION}). */

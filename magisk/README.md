@@ -152,6 +152,14 @@ quest1-DECOMP `meta-apps/*/NOTES.md`, `research/meta-os/ipc-map.md`,
   passes by Meta's signature, which our build can't have. **The VrShell
   hook (dock thread, QuestEnhancer) must allow Betta's build**, or VrShell
   disconnects every replaced panel.
+  That includes the system-dialog panel (`AndroidDialogPanelService`),
+  which is where Guardian's "confirm play area" prompt is drawn: without
+  the hook a headset that needs Guardian set up stays stuck in setup with no
+  dock (2026-12-05 test; quest1-DECOMP spec 45). `service.sh` now counts
+  these refusals (`Expected APK 'com.oculus.systemux' to be signed with
+  trusted certificate` from VrShell's `PanelServiceConnection`) like
+  crashes: 3 in the first 10 minutes write `tripped`, so the next boot is
+  Meta's SystemUX.
 - Android 10 accepting a system app whose signature changed at boot is
   expected (it is how OTAs replace system apps) but not checked on this
   headset.

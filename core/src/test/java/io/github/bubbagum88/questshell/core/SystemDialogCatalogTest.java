@@ -52,6 +52,15 @@ public class SystemDialogCatalogTest {
         assertEquals(SystemDialogCatalog.Disposition.KEEP, SystemDialogCatalog.of(null));
     }
 
+    @Test public void guardianSetupDialogsAreAlwaysKept() {
+        assertTrue(SystemDialogCatalog.isGuardianDialog("GUARDIAN_BOUNDARY_CONFIRM"));
+        assertFalse(SystemDialogCatalog.isDropped("GUARDIAN_BOUNDARY_CONFIRM"));
+        assertFalse(SystemDialogCatalog.isDropped("GUARDIAN_BOUNDARY_COMPLETE"));
+        assertFalse(SystemDialogCatalog.isDropped("GUARDIAN_CONFIRM_FLOOR"));
+        assertFalse(SystemDialogCatalog.isGuardianDialog("shell_dialog_guardian_adjust"));
+        assertFalse(SystemDialogCatalog.isGuardianDialog(null));
+    }
+
     @Test public void droppedActionIsCancel() {
         assertEquals("cancel", SystemDialogCatalog.DROPPED_ACTION);
     }
