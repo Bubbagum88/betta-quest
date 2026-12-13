@@ -3,8 +3,10 @@
 # before it deletes the module's folder). Removes what the module leaves
 # outside its own folder:
 #   - the safe-mode flag (/data/local/tmp/betta-safe), if one was made;
-#   - ART's compiled code for /system/priv-app/Betta, and, if betta mode was
-#     ever used, for /system/priv-app/SystemUX (Android compiles Meta's again);
+#   - ART's compiled code for /system/priv-app/Betta, and, if Betta's
+#     SystemUX was mounted last boot, PackageManager's parse cache and the
+#     compiled code for /system/priv-app/SystemUX (so Android reads Meta's
+#     again; see post-fs-data.sh);
 #   - after the boot completes: the files Betta's SystemUX kept in
 #     com.oculus.systemux's data folder (a background job, because that
 #     folder may not be readable this early in the boot).
@@ -13,9 +15,14 @@
 MODDIR=${0%/*}
 SAFE=${BETTA_SAFE_FLAG:-/data/local/tmp/betta-safe}
 CACHE=${BETTA_DALVIK_CACHE:-/data/dalvik-cache}
+PKG_CACHE=${BETTA_PKG_CACHE:-/data/system/package_cache}
 DATA=${BETTA_SYSTEMUX_DATA:-/data/user/0/com.oculus.systemux}
 rm -f "$SAFE"
 rm -f "$CACHE"/*/system@priv-app@Betta@*
+if [ "$(cat "$MODDIR/systemux_mounted" 2>/dev/null)" = betta ]; then
+  rm -rf "$PKG_CACHE"/*
+  rm -f "$CACHE"/*/system@priv-app@SystemUX@*
+fi
 if [ -f "$MODDIR/took_over" ]; then
   rm -f "$CACHE"/*/system@priv-app@SystemUX@*
   nohup sh -c '

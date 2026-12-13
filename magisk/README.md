@@ -125,6 +125,14 @@ that `com.oculus.systemux` is running and kept the same pid for 30 s; if not,
 it writes `tripped`, and the **next** boot is Meta's. It never reboots on
 its own: hold the power button, or `.\adb reboot`.
 
+Every switch between Meta's SystemUX and Betta's (mode, safe flag, tripped,
+or removing the module from betta mode) clears PackageManager's parse cache
+(`/data/system/package_cache`) and the compiled code for
+`/system/priv-app/SystemUX` before Android starts. Both APKs carry the same
+timestamp, so without that Android kept the old one's cached parse after a
+rollback (2026-12-05). Android rebuilds the cache, so that boot is a little
+slower. `last_boot.log` in the module's folder says when it happened.
+
 **Contract with Betta's system build.** It keeps its files in
 `app_betta/` and `shared_prefs/betta_*.xml` inside `com.oculus.systemux`'s
 data folder and nowhere else there. Meta's files in that folder stay as
