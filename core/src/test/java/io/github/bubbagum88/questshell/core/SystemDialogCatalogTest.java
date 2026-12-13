@@ -20,7 +20,7 @@ public class SystemDialogCatalogTest {
     }
 
     @Test public void accountAndCloudDialogsAreDropped() {
-        assertTrue(SystemDialogCatalog.isDropped("mvan_restricted"));
+        assertTrue(SystemDialogCatalog.isDropped("mvan_launch_restricted"));
         assertTrue(SystemDialogCatalog.isDropped("app_launch_blocked_mvan_restricted"));
         assertTrue(SystemDialogCatalog.isDropped("app_launch_blocked_cloud_storage"));
         assertTrue(SystemDialogCatalog.isDropped("integrity_launch_restricted"));
@@ -42,7 +42,7 @@ public class SystemDialogCatalogTest {
         assertTrue(SystemDialogCatalog.isDropped("common_system_dialog_facebook_block"));
         assertFalse(SystemDialogCatalog.isDropped("common_system_dialog_file_picker"));
         assertEquals(SystemDialogCatalog.Disposition.DROP,
-                SystemDialogCatalog.of("common_system_dialog_mvan_restricted"));
+                SystemDialogCatalog.of("common_system_dialog_mvan_sideloading_restricted"));
         assertEquals(SystemDialogCatalog.Disposition.KEEP,
                 SystemDialogCatalog.of("common_system_dialog_re_auth"));
     }
