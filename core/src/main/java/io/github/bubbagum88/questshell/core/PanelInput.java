@@ -34,9 +34,12 @@ public final class PanelInput {
     private static final int LOG_FIRST = 40;
     private static final long ACTION_BUTTONS = PanelButton.buttonsToValue(EnumSet.of(PanelButton.A, PanelButton.X, PanelButton.RIGHT_TRIGGER, PanelButton.TOUCH, PanelButton.JOYSTICK_PRESS, PanelButton.REMOTE_TRIGGER));
 
+    public static final String MAIN_LAYER = "#main";
+
     private final View target;
-    private final int width;
-    private final int height;
+    private int width;
+    private int height;
+    private final String layer;
     private int activeId = -1;
     private boolean isDown;
     private long downTime;
@@ -49,11 +52,16 @@ public final class PanelInput {
     private boolean blockDownUntilRelease;
     private View hoverTarget;
 
-    @SuppressWarnings("unchecked")
     public PanelInput(View target, int width, int height) {
+        this(target, width, height, MAIN_LAYER);
+    }
+
+    @SuppressWarnings("unchecked")
+    public PanelInput(View target, int width, int height, String layer) {
         this.target = target;
         this.width = width;
         this.height = height;
+        this.layer = layer;
         List<View> views = null;
         Object lock = null;
         try {
@@ -72,6 +80,11 @@ public final class PanelInput {
         this.windowLock = lock;
     }
 
+    public void setSize(int width, int height) {
+        this.width = width;
+        this.height = height;
+    }
+
     /**
      * Handles one command; ignores everything but inputFrame. Main thread.
      */
@@ -79,56 +92,60 @@ public final class PanelInput {
         String[] splitCommand = command.split(" ");
         String commandType = splitCommand[0];
         if ("layeredInput".equals(commandType)) {
-            if (splitCommand.length >= 6 && "#main".equals(splitCommand[1])) {
-                try {
-                    float x = (float) (Double.parseDouble(splitCommand[2]) * width);
-                    float y = (float) ((1.0 - Double.parseDouble(splitCommand[3])) * height);
-                    long buttons = Long.parseLong(splitCommand[4]);
-                    long flags = Long.parseLong(splitCommand[5]);
+            if (splitCommand.length < 6) {
+                if (logged++ < LOG_FIRST) Log.w(TAG, "bad layeredInput: " + command);
+                return;
+            }
+            if (!layer.equals(splitCommand[1])) {
+                if (isHovering) cancel();
+                return;
+            }
+            try {
+                float x = (float) (Double.parseDouble(splitCommand[2]) * width);
+                float y = (float) ((1.0 - Double.parseDouble(splitCommand[3])) * height);
+                long buttons = Long.parseLong(splitCommand[4]);
+                long flags = Long.parseLong(splitCommand[5]);
 
-                    boolean pointerValid = (flags & 1L) != 0;
-                    boolean inside = pointerValid && x >= 0 && x <= width && y >= 0 && y <= height;
-                    boolean pressed = (buttons & ACTION_BUTTONS) != 0;
+                boolean pointerValid = (flags & 1L) != 0;
+                boolean inside = pointerValid && x >= 0 && x <= width && y >= 0 && y <= height;
+                boolean pressed = (buttons & ACTION_BUTTONS) != 0;
 
-                    if (pressed && isDown) {
-                        if (!inside) {
-                            isDown = false;
-                            blockDownUntilRelease = true;
-                            send(MotionEvent.ACTION_CANCEL, lastX, lastY);
-                            if (isHovering) {
-                                isHovering = false;
-                                sendHover(MotionEvent.ACTION_HOVER_EXIT, lastX, lastY);
-                            }
-                        } else if (x != lastX || y != lastY) {
-                            send(MotionEvent.ACTION_MOVE, x, y);
-                        }
-                    } else if (pressed && inside && !blockDownUntilRelease) {
-                        isDown = true;
-                        downTime = SystemClock.uptimeMillis();
-                        send(MotionEvent.ACTION_DOWN, x, y);
-                    } else if (!pressed) {
-                        blockDownUntilRelease = false;
-                        if (isDown) {
-                            isDown = false;
-                            if (inside) {
-                                if (x != lastX || y != lastY) send(MotionEvent.ACTION_MOVE, x, y);
-                                send(MotionEvent.ACTION_UP, x, y);
-                            } else {
-                                send(MotionEvent.ACTION_CANCEL, lastX, lastY);
-                            }
-                        }
-                        if (inside) {
-                            isHovering = true;
-                            sendHover(MotionEvent.ACTION_HOVER_MOVE, x, y);
-                        } else if (isHovering) {
+                if (pressed && isDown) {
+                    if (!inside) {
+                        isDown = false;
+                        blockDownUntilRelease = true;
+                        send(MotionEvent.ACTION_CANCEL, lastX, lastY);
+                        if (isHovering) {
                             isHovering = false;
                             sendHover(MotionEvent.ACTION_HOVER_EXIT, lastX, lastY);
                         }
+                    } else if (x != lastX || y != lastY) {
+                        send(MotionEvent.ACTION_MOVE, x, y);
                     }
-                } catch (NumberFormatException e) {
-                    if (logged++ < LOG_FIRST) Log.w(TAG, "bad layeredInput: " + command);
+                } else if (pressed && inside && !blockDownUntilRelease) {
+                    isDown = true;
+                    downTime = SystemClock.uptimeMillis();
+                    send(MotionEvent.ACTION_DOWN, x, y);
+                } else if (!pressed) {
+                    blockDownUntilRelease = false;
+                    if (isDown) {
+                        isDown = false;
+                        if (inside) {
+                            if (x != lastX || y != lastY) send(MotionEvent.ACTION_MOVE, x, y);
+                            send(MotionEvent.ACTION_UP, x, y);
+                        } else {
+                            send(MotionEvent.ACTION_CANCEL, lastX, lastY);
+                        }
+                    }
+                    if (inside) {
+                        isHovering = true;
+                        sendHover(MotionEvent.ACTION_HOVER_MOVE, x, y);
+                    } else if (isHovering) {
+                        isHovering = false;
+                        sendHover(MotionEvent.ACTION_HOVER_EXIT, lastX, lastY);
+                    }
                 }
-            } else {
+            } catch (NumberFormatException e) {
                 if (logged++ < LOG_FIRST) Log.w(TAG, "bad layeredInput: " + command);
             }
         } else if ("inputFrame".equals(commandType)) {
@@ -165,6 +182,14 @@ public final class PanelInput {
                     Log.i(TAG, "up (device " + id + ") at " + lastX + "," + lastY);
                     activeId = -1;
                 }
+            }
+        } else if ("focusStateChanged".equals(commandType)) {
+            try {
+                boolean focused = new JSONObject(command.substring("focusStateChanged ".length()))
+                        .optBoolean("inputFocus", true);
+                if (!focused) cancel();
+            } catch (JSONException e) {
+                Log.w(TAG, "bad focusStateChanged: " + command, e);
             }
         }
     }

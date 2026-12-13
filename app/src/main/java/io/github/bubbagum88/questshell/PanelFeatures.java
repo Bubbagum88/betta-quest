@@ -1,14 +1,15 @@
 package io.github.bubbagum88.questshell;
 
 import io.github.bubbagum88.questshell.core.ShellFeature;
+import io.github.bubbagum88.questshell.destination.DestinationFeature;
+import io.github.bubbagum88.questshell.dialogs.DialogFeature;
 import io.github.bubbagum88.questshell.library.LibraryFeature;
 import io.github.bubbagum88.questshell.files.FilesFeature;
 import io.github.bubbagum88.questshell.notifications.NotificationsFeature;
 import io.github.bubbagum88.questshell.profile.ProfileFeature;
 import io.github.bubbagum88.questshell.quicksettings.QuickSettingsFeature;
-import io.github.bubbagum88.questshell.sharing.SharingFeature;
 import io.github.bubbagum88.questshell.settings.SettingsFeature;
-import io.github.bubbagum88.questshell.destination.DestinationFeature;
+import io.github.bubbagum88.questshell.sharing.SharingFeature;
 
 import java.util.Collections;
 import java.util.List;
@@ -75,6 +76,11 @@ public final class PanelFeatures {
     /** The destination panel (spec 19): UI that shows while running an app. */
     public static List<ShellFeature> destinationUi() {
         return Collections.singletonList(new DestinationFeature());
+    }
+
+    /** System dialogs (spec 18). */
+    public static List<ShellFeature> dialog() {
+        return Collections.singletonList(new DialogFeature());
     }
 
     /** A panel not rebuilt yet: its name and what it will hold. */

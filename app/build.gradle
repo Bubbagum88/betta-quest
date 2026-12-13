@@ -69,4 +69,5 @@ dependencies {
     implementation project(':feature-files')
     implementation project(':feature-sharing')
     implementation project(':feature-destination')
+    implementation project(':feature-dialogs')
 }

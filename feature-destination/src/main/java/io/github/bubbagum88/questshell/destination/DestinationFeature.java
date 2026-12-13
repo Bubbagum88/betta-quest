@@ -5,6 +5,7 @@ import android.content.pm.PackageManager;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.view.Gravity;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -35,46 +36,32 @@ final public class DestinationFeature implements ShellFeature {
     @Override
     public View createView(ShellHost host, ViewGroup parent) {
         this.host = host;
-
         context = parent.getContext();
-        float density = context.getResources().getDisplayMetrics().density;
-        int pad = Math.round(24 * density);
 
-        LinearLayout box = new LinearLayout(context);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setGravity(Gravity.CENTER);
-        box.setPadding(pad, pad, pad, pad);
+        View root = LayoutInflater.from(context).inflate(R.layout.destination_view, parent, false);
 
-        heading = new TextView(context);
-        heading.setTextColor(context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_text_primary));
-        heading.setTextSize(24);
-        heading.setTypeface(Typeface.DEFAULT_BOLD);
-        heading.setGravity(Gravity.CENTER);
-        heading.setPadding(0, 0, 0, pad);
-        box.addView(heading);
+        heading = root.findViewById(R.id.dest_heading);
 
-        LinearLayout buttons = new LinearLayout(context);
-        buttons.setOrientation(LinearLayout.HORIZONTAL);
-        buttons.setGravity(Gravity.CENTER);
-
-        primary = VrButtons.make(context, "Resume", VrButtons.Style.PRIMARY, v -> {
+        primary = root.findViewById(R.id.dest_primary);
+        VrButtons.apply(primary, VrButtons.Style.PRIMARY);
+        primary.setOnClickListener(v -> {
             if (prelaunchApp != null) host.sendCommand("systemux resumeDeferredLaunch");
             else host.sendCommand("systemux pauseStateResult resume");
         });
-        secondary = VrButtons.make(context, "Quit", VrButtons.Style.DANGER, v -> {
+
+        secondary = root.findViewById(R.id.dest_secondary);
+        VrButtons.apply(secondary, VrButtons.Style.DANGER);
+        secondary.setOnClickListener(v -> {
             if (prelaunchApp != null) host.sendCommand("quitAndHide");
             else host.sendCommand("systemux pauseStateResult quit", "quitAndHide");
         });
-        Button sharing = VrButtons.make(context, "Sharing", VrButtons.Style.SECONDARY,
-                v -> host.open("systemux://sharing"));
 
-        buttons.addView(primary, VrButtons.gapParams(context, 12, 0));
-        buttons.addView(secondary, VrButtons.gapParams(context, 12, 0));
-        buttons.addView(sharing);
-        box.addView(buttons);
+        Button sharing = root.findViewById(R.id.dest_sharing);
+        VrButtons.apply(sharing, VrButtons.Style.SECONDARY);
+        sharing.setOnClickListener(v -> host.open("systemux://sharing"));
 
         refreshLabel();
-        return box;
+        return root;
     }
 
     @Override

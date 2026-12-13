@@ -2,16 +2,11 @@ package io.github.bubbagum88.questshell;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
-import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.StateListDrawable;
 import android.util.Log;
-import android.view.Gravity;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
 import android.widget.FrameLayout;
-import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 
@@ -21,9 +16,10 @@ import org.json.JSONObject;
 
 import io.github.bubbagum88.questshell.core.AppEntry;
 import io.github.bubbagum88.questshell.core.ForegroundApp;
+import io.github.bubbagum88.questshell.core.PanelInput;
 import io.github.bubbagum88.questshell.core.ShellFeature;
 import io.github.bubbagum88.questshell.core.ShellHost;
-import io.github.bubbagum88.questshell.core.VrButtons;
+import io.github.bubbagum88.questshell.core.VrTooltips;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -65,7 +61,6 @@ final class DockBar implements ShellFeature {
     }
 
     private List<AppEntry> apps = Collections.emptyList();
-    private final Map<String, RunningApp> running = new HashMap<>();
     private String lastStatusJson;
     private final Map<String, RunningApp> panelApps = new HashMap<>();
     private FrameLayout librarySlot;
@@ -88,47 +83,22 @@ final class DockBar implements ShellFeature {
     public View createView(ShellHost host, ViewGroup parent) {
         this.host = host;
         parent.setPadding(0, 0, 0, 0);
-        parent.setBackgroundColor(0x00000000);
-        parent.getRootView().setBackgroundColor(0x00000000);
-        Context context = parent.getContext();
-        float density = context.getResources().getDisplayMetrics().density;
+        parent.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        parent.getRootView().setBackgroundColor(android.graphics.Color.TRANSPARENT);
 
-        LinearLayout row = new LinearLayout(context);
-        row.setLayoutParams(new ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        int padH = Math.round(8 * density);
-        int padV = Math.round(4 * density);
-        row.setPadding(padH, padV, padH, padV);
-        row.setBackground(dockBackground(context, density));
+        View root = LayoutInflater.from(parent.getContext()).inflate(R.layout.dock_bar, parent, false);
+        bindMiniIcon(root.findViewById(R.id.btn_profile), "Profile", "systemux://profile");
+        bindMiniIcon(root.findViewById(R.id.btn_notifs), "Notifications", "systemux://notifications");
+        bindMiniIcon(root.findViewById(R.id.btn_quick), "Quick settings", "systemux://quick_settings");
+        bindMiniIcon(root.findViewById(R.id.btn_settings), "Settings", "systemux://settings");
+        tiles = root.findViewById(R.id.dock_tiles);
+        librarySlot = root.findViewById(R.id.library_slot);
+        return root;
+    }
 
-        row.addView(navButton(context, "Profile", "systemux://profile"));
-        row.addView(navButton(context, "Notifs", "systemux://notifications"));
-        row.addView(navButton(context, "Quick", "systemux://quick_settings"));
-        row.addView(navButton(context, "Settings", "systemux://settings"));
-
-        tiles = new LinearLayout(context);
-        tiles.setOrientation(LinearLayout.HORIZONTAL);
-        tiles.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams tilesLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tilesLp.leftMargin = Math.round(4 * density);
-        tilesLp.rightMargin = Math.round(4 * density);
-        row.addView(tiles, tilesLp);
-
-        View spacer = new View(context);
-        row.addView(spacer, new LinearLayout.LayoutParams(0, 0, 1f));
-
-        librarySlot = new FrameLayout(context);
-        row.addView(librarySlot);
-
-        HorizontalScrollView scroll = new HorizontalScrollView(context);
-        scroll.setFillViewport(true);
-        scroll.setHorizontalScrollBarEnabled(false);
-        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        scroll.addView(row);
-        return scroll;
+    private void bindMiniIcon(View view, String label, String link) {
+        view.setOnClickListener(v -> host.open(link));
+        VrTooltips.attach(view, label, PanelInput.MAIN_LAYER, "top", cmd -> host.sendCommand(cmd));
     }
 
     @Override
@@ -171,12 +141,12 @@ final class DockBar implements ShellFeature {
         boolean anotherActive = false;
         try {
             JSONObject root = new JSONObject(json);
-            JSONArray mr = root.optJSONArray("mostRecent");
-            String mostRecent0 = (mr != null && mr.length() > 0) ? mr.optString(0, "") : "";
+            JSONArray mostRecent = root.optJSONArray("mostRecent");
+            String mostRecent0 = (mostRecent != null && mostRecent.length() > 0) ? mostRecent.optString(0, "") : "";
             JSONArray appState = root.optJSONArray("appState");
             if (appState != null) {
                 List<String> names = new ArrayList<>();
-                List<String> pkgs = new ArrayList<>();
+                List<String> packages = new ArrayList<>();
                 List<String> states = new ArrayList<>();
                 List<List<Integer>> allPanelIds = new ArrayList<>();
                 boolean hasFocused = false;
@@ -215,15 +185,15 @@ final class DockBar implements ShellFeature {
 
                     if (!pkg.isEmpty()) {
                         names.add(name);
-                        pkgs.add(pkg);
+                        packages.add(pkg);
                         states.add(topState);
                         allPanelIds.add(panelIds);
                     }
                 }
 
-                for (int i = 0; i < pkgs.size(); i++) {
+                for (int i = 0; i < packages.size(); i++) {
                     String name = names.get(i);
-                    String pkg = pkgs.get(i);
+                    String pkg = packages.get(i);
                     String state = states.get(i);
                     if ("Foreground".equals(state) && (hasFocused || (fgCount > 1 && name.equals(mostRecent0)))) {
                         state = "Background";
@@ -366,8 +336,10 @@ final class DockBar implements ShellFeature {
         tiles.addView(buildIconTile(context, runningState(app.packageName), iconView -> {
             iconView.setImageDrawable(app.icon);
             iconView.setContentDescription(app.label);
-            iconView.setBackground(shape(0xFF000000, 10 * density));
+            iconView.setBackgroundResource(io.github.bubbagum88.questshell.core.R.drawable.vr_icon_mask);
+            VrTooltips.attach(iconView, app.label, PanelInput.MAIN_LAYER, "top", cmd -> host.sendCommand(cmd));
         }, v -> {
+            VrTooltips.hide(cmd -> host.sendCommand(cmd));
             RunningApp current = runningState(app.packageName);
             if (current == null) {
                 host.launch(app);
@@ -394,9 +366,8 @@ final class DockBar implements ShellFeature {
             iconView.setImageTintList(ColorStateList.valueOf(
                     context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_btn_text)));
             iconView.setContentDescription(label);
-            iconView.setBackground(shape(
-                    context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_btn_secondary),
-                    10 * density));
+            iconView.setBackgroundResource(io.github.bubbagum88.questshell.core.R.drawable.vr_icon_tile_bg);
+            VrTooltips.attach(iconView, label, PanelInput.MAIN_LAYER, "top", cmd -> host.sendCommand(cmd));
         }, v -> {
             RunningApp current = panelServices.get(fullName);
             if (current == null || current.panelIds.isEmpty()) {
@@ -413,51 +384,21 @@ final class DockBar implements ShellFeature {
                                Consumer<ImageView> configureIcon,
                                View.OnClickListener onClick,
                                View.OnLongClickListener onLongClick) {
-        float density = context.getResources().getDisplayMetrics().density;
-        int pillSpace = Math.round(5 * density);
-        int width = Math.round(44 * density);
-        int iconSize = Math.round(40 * density);
-
-        LinearLayout tile = new LinearLayout(context);
-        tile.setOrientation(LinearLayout.VERTICAL);
-        tile.setGravity(Gravity.CENTER_HORIZONTAL);
-        tile.setPadding(0, pillSpace, 0, state != null ? 0 : pillSpace);
-        tile.setLayoutParams(new ViewGroup.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        ImageView iconView = new ImageView(context);
-        iconView.setLayoutParams(new LinearLayout.LayoutParams(iconSize, iconSize));
-        iconView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        View tile = LayoutInflater.from(context).inflate(R.layout.dock_icon_tile, tiles, false);
+        ImageView iconView = tile.findViewById(R.id.dock_tile_icon);
         iconView.setClipToOutline(true);
-        iconView.setForeground(tileHighlight(density));
-        iconView.setDefaultFocusHighlightEnabled(false);
         iconView.setOnClickListener(onClick);
         if (onLongClick != null) iconView.setOnLongClickListener(onLongClick);
         configureIcon.accept(iconView);
-        tile.addView(iconView);
 
+        View indicator = tile.findViewById(R.id.dock_tile_pill);
         if (state != null) {
-            View indicator = new View(context);
-            GradientDrawable pill = new GradientDrawable();
-            pill.setCornerRadius(2 * density);
-            pill.setColor(state.isBackground() ? 0xFF888888 : 0xFF4C8BF5);
-            indicator.setBackground(pill);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    Math.round(16 * density), Math.round(3 * density));
-            lp.topMargin = Math.round(2 * density);
-            tile.addView(indicator, lp);
+            indicator.setVisibility(View.VISIBLE);
+            indicator.setBackgroundResource(state.isBackground()
+                    ? io.github.bubbagum88.questshell.core.R.drawable.vr_pill_background
+                    : io.github.bubbagum88.questshell.core.R.drawable.vr_pill_active);
         }
-
         return tile;
-    }
-
-    private Button navButton(Context context, String label, String link) {
-        Button b = VrButtons.make(context, label, VrButtons.Style.PILL, v -> host.open(link));
-        float density = context.getResources().getDisplayMetrics().density;
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.rightMargin = Math.round(4 * density);
-        b.setLayoutParams(lp);
-        return b;
     }
 
     private static View createSeparator(Context context, float density) {
@@ -469,29 +410,5 @@ final class DockBar implements ShellFeature {
         sep.setLayoutParams(lp);
         sep.setBackgroundColor(context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_dock_separator));
         return sep;
-    }
-
-    private static Drawable dockBackground(Context context, float density) {
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_dock_bg));
-        d.setCornerRadius(24 * density);
-        return d;
-    }
-
-    private static Drawable tileHighlight(float density) {
-        float r = 10 * density;
-        StateListDrawable states = new StateListDrawable();
-        states.addState(new int[]{android.R.attr.state_pressed}, shape(0x44000000, r)); // Darken on press
-        states.addState(new int[]{android.R.attr.state_hovered}, shape(0x33FFFFFF, r)); // Brighten on hover
-        states.addState(new int[]{android.R.attr.state_focused}, shape(0x33FFFFFF, r));
-        states.addState(new int[]{}, shape(0x00000000, r)); // Normal (transparent)
-        return states;
-    }
-
-    private static GradientDrawable shape(int color, float radius) {
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(color);
-        d.setCornerRadius(radius);
-        return d;
     }
 }

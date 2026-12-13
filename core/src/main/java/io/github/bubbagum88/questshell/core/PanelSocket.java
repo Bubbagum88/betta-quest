@@ -9,6 +9,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Betta's end of the panel socket, written from spec 17 (panel wire
@@ -45,6 +47,8 @@ final class PanelSocket implements Runnable {
     private boolean configured;
     private boolean awaitLayerShow;
     private long flushes;
+
+    private final ExecutorService sender = Executors.newSingleThreadExecutor();
 
     /** Every whole command VrShell sends, on the socket thread. */
     interface Commands {
@@ -89,6 +93,7 @@ final class PanelSocket implements Runnable {
     /** Stops the session; the caller closes the descriptor, which ends the read. */
     void stop() {
         stopped = true;
+        sender.shutdown();
     }
 
     /**
@@ -99,16 +104,34 @@ final class PanelSocket implements Runnable {
      * and showed the layer before anything was drawn.
      */
     static String[] startup(int width, int height) {
-        return new String[] {
-                "layerVisibility " + MAIN_LAYER + " 0",
-                "layerResize " + MAIN_LAYER + " " + width + " " + height + " 1 0",
-                "layerHittestable " + MAIN_LAYER + " 1",
-                "layerCursor " + MAIN_LAYER + " 1 default",
-                "layerTranslateInPanelSpace " + MAIN_LAYER + " 0.000000 0.000000",
-                "layerScaleDensity " + MAIN_LAYER + " 1.000000",
-                "cursor 1.0",
-                "nop",
-        };
+        return layerStartup(MAIN_LAYER, width, height, 1);
+    }
+
+    static String[] layerStartup(String layer, int width, int height, int shape) {
+        if (shape == 2) {
+            return new String[] {
+                    "layerVisibility " + layer + " 0",
+                    "layerResize " + layer + " " + width + " " + height + " " + shape + " 0",
+                    "layerSurfaceGeometryBorderRadius " + layer + " bottom 20",
+                    "layerHittestable " + layer + " 1",
+                    "layerCursor " + layer + " 1 default",
+                    "layerTranslateInPanelSpace " + layer + " 0.000000 0.000000",
+                    "layerScaleDensity " + layer + " 1.000000",
+                    "cursor 1.0",
+                    "nop",
+            };
+        } else {
+            return new String[]{
+                    "layerVisibility " + layer + " 0",
+                    "layerResize " + layer + " " + width + " " + height + " " + shape + " 0",
+                    "layerHittestable " + layer + " 1",
+                    "layerCursor " + layer + " 1 default",
+                    "layerTranslateInPanelSpace " + layer + " 0.000000 0.000000",
+                    "layerScaleDensity " + layer + " 1.000000",
+                    "cursor 1.0",
+                    "nop",
+            };
+        }
     }
 
     /** Shows #main once its content is drawn, as stock does. */

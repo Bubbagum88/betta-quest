@@ -38,4 +38,8 @@ public interface ShellHost {
     void open(String link);
 
     default void sendCommand(String... commands) {}
+
+    default void resetView() {
+        sendCommand("resetShellCenter");
+    }
 }

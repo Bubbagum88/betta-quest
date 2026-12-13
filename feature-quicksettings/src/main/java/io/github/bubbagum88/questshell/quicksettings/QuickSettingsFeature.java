@@ -33,6 +33,7 @@ import io.github.bubbagum88.questshell.core.MetaPreferences;
 import io.github.bubbagum88.questshell.core.Root;
 import io.github.bubbagum88.questshell.core.ShellFeature;
 import io.github.bubbagum88.questshell.core.ShellHost;
+import io.github.bubbagum88.questshell.core.VrButtons;
 
 import java.util.List;
 import java.util.Map;
@@ -47,6 +48,7 @@ import java.util.Map;
  */
 public final class QuickSettingsFeature implements ShellFeature {
     private Context context;
+    private ShellHost host;
     private AudioManager audio;
     private TextView battery, wifi, bluetooth;
     private SeekBar volume;
@@ -77,6 +79,8 @@ public final class QuickSettingsFeature implements ShellFeature {
 
     @Override
     public View createView(ShellHost host, ViewGroup parent) {
+        this.host = host;
+
         context = parent.getContext();
         audio = context.getSystemService(AudioManager.class);
         float density = context.getResources().getDisplayMetrics().density;
@@ -165,6 +169,15 @@ public final class QuickSettingsFeature implements ShellFeature {
             lp.rightMargin = Math.round(16 * density);
             toggles.addView(view, lp);
         }
+
+        Button resetBtn = VrButtons.make(context, "Reset view", VrButtons.Style.PILL, v -> {
+            if (host != null) host.resetView();
+        });
+        LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        btnLp.rightMargin = Math.round(16 * density);
+        toggles.addView(resetBtn, btnLp);
+
         if (problem != null) {
             TextView why = new TextView(context);
             why.setText(problem);

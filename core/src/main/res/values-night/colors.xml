@@ -11,6 +11,12 @@
     <color name="vr_dock_border">#33FFFFFF</color>
     <color name="vr_dock_separator">#33FFFFFF</color>
 
+    <!-- Running indicator pills & icon overlays -->
+    <color name="vr_pill_active">#4C8BF5</color>
+    <color name="vr_pill_background">#888888</color>
+    <color name="vr_tile_hover">#33FFFFFF</color>
+    <color name="vr_tile_pressed">#44000000</color>
+
     <!-- Buttons -->
     <color name="vr_btn_text">#F4F7FF</color>
     <color name="vr_btn_text_disabled">#66FFFFFF</color>

@@ -33,7 +33,9 @@ public class SystemDialogCatalogTest {
 
     @Test public void quest2TrackedKeyboardDialogsAreDropped() {
         assertTrue(SystemDialogCatalog.isDropped("physical_tracked_keyboard_connected"));
-        assertTrue(SystemDialogCatalog.isDropped("physical_tracked_keyboard_disconnected"));
+        assertTrue(SystemDialogCatalog.isDropped("physical_tracked_keyboard_debug_vidpid"));
+        assertTrue(SystemDialogCatalog.isDropped("set_local_physical_tracked_keyboard"));
+        assertTrue(SystemDialogCatalog.isDropped("set_remote_physical_tracked_keyboard"));
     }
 
     @Test public void theCommonPrefixIsAccepted() {

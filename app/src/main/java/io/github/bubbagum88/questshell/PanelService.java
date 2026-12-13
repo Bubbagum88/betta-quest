@@ -161,6 +161,18 @@ public class PanelService extends Service implements PanelLink.Listener {
         if (link != null) link.sendCommand(commands);
     }
 
+    protected void configureLayer(String layer, int width, int height, int shape) {
+        if (link != null) link.configureLayer(layer, width, height, shape);
+    }
+
+    protected void showLayer(String layer) {
+        if (link != null) link.showLayer(layer);
+    }
+
+    protected void hideLayer(String layer) {
+        if (link != null) link.hideLayer(layer);
+    }
+
     @Override
     public void onCommand(String command) {
         if (input != null) input.onCommand(command);

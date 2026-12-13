@@ -16,6 +16,7 @@ import android.util.Log;
 import android.view.Surface;
 
 import java.io.IOException;
+import java.util.Map;
 
 /**
  * The panel-activity side of VrShell's panel contract (spec 11, quest1-DECOMP
@@ -59,6 +60,8 @@ public final class PanelLink {
 
         /** A command from VrShell (for example inputFrame), on the main thread. */
         default void onCommand(String command) {}
+
+        default void onExtraSurfaces(Map<String, Surface> surfaces, PanelEnvironment environment) {}
     }
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -66,6 +69,7 @@ public final class PanelLink {
     private final Messenger ours;
     private Listener listener;
     private Surface mainSurface;
+    private final Map<String, Surface> extraSurfaces = new java.util.HashMap<>();
     private final int shellUid;
     private ParcelFileDescriptor descriptor;
     private PanelSocket socket;
@@ -88,6 +92,18 @@ public final class PanelLink {
 
     public void sendCommand(String... commands) {
         if (socket != null) socket.sendCommand(commands);
+    }
+
+    public void configureLayer(String layer, int width, int height, int shape) {
+        sendCommand(PanelSocket.layerStartup(layer, width, height, shape));
+    }
+
+    public void showLayer(String layer) {
+        sendCommand("layerVisibility " + layer + " 1", "loading complete");
+    }
+
+    public void hideLayer(String layer) {
+        sendCommand("layerVisibility " + layer + " 0");
     }
 
     private static int uidOf(Context context, String pkg) {
@@ -179,6 +195,8 @@ public final class PanelLink {
             mainSurface.release();
             mainSurface = null;
         }
+        for (Surface s : extraSurfaces.values()) s.release();
+        extraSurfaces.clear();
         if (socket != null) {
             socket.stop();
             socket = null;
@@ -273,12 +291,17 @@ public final class PanelLink {
             // activity never reached it). Extra layers are not used yet.
             if (key.equals(KEY_SURFACE)) {
                 mainSurface = (Surface) surface;
+            } else if (key.startsWith(KEY_SURFACE + ":")) {
+                extraSurfaces.put(key.substring((KEY_SURFACE + ":").length()), (Surface) surface);
             } else {
                 ((Surface) surface).release();
             }
         }
         if (mainSurface != null && listener != null) {
             listener.onMainSurface(mainSurface, environment);
+        }
+        if (!extraSurfaces.isEmpty() && listener != null) {
+            listener.onExtraSurfaces(java.util.Collections.unmodifiableMap(extraSurfaces), environment);
         }
     }
 }

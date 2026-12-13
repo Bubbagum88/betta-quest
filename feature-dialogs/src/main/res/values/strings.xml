@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dialog_ok">OK</string>
+    <string name="dialog_cancel">Cancel</string>
+    <string name="dialog_close">Close</string>
+    <string name="dialog_back">Back</string>
+    <string name="dialog_allow">Allow</string>
+    <string name="dialog_deny">Deny</string>
+
+    <string name="dialog_icon_info">Info</string>
+    <string name="dialog_icon_settings">Settings</string>
+
+    <string name="dialog_unavailable_title">Not Available</string>
+    <string name="dialog_unavailable_body">This system dialog (%1$s) is not implemented yet.</string>
+
+    <string name="dialog_error_title">Dialog Error</string>
+    <string name="dialog_error_body">An error occurred while showing this dialog.</string>
+
+    <string name="dialog_cast_privacy_title">Casting Privacy</string>
+    <string name="dialog_cast_privacy_body">Start casting from this headset?</string>
+
+    <string name="dialog_cast_start_title">Start Casting</string>
+    <string name="dialog_cast_start_body">Cast your headset view to another device?</string>
+
+    <string name="dialog_cast_stop_title">Stop Casting</string>
+    <string name="dialog_cast_stop_body">Stop the active cast?</string>
+
+    <string name="dialog_cast_browser_title">Cast to Browser</string>
+    <string name="dialog_cast_browser_body">Start casting to a web browser?</string>
+
+    <string name="dialog_controller_required_title">Controller Required</string>
+    <string name="dialog_controller_required_body">This app requires a Touch controller.</string>
+
+    <string name="dialog_hands_required_title">Hand Tracking Required</string>
+    <string name="dialog_hands_required_body">This app requires hand tracking.</string>
+
+    <string name="dialog_low_storage_title">Low Storage</string>
+    <string name="dialog_low_storage_body">Not enough storage space available.</string>
+
+    <string name="dialog_link_available_title">PC Link Available</string>
+    <string name="dialog_link_available_body">A PC Link connection was detected.</string>
+
+    <string name="dialog_link_disconnected_title">PC Link Disconnected</string>
+    <string name="dialog_link_disconnected_body">Your PC Link connection ended.</string>
+
+    <string name="dialog_unknown_title">Unsupported Dialog</string>
+    <string name="dialog_unknown_body">Unhandled system dialog: %1$s</string>
+</resources>

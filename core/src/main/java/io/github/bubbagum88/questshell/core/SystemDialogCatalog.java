@@ -39,18 +39,28 @@ public final class SystemDialogCatalog {
         String name = dialogId.startsWith(COMMON_PREFIX)
                 ? dialogId.substring(COMMON_PREFIX.length())
                 : dialogId;
-        if (name.contains("mvan")                       // Meta account age limits
-                || name.startsWith("physical_tracked_keyboard")  // Quest 2+ tracked keyboards
-                || name.equals("app_launch_blocked_cloud_storage")  // Meta cloud saves
-                || name.equals("integrity_launch_restricted")       // account enforcement
-                || name.startsWith("abuse_report_error")
-                || name.equals("facebook_block")
-                || name.equals("messenger_integrity")
-                || name.equals("livestream_setting")                // Meta livestreaming
-                || name.equals("enterprise_cast_to_browser_pin")) { // business
-            return Disposition.DROP;
+        switch (name) {
+            case "mvan_launch_restricted":
+            case "mvan_link_restricted":
+            case "mvan_sideloading_restricted":
+            case "mvan_social_restricted":
+            case "app_launch_blocked_mvan_restricted":
+            case "physical_tracked_keyboard_connected":
+            case "physical_tracked_keyboard_debug_vidpid":
+            case "set_local_physical_tracked_keyboard":
+            case "set_remote_physical_tracked_keyboard":
+            case "app_launch_blocked_cloud_storage":
+            case "integrity_launch_restricted":
+            case "abuse_report_error_unavailable":
+            case "abuse_report_error_unhandled":
+            case "facebook_block":
+            case "messenger_integrity":
+            case "livestream_setting":
+            case "enterprise_cast_to_browser_pin":
+                return Disposition.DROP;
+            default:
+                return Disposition.KEEP;
         }
-        return Disposition.KEEP;
     }
 
     /** Whether Betta drops this dialog (and answers it with {@link #DROPPED_ACTION}). */
