@@ -149,9 +149,23 @@ quest1-DECOMP `meta-apps/*/NOTES.md`, `research/meta-os/ipc-map.md`,
   name is what lets Betta answer those names.
 - VrShell then accepts a well-known panel only from uid 1000 or a
   Meta-signed APK. Stock SystemUX has no `sharedUserId` (manifest), so it
-  passes by Meta's signature, which our build can't have. **The VrShell
-  hook (dock thread, QuestEnhancer) must allow Betta's build**, or VrShell
-  disconnects every replaced panel.
+  passes by Meta's signature, which our build can't have. **QuestEnhancer's
+  `SystemServerPanelTrust` hook must be on**, or VrShell disconnects every
+  replaced panel. VrShell is 32-bit and can't be hooked, so the hook runs in
+  `system_server` and makes PackageManager report a trusted certificate for
+  `com.oculus.systemux`. It needs QuestEnhancer beta.6+, Vector scope
+  `system` (not `android`: `cli scope add org.codeberg.anonymous950.questenhancer system/0`),
+  `su -c resetprop persist.qe.betta_dock_trust 1`, and a reboot. Seen
+  working on 2026-12-05 (VrShell logged `isTrusted=true` for all three
+  panels).
+  That includes the system-dialog panel (`AndroidDialogPanelService`),
+  which is where Guardian's "confirm play area" prompt is drawn: without
+  the hook a headset that needs Guardian set up stays stuck in setup with no
+  dock (2026-12-05 try 1; quest1-DECOMP spec 45). `service.sh` now counts
+  these refusals (`Expected APK 'com.oculus.systemux' to be signed with
+  trusted certificate`, logged by VrShell's `PanelServiceConnection`) like
+  crashes: 3 in the first 10 minutes write `tripped`, so the next boot is
+  Meta's SystemUX.
 - Android 10 accepting a system app whose signature changed at boot is
   expected (it is how OTAs replace system apps) but not checked on this
   headset.
