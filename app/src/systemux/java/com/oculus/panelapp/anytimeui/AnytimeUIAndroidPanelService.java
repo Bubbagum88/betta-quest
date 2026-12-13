@@ -8,6 +8,7 @@ import io.github.bubbagum88.questshell.PanelService;
 import io.github.bubbagum88.questshell.TooltipLayer;
 import io.github.bubbagum88.questshell.core.PanelEnvironment;
 import io.github.bubbagum88.questshell.core.ShellFeature;
+import io.github.bubbagum88.questshell.core.VrTooltips;
 
 import java.util.List;
 import java.util.Map;
