@@ -21,7 +21,6 @@ public final class VrTooltips {
     private static long nextCookie = 1;
     private static long activeCookie = 0;
     private static Runnable pendingRunnable;
-    private static TooltipState state = new TooltipState();
 
     private VrTooltips() {}
 
@@ -37,7 +36,9 @@ public final class VrTooltips {
 
     public static void attach(View view, Supplier<String> text, Supplier<String> subtext,
                               String hostLayer, String position, Consumer<String> sendCommand) {
-        state = new TooltipState();
+        // One state per view: a shared field made every view's hover and
+        // detach act on the cookie of whichever view was attached last.
+        final TooltipState state = new TooltipState();
 
         Runnable cancelMine = () -> {
             if (state.pending != null) {
