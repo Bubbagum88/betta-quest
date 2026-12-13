@@ -144,7 +144,7 @@ public final class TooltipLayer {
         });
     }
 
-    void hide() {
+    public void hide() {
         showGen++;
         panel.hideLayer(LAYER);
         if (presentation != null && presentation.isShowing()) {
