@@ -125,6 +125,35 @@ fresh; with_sux; echo betta > "$M/mode"; boot
 printf 'I am_crash: [2101,0,com.oculus.guardian,1,x]\nI am_crash: [2102,0,com.oculus.guardian,1,x]\nI am_crash: [2103,0,com.oculus.guardian,1,x]\n' > "$CRASHES"; booted
 check "other apps' crashes don't count" '[ ! -f "$M/tripped" ]'
 
+echo "== package cache cleared when SystemUX changes"
+export BETTA_PKG_CACHE=$T/package_cache BETTA_DALVIK_CACHE=$T/dalvik-cache
+seed() { mkdir -p "$BETTA_PKG_CACHE/abc" "$BETTA_DALVIK_CACHE/arm64"; touch "$BETTA_PKG_CACHE/abc/SystemUX-0" \
+  "$BETTA_DALVIK_CACHE/arm64/system@priv-app@SystemUX@SystemUX.apk@classes.dex" \
+  "$BETTA_DALVIK_CACHE/arm64/system@priv-app@VrShell@VrShell.apk@classes.dex"; }
+cleared() { [ -z "$(ls -A "$BETTA_PKG_CACHE")" ] && [ ! -e "$BETTA_DALVIK_CACHE/arm64/system@priv-app@SystemUX@SystemUX.apk@classes.dex" ]; }
+ok_boot() { echo 0 > "$M/boot_tries"; boot; }   # a boot after a completed one
+kept() { [ -f "$BETTA_PKG_CACHE/abc/SystemUX-0" ] && [ -f "$BETTA_DALVIK_CACHE/arm64/system@priv-app@SystemUX@SystemUX.apk@classes.dex" ]; }
+fresh; seed; ok_boot
+check "meta mode first boot: cache kept" 'kept'
+fresh; with_sux; echo betta > "$M/mode"; seed; ok_boot
+check "meta -> betta: cache cleared" 'cleared'
+check "other apps' compiled code kept" '[ -f "$BETTA_DALVIK_CACHE/arm64/system@priv-app@VrShell@VrShell.apk@classes.dex" ]'
+seed; ok_boot
+check "betta -> betta: cache kept" 'kept'
+seed; touch "$BETTA_SAFE_FLAG"; ok_boot
+check "betta -> safe flag: cache cleared" 'cleared'
+rm -f "$BETTA_SAFE_FLAG"; seed; ok_boot
+check "safe flag removed -> betta: cache cleared" 'cleared'
+seed; echo "test" > "$M/tripped"; ok_boot
+check "betta -> tripped: cache cleared" 'cleared'
+rm -f "$M/tripped"; echo meta > "$M/mode"; seed; ok_boot
+check "tripped -> meta: cache kept" 'kept'
+fresh; with_sux; echo betta > "$M/mode"; ok_boot; seed; sh "$M/uninstall.sh"
+check "uninstall after betta mode: cache cleared" 'cleared'
+fresh; seed; ok_boot; sh "$M/uninstall.sh"
+check "uninstall after meta mode: package cache kept" '[ -f "$BETTA_PKG_CACHE/abc/SystemUX-0" ]'
+rm -rf "$BETTA_PKG_CACHE" "$BETTA_DALVIK_CACHE"
+
 D=$T/sux-data; export BETTA_SYSTEMUX_DATA=$D
 mkdir -p "$D/app_betta" "$D/shared_prefs"; touch "$D/shared_prefs/betta_pins.xml" "$D/shared_prefs/meta_own.xml"
 fresh; boot; booted
