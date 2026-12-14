@@ -16,6 +16,7 @@ import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /**
@@ -42,6 +43,7 @@ public final class ShellScreen implements ShellHost {
     private boolean shown, destroyed;
     private Consumer<String> router;
     private Consumer<AppEntry> appLauncher;
+    private BiConsumer<View, ContextMenuHub.Menu> contextMenuHandler;
 
     private final SharedPreferences pinsPrefs;
     private final SharedPreferences recentsPrefs;
@@ -199,9 +201,40 @@ public final class ShellScreen implements ShellHost {
         }
     }
 
+    public void setContextMenuHandler(java.util.function.BiConsumer<View, ContextMenuHub.Menu> contextMenuHandler) {
+        this.contextMenuHandler = contextMenuHandler;
+    }
+
     @Override
     public void showAppMenu(View anchor, AppEntry app) {
+        if (contextMenuHandler != null && app != null) {
+            ContextMenuHub.showApp(app);
+            contextMenuHandler.accept(anchor, ContextMenuHub.current());
+            return;
+        }
         AppMenu.show(this, anchor, app);
+    }
+
+    @Override
+    public void showContextMenu(View anchor, ContextMenuHub.Menu menu) {
+        if (menu == null) return;
+        if (contextMenuHandler != null) {
+            ContextMenuHub.show(menu);
+            contextMenuHandler.accept(anchor, menu);
+            return;
+        }
+        if (menu.app != null) {
+            AppMenu.show(this, anchor, menu.app);
+            return;
+        }
+        String[] labels = new String[menu.items.size()];
+        for (int i = 0; i < labels.length; i++) labels[i] = menu.items.get(i).label;
+        Dialogs.show(ui, new android.app.AlertDialog.Builder(ui)
+                .setTitle(menu.title)
+                .setItems(labels, (d, which) -> {
+                    Runnable a = menu.items.get(which).action;
+                    if (a != null) a.run();
+                }));
     }
 
     @Override

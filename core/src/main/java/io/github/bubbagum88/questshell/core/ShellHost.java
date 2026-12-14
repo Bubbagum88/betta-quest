@@ -28,6 +28,8 @@ public interface ShellHost {
     /** The shared long-press menu: pin, move, app info, uninstall. */
     void showAppMenu(View anchor, AppEntry app);
 
+    default void showContextMenu(View anchor, ContextMenuHub.Menu menu) {}
+
     /** Asks every feature to redraw (after a pin change, say). */
     void refresh();
 

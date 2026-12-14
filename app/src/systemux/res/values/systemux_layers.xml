@@ -23,7 +23,6 @@
     </string-array>
     <string-array name="sux_anytimeuiandroidpanelservice_draggable">
         <item>name:draggable</item>
-        <item>ZeroCopyTW</item>
     </string-array>
     <array name="sux_anytimeuiandroidpanelservice_layers">
         <item>@array/sux_anytimeuiandroidpanelservice_main</item>
@@ -61,7 +60,6 @@
     </string-array>
     <string-array name="sux_librarypanelservice_draggable">
         <item>name:draggable</item>
-        <item>ZeroCopyTW</item>
     </string-array>
     <array name="sux_librarypanelservice_layers">
         <item>@array/sux_librarypanelservice_main</item>

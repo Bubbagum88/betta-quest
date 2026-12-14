@@ -156,7 +156,7 @@ public final class LibraryFeature implements ShellFeature {
         grid.setAdapter(adapter);
         grid.setOnItemClickListener((p, view, position, id) -> open(shown.get(position)));
         grid.setOnItemLongClickListener((p, view, position, id) -> {
-            showDetails(shown.get(position));
+            host.showAppMenu(view, shown.get(position));
             return true;
         });
         root.addView(grid, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));

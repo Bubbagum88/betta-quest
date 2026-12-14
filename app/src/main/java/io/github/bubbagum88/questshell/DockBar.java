@@ -353,6 +353,7 @@ final class DockBar implements ShellFeature {
                         current.panelIds);
             }
         }, v -> {
+            VrTooltips.hide(cmd -> host.sendCommand(cmd));
             host.showAppMenu(v, app);
             return true;
         }));

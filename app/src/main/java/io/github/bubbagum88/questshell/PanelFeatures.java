@@ -1,5 +1,6 @@
 package io.github.bubbagum88.questshell;
 
+import io.github.bubbagum88.questshell.contextmenu.ContextMenuFeature;
 import io.github.bubbagum88.questshell.core.ShellFeature;
 import io.github.bubbagum88.questshell.destination.DestinationFeature;
 import io.github.bubbagum88.questshell.dialogs.DialogFeature;
@@ -81,6 +82,10 @@ public final class PanelFeatures {
     /** System dialogs (spec 18). */
     public static List<ShellFeature> dialog() {
         return Collections.singletonList(new DialogFeature());
+    }
+
+    public static List<ShellFeature> appMenu() {
+        return Collections.singletonList(new ContextMenuFeature());
     }
 
     /** A panel not rebuilt yet: its name and what it will hold. */
