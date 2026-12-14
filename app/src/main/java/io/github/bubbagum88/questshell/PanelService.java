@@ -219,7 +219,6 @@ public class PanelService extends Service implements PanelLink.Listener {
             return;
         }
         if (input != null) input.onCommand(command);
-        if (contextMenuLayer != null) contextMenuLayer.onCommand(command);
         if (command == null) return;
         if (command.startsWith("onDeepLink ")) {
             String deepLink = command.substring("onDeepLink ".length());

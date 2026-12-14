@@ -91,7 +91,6 @@ final class ContextMenuLayer {
             String[] parts = command.split(" ");
             if (parts.length >= 5) {
                 try {
-                    long buttons = Long.parseLong(parts[4]);
                     boolean pressed = (Long.parseLong(parts[4]) & PanelInput.ACTION_BUTTONS) != 0;
                     if (!pressed) {
                         seenRelease = true;
