@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:label="Betta System Hooks"
+        android:allowBackup="false"
+        android:hasCode="true">
+
+        <!-- Marks this as an Xposed/LSPosed module. -->
+        <meta-data android:name="xposedmodule" android:value="true" />
+        <meta-data android:name="xposeddescription"
+            android:value="Lets Betta take the SystemUX slot without the Magisk mount: VrShell trusts Betta's panels, and a Betta-signed APK installs over Meta's system SystemUX. Scope: System Framework." />
+        <!-- API 82 is the baseline LSPosed reports. -->
+        <meta-data android:name="xposedminversion" android:value="82" />
+        <!-- Reduce the chance LSPosed treats this as a resource module. -->
+        <meta-data android:name="xposedsharedprefs" android:value="false" />
+    </application>
+</manifest>
