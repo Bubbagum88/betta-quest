@@ -39,6 +39,7 @@ public final class SettingsFeature implements ShellFeature {
                     "remap", "buttons", "swap", "accessibility", "controller", "trigger", "grip")
             .add("display", "brightness", "Brightness (test)", new BrightnessSection(), "screen", "brightness")
             .add("display", "backlight", "Backlight", new BacklightSection(), "persistence", "screen")
+            .add("display", "stereo", "3D", new StereoSection(), "3d", "stereo", "depth")
             .add("apps", "android", "Android settings", new AndroidPagesSection(),
                     "apps", "permissions", "developer", "android")
             .add("apps", "names", "Hide and rename apps", new AppNamesSection(),
