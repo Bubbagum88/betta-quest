@@ -29,7 +29,7 @@ public final class VrDepth {
     private VrDepth() {}
 
     public static boolean isStereoEnabled(Context context) {
-        return Storage.prefs(context, PREFS).getBoolean(KEY_STEREO, true);
+        return Storage.prefs(context, PREFS).getBoolean(KEY_STEREO, false);
     }
 
     public static void setStereoEnabled(Context context, boolean enabled) {
