@@ -154,7 +154,7 @@ final class ContextMenuLayer {
                     screen.setRouter(route -> panel.openRoute(getContext(), route));
                     screen.setCommandSender(commands -> {
                         for (String c : commands) {
-                            if ("quitAndHide".equals(c)) main.post(this::hide);
+                            if ("quitAndHide".equals(c)) main.post(ContextMenuLayer.this::hide);
                             else panel.sendCommand(c);
                         }
                     });
