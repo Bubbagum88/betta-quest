@@ -91,7 +91,6 @@ final class ContextMenuLayer {
             String[] parts = command.split(" ");
             if (parts.length >= 5) {
                 try {
-                    long buttons = Long.parseLong(parts[4]);
                     boolean pressed = (Long.parseLong(parts[4]) & PanelInput.ACTION_BUTTONS) != 0;
                     if (!pressed) {
                         seenRelease = true;
@@ -155,7 +154,7 @@ final class ContextMenuLayer {
                     screen.setRouter(route -> panel.openRoute(getContext(), route));
                     screen.setCommandSender(commands -> {
                         for (String c : commands) {
-                            if ("quitAndHide".equals(c)) main.post(this::hide);
+                            if ("quitAndHide".equals(c)) main.post(ContextMenuLayer.this::hide);
                             else panel.sendCommand(c);
                         }
                     });
