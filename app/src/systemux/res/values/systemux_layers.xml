@@ -162,4 +162,18 @@
     <array name="sux_profilepanelservice_layers">
         <item>@array/sux_profilepanelservice_main</item>
     </array>
+    <string-array name="sux_assistantpanelservice_main">
+        <item>name:#main</item>
+    </string-array>
+    <string-array name="sux_assistantpanelservice_attention">
+        <item>name:attention</item>
+    </string-array>
+    <string-array name="sux_assistantpanelservice_caption">
+        <item>name:caption</item>
+    </string-array>
+    <array name="sux_assistantpanelservice_layers">
+        <item>@array/sux_assistantpanelservice_main</item>
+        <item>@array/sux_assistantpanelservice_attention</item>
+        <item>@array/sux_assistantpanelservice_caption</item>
+    </array>
 </resources>

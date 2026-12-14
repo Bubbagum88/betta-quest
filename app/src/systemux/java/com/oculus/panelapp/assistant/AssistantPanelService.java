@@ -10,7 +10,7 @@ import java.util.List;
 public class AssistantPanelService extends PanelService {
     @Override
     protected List<ShellFeature> features() {
-        return PanelFeatures.note("Assistant",
-                "Meta's voice assistant is dropped; this panel will hold Betta's own voice and caption hooks.");
+        // this automatically shows alongside the keyboard, so do nothing
+        return PanelFeatures.none();
     }
 }

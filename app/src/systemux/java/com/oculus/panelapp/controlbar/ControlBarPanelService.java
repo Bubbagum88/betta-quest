@@ -6,20 +6,16 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.ColorDrawable;
-import android.graphics.drawable.GradientDrawable;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
 import android.os.Bundle;
-import android.text.TextUtils;
 import android.util.Log;
-import android.view.Gravity;
 import android.view.Surface;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.view.WindowManager;
 import android.widget.Button;
-import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -31,6 +27,7 @@ import io.github.bubbagum88.questshell.PanelService;
 import io.github.bubbagum88.questshell.core.PanelEnvironment;
 import io.github.bubbagum88.questshell.core.PanelInput;
 import io.github.bubbagum88.questshell.core.ShellFeature;
+import io.github.bubbagum88.questshell.core.StereoMode;
 import io.github.bubbagum88.questshell.core.VrButtons;
 import io.github.bubbagum88.questshell.core.VrTooltips;
 
@@ -50,6 +47,7 @@ public class ControlBarPanelService extends PanelService {
     private static final class Bar {
         final String layer;
         int width;
+        StereoMode stereo = StereoMode.MONO;
         VirtualDisplay display;
         Presentation presentation;
         PanelInput input;
@@ -89,7 +87,7 @@ public class ControlBarPanelService extends PanelService {
     public void onLayerConfigured() {
         for (Bar bar : bars.values()) {
             if (bar.visible && bar.width > 0) {
-                configureLayer(bar.layer, bar.width, BAR_HEIGHT, BAR_SHAPE);
+                configureLayer(bar.layer, bar.width, BAR_HEIGHT, BAR_SHAPE, bar.stereo);
                 showLayer(bar.layer);
             }
         }
@@ -140,7 +138,7 @@ public class ControlBarPanelService extends PanelService {
             updateBarState(bar, state);
 
             if (isNew || resized) {
-                configureLayer(layer, width, BAR_HEIGHT, BAR_SHAPE);
+                configureLayer(layer, width, BAR_HEIGHT, BAR_SHAPE, bar.stereo);
             }
             if (!bar.presentation.isShowing()) {
                 bar.display.setSurface(surface);

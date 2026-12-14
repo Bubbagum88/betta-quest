@@ -18,6 +18,9 @@ import io.github.bubbagum88.questshell.core.PanelInput;
 import io.github.bubbagum88.questshell.core.PanelLink;
 import io.github.bubbagum88.questshell.core.ShellFeature;
 import io.github.bubbagum88.questshell.core.ShellScreen;
+import io.github.bubbagum88.questshell.core.StereoLayout;
+import io.github.bubbagum88.questshell.core.StereoMode;
+import io.github.bubbagum88.questshell.core.VrDepth;
 
 import java.util.List;
 
@@ -69,6 +72,7 @@ public class PanelService extends Service implements PanelLink.Listener {
             link.setDefaultSize(getDefaultWidth(), getDefaultHeight());
             link.setListener(this);
             link.setMainVisible(!features().isEmpty());
+            link.setMainStereo(VrDepth.isStereoEnabled(this) ? StereoMode.TOP_BOTTOM : StereoMode.MONO);
         }
         return link.binder();
     }
@@ -142,7 +146,10 @@ public class PanelService extends Service implements PanelLink.Listener {
                     screen.setCommandSender(commands -> {
                         if (link != null) link.sendCommand(commands);
                     });
-                    setContentView(screen.view());
+                    View content = VrDepth.isStereoEnabled(PanelService.this)
+                            ? new StereoLayout(getContext(), screen.view())
+                            : screen.view();
+                    setContentView(content);
                     if (pendingLink != null) screen.onLink(pendingLink);
                     input = new PanelInput(getWindow().getDecorView(), w, h);
                     screen.onShow();
@@ -161,8 +168,8 @@ public class PanelService extends Service implements PanelLink.Listener {
         if (link != null) link.sendCommand(commands);
     }
 
-    protected void configureLayer(String layer, int width, int height, int shape) {
-        if (link != null) link.configureLayer(layer, width, height, shape);
+    protected void configureLayer(String layer, int width, int height, int shape, StereoMode stereo) {
+        if (link != null) link.configureLayer(layer, width, height, shape, stereo);
     }
 
     protected void showLayer(String layer) {

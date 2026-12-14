@@ -39,6 +39,7 @@ final class PanelSocket implements Runnable {
     private final ParcelFileDescriptor descriptor;
     private final int width;
     private final int height;
+    private final StereoMode stereo;
     private final Thread thread;
     private final OutputStream out;
     private final boolean visible;
@@ -67,8 +68,8 @@ final class PanelSocket implements Runnable {
         this.onLayerConfigured = onLayerConfigured;
     }
 
-    PanelSocket(ParcelFileDescriptor descriptor, int width, int height) {
-        this(descriptor, width, height, true);
+    PanelSocket(ParcelFileDescriptor descriptor, int width, int height, StereoMode stereoMode) {
+        this(descriptor, width, height, stereoMode, true);
     }
 
     /**
@@ -76,11 +77,12 @@ final class PanelSocket implements Runnable {
      * 0}): a well-known panel Betta has no screen for yet, so VrShell shows
      * nothing instead of an empty frame.
      */
-    PanelSocket(ParcelFileDescriptor descriptor, int width, int height, boolean visible) {
+    PanelSocket(ParcelFileDescriptor descriptor, int width, int height, StereoMode stereo, boolean visible) {
         this.descriptor = descriptor;
         this.visible = visible;
         this.width = width;
         this.height = height;
+        this.stereo = stereo != null ? stereo : StereoMode.MONO;
         out = new FileOutputStream(descriptor.getFileDescriptor());
         thread = new Thread(this, "betta-panel-socket");
         thread.setDaemon(true);
@@ -103,15 +105,16 @@ final class PanelSocket implements Runnable {
      * Earlier Betta builds sent shape 0, which VrShell logged as "shape: 0",
      * and showed the layer before anything was drawn.
      */
-    static String[] startup(int width, int height) {
-        return layerStartup(MAIN_LAYER, width, height, 1);
+    static String[] startup(int width, int height, StereoMode stereo) {
+        return layerStartup(MAIN_LAYER, width, height, 1, stereo);
     }
 
-    static String[] layerStartup(String layer, int width, int height, int shape) {
+    static String[] layerStartup(String layer, int width, int height, int shape, StereoMode stereo) {
+        final int stereoValue = stereo != null ? stereo.value : StereoMode.MONO.value;
         if (shape == 2) {
             return new String[] {
                     "layerVisibility " + layer + " 0",
-                    "layerResize " + layer + " " + width + " " + height + " " + shape + " 0",
+                    "layerResize " + layer + " " + width + " " + height + " " + shape + " " + stereoValue,
                     "layerSurfaceGeometryBorderRadius " + layer + " bottom 20",
                     "layerHittestable " + layer + " 1",
                     "layerCursor " + layer + " 1 default",
@@ -123,7 +126,7 @@ final class PanelSocket implements Runnable {
         } else {
             return new String[]{
                     "layerVisibility " + layer + " 0",
-                    "layerResize " + layer + " " + width + " " + height + " " + shape + " 0",
+                    "layerResize " + layer + " " + width + " " + height + " " + shape + " " + stereoValue,
                     "layerHittestable " + layer + " 1",
                     "layerCursor " + layer + " 1 default",
                     "layerTranslateInPanelSpace " + layer + " 0.000000 0.000000",
@@ -140,7 +143,7 @@ final class PanelSocket implements Runnable {
     }
 
     void sendCommand(String... commands) {
-        new Thread(() -> {
+        sender.execute(() -> {
             synchronized (this) {
                 if (stopped) return;
                 try {
@@ -151,7 +154,7 @@ final class PanelSocket implements Runnable {
                     Log.w(TAG, "can't send commands", e);
                 }
             }
-        }, "betta-panel-cmd").start();
+        });
     }
 
     private static String systemProperty(String name, String fallback) {
@@ -192,7 +195,7 @@ final class PanelSocket implements Runnable {
      */
     void contentReady() {
         ready = true;
-        new Thread(() -> {
+        sender.execute(() -> {
             synchronized (this) {
                 if (!configured || !visible || stopped) return;
                 try {
@@ -201,7 +204,7 @@ final class PanelSocket implements Runnable {
                     Log.w(TAG, "can't show #main", e);
                 }
             }
-        }, "betta-panel-show").start();
+        });
     }
 
     private static boolean onlyNop(String... commands) {
@@ -221,7 +224,7 @@ final class PanelSocket implements Runnable {
     }
 
     void sendCommand(String command) {
-        new Thread(() -> {
+        sender.execute(() -> {
             synchronized (this) {
                 if (stopped) return;
                 try {
@@ -230,7 +233,7 @@ final class PanelSocket implements Runnable {
                     Log.w(TAG, "can't send command: " + command, e);
                 }
             }
-        }, "betta-panel-cmd").start();
+        });
     }
 
     @Override
@@ -272,7 +275,7 @@ final class PanelSocket implements Runnable {
                         configured = true;
                         ready = false;
                         awaitLayerShow = true;
-                        send(startup(width, height));
+                        send(startup(width, height, stereo));
                     }
                 } else if (sawInput) {
                     if (awaitLayerShow) {

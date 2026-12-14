@@ -3,25 +3,21 @@
     <item android:state_pressed="true">
         <shape>
             <solid android:color="@color/vr_tile_pressed" />
-            <corners android:radius="10dp" />
         </shape>
     </item>
     <item android:state_hovered="true">
         <shape>
             <solid android:color="@color/vr_tile_hover" />
-            <corners android:radius="10dp" />
         </shape>
     </item>
     <item android:state_focused="true">
         <shape>
             <solid android:color="@color/vr_tile_hover" />
-            <corners android:radius="10dp" />
         </shape>
     </item>
     <item>
         <shape>
             <solid android:color="@android:color/transparent" />
-            <corners android:radius="10dp" />
         </shape>
     </item>
 </selector>

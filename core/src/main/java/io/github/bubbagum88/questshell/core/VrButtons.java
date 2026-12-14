@@ -68,6 +68,7 @@ public final class VrButtons {
         b.setMinWidth(0);
         b.setMinimumWidth(0);
         b.setPadding(padH, padV, padH, padV);
+        VrDepth.set(b, VrDepth.DEFAULT_DEPTH);
         b.setBackground(background(c, style, d));
         b.setOnTouchListener((v, ev) -> {
             if (!v.isEnabled()) return false;

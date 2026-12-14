@@ -79,6 +79,7 @@ public final class PanelLink {
     private boolean linked;
     private int defaultWidth = DEFAULT_WIDTH;
     private int defaultHeight = DEFAULT_HEIGHT;
+    private StereoMode mainStereo;
 
     public void setDefaultSize(int width, int height) {
         defaultWidth = width;
@@ -94,8 +95,8 @@ public final class PanelLink {
         if (socket != null) socket.sendCommand(commands);
     }
 
-    public void configureLayer(String layer, int width, int height, int shape) {
-        sendCommand(PanelSocket.layerStartup(layer, width, height, shape));
+    public void configureLayer(String layer, int width, int height, int shape, StereoMode stereo) {
+        sendCommand(PanelSocket.layerStartup(layer, width, height, shape, stereo));
     }
 
     public void showLayer(String layer) {
@@ -272,7 +273,7 @@ public final class PanelLink {
             int height = environment != null && environment.heightPx > 0 ? environment.heightPx : defaultHeight;
             // A new session: #main shows once the listener has drawn into it again.
             contentReady = false;
-            socket = new PanelSocket(pfd, width, height, mainVisible);
+            socket = new PanelSocket(pfd, width, height, mainStereo, mainVisible);
             socket.setCommands(command -> mainHandler.post(() -> {
                 if (listener != null) listener.onCommand(command);
             }));
@@ -303,5 +304,9 @@ public final class PanelLink {
         if (!extraSurfaces.isEmpty() && listener != null) {
             listener.onExtraSurfaces(java.util.Collections.unmodifiableMap(extraSurfaces), environment);
         }
+    }
+
+    public void setMainStereo(StereoMode stereo) {
+        mainStereo = stereo;
     }
 }

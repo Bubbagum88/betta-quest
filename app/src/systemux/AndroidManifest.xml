@@ -27,7 +27,7 @@
                 <action android:name="com.oculus.vrshell.SHELL_MAIN" />
             </intent-filter>
             <meta-data android:name="com.oculus.vrshell.supports_layers" android:value="true" />
-            <meta-data android:name="com.oculus.vrshell.layer_definition" android:resource="@array/betta_panel_layers" />
+            <meta-data android:name="com.oculus.vrshell.layer_definition" android:resource="@array/sux_assistantpanelservice_layers" />
             <meta-data android:name="com.oculus.vrshell.required_panel_surfaces" android:value="attention,caption" />
         </service>
         <service android:name="com.oculus.panelapp.bugreporter.BugReporterPanelService" android:exported="true">

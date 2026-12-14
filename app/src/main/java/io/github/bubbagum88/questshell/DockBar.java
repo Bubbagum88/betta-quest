@@ -19,6 +19,7 @@ import io.github.bubbagum88.questshell.core.ForegroundApp;
 import io.github.bubbagum88.questshell.core.PanelInput;
 import io.github.bubbagum88.questshell.core.ShellFeature;
 import io.github.bubbagum88.questshell.core.ShellHost;
+import io.github.bubbagum88.questshell.core.VrDepth;
 import io.github.bubbagum88.questshell.core.VrTooltips;
 
 import java.util.ArrayList;
@@ -98,6 +99,7 @@ final class DockBar implements ShellFeature {
 
     private void bindMiniIcon(View view, String label, String link) {
         view.setOnClickListener(v -> host.open(link));
+        VrDepth.set(view, VrDepth.DEFAULT_DEPTH);
         VrTooltips.attach(view, label, PanelInput.MAIN_LAYER, "top", cmd -> host.sendCommand(cmd));
     }
 
@@ -388,6 +390,7 @@ final class DockBar implements ShellFeature {
         ImageView iconView = tile.findViewById(R.id.dock_tile_icon);
         iconView.setClipToOutline(true);
         iconView.setOnClickListener(onClick);
+        VrDepth.set(iconView, VrDepth.DEFAULT_DEPTH);
         if (onLongClick != null) iconView.setOnLongClickListener(onLongClick);
         configureIcon.accept(iconView);
 

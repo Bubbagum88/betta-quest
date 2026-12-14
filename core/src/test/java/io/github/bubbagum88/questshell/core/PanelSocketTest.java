@@ -26,7 +26,7 @@ public class PanelSocketTest {
                 "layerScaleDensity #main 1.000000",
                 "cursor 1.0",
                 "nop",
-        }, PanelSocket.startup(1024, 640));
+        }, PanelSocket.startup(1024, 640, StereoMode.MONO));
     }
 
     @Test
