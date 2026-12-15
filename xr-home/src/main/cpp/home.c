@@ -80,6 +80,11 @@ typedef struct {
     PFN_xrCreateHandTrackerEXT createHandTracker;
     PFN_xrLocateHandJointsEXT locateHandJoints;
     bool pinched[HANDS];     // last frame's pinch, to find a new pinch
+    // Head gaze, used only while neither hand gives a pointing ray
+    int gazePanel;           // panel the gaze rests on, -1 for none
+    float gazeU, gazeV;      // where the dwell started
+    XrTime gazeSince;
+    bool gazeFired;          // this dwell already clicked; look away to rearm
     XrSessionState state;
     bool running, exitRequested, quit;
     uint32_t viewCount;
@@ -729,11 +734,54 @@ static void frame(Home *h, const float *stMatrices) {
         if (hand == h->activeHand) h->pressed = pinch;
         if (menu) h->back = true;
     }
+    // Head gaze: with no controller or hand ray at all, the head points and
+    // a steady look at one spot clicks (GAZE_DWELL_NS), so panels stay usable
+    // before controller input works. Any real ray switches this off.
+    bool gazing = false;
+    if (!aimValid[HAND_LEFT] && !aimValid[HAND_RIGHT]) {
+        XrViewLocateInfo gli = {XR_TYPE_VIEW_LOCATE_INFO};
+        gli.viewConfigurationType = XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO;
+        gli.displayTime = fs.predictedDisplayTime;
+        gli.space = h->space;
+        XrViewState gvs = {XR_TYPE_VIEW_STATE};
+        XrView gv[2] = {{XR_TYPE_VIEW}, {XR_TYPE_VIEW}};
+        uint32_t gn = 0;
+        const XrViewStateFlags need = XR_VIEW_STATE_POSITION_VALID_BIT | XR_VIEW_STATE_ORIENTATION_VALID_BIT;
+        if (XR_SUCCEEDED(xrLocateViews(h->session, &gli, &gvs, 2, &gn, gv)) && gn >= 1 &&
+            (gvs.viewStateFlags & need) == need) {
+            aim[h->activeHand] = gv[0].pose;
+            if (gn >= 2) {  // between the eyes
+                aim[h->activeHand].position.x = (gv[0].pose.position.x + gv[1].pose.position.x) * 0.5f;
+                aim[h->activeHand].position.y = (gv[0].pose.position.y + gv[1].pose.position.y) * 0.5f;
+                aim[h->activeHand].position.z = (gv[0].pose.position.z + gv[1].pose.position.z) * 0.5f;
+            }
+            aimValid[h->activeHand] = true;
+            gazing = true;
+        }
+    }
     XrVector3f hitPoint = {0, 0, 0};
     h->hitPanel = aimValid[h->activeHand]
                       ? ray_panels(h, aim[h->activeHand], &h->u, &h->v, &hitPoint)
                       : -1;
     if (h->hitPanel < 0) h->pressed = false;
+    if (gazing) {
+        const XrTime GAZE_DWELL_NS = 1500000000;  // 1.5 s; the click lasts 0.2 s
+        const float STEADY = 0.04f;               // panel fractions the gaze may drift
+        bool moved = h->hitPanel != h->gazePanel || fabsf(h->u - h->gazeU) > STEADY ||
+                     fabsf(h->v - h->gazeV) > STEADY;
+        if (moved) {
+            h->gazePanel = h->hitPanel;
+            h->gazeU = h->u;
+            h->gazeV = h->v;
+            h->gazeSince = fs.predictedDisplayTime;
+            h->gazeFired = false;
+        }
+        XrTime held = fs.predictedDisplayTime - h->gazeSince;
+        h->pressed = h->hitPanel >= 0 && !h->gazeFired && held >= GAZE_DWELL_NS;
+        if (h->pressed && held >= GAZE_DWELL_NS + 200000000) { h->pressed = false; h->gazeFired = true; }
+    } else {
+        h->gazePanel = -1;
+    }
 
     const XrCompositionLayerBaseHeader *layers[1 + MAX_PANELS];
     uint32_t layerCount = 0;
