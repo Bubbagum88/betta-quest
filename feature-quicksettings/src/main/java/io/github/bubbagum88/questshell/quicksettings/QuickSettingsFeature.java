@@ -29,6 +29,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import io.github.bubbagum88.questshell.core.AppEntry;
+import io.github.bubbagum88.questshell.core.Helper;
 import io.github.bubbagum88.questshell.core.MetaPreferences;
 import io.github.bubbagum88.questshell.core.Root;
 import io.github.bubbagum88.questshell.core.ShellFeature;
@@ -55,6 +56,8 @@ public final class QuickSettingsFeature implements ShellFeature {
     private boolean userDragging;
     private boolean listening;
     private LinearLayout toggles;
+    /** Wi-Fi, Bluetooth and wireless debugging, through the root helper (Lineage). */
+    private LinearLayout radios;
     private final Handler main = new Handler(Looper.getMainLooper());
 
     private final BroadcastReceiver changes = new BroadcastReceiver() {
@@ -129,6 +132,10 @@ public final class QuickSettingsFeature implements ShellFeature {
         column.setOrientation(LinearLayout.VERTICAL);
         column.addView(scroll);
         column.addView(toggles);
+        radios = new LinearLayout(context);
+        radios.setOrientation(LinearLayout.HORIZONTAL);
+        radios.setGravity(Gravity.CENTER_VERTICAL);
+        column.addView(radios);
         return column;
     }
 
@@ -186,6 +193,47 @@ public final class QuickSettingsFeature implements ShellFeature {
         }
     }
 
+    /** Reads the radios in one helper start, off the main thread, then draws them. */
+    private void readRadios() {
+        if (radios == null) return;
+        new Thread(() -> {
+            String[] answers = Helper.requestAll(context, Radios.readCommands());
+            main.post(() -> drawRadios(answers));
+        }, "quicksettings-radios").start();
+    }
+
+    private void drawRadios(String[] answers) {
+        radios.removeAllViews();
+        float density = context.getResources().getDisplayMetrics().density;
+        if (answers == null) {
+            TextView why = new TextView(context);
+            why.setText("Wi-Fi, Bluetooth and wireless debugging switches need Betta's root helper (LineageOS image).");
+            style(why);
+            radios.addView(why);
+            return;
+        }
+        for (int i = 0; i < Radios.ALL.length; i++) {
+            Radios.Radio radio = Radios.ALL[i];
+            Switch view = new Switch(context);
+            view.setText(radio.label);
+            style(view);
+            view.setChecked(radio.isOn(answers[i]));
+            view.setEnabled(radio.known(answers[i]));
+            view.setOnCheckedChangeListener((b, checked) -> setRadio(radio, checked));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.rightMargin = Math.round(16 * density);
+            radios.addView(view, lp);
+        }
+    }
+
+    private void setRadio(Radios.Radio radio, boolean on) {
+        new Thread(() -> {
+            Helper.request(context, radio.setCommand(on));
+            readRadios();
+        }, "quicksettings-radios").start();
+    }
+
     private void setToggle(MetaToggles.Toggle toggle, boolean on) {
         new Thread(() -> {
             for (String command : toggle.setCommands(on)) Root.run(command, 15);
@@ -212,6 +260,7 @@ public final class QuickSettingsFeature implements ShellFeature {
         showVolume();
         showRadios();
         readToggles();
+        readRadios();
     }
 
     @Override
