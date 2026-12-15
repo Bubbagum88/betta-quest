@@ -1,88 +1,112 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The bar, laid out from spec 51 (IA layout): 68 dp high; status area first
+     (profile, notifications, then the Wi-Fi / battery / time pill), the apps
+     after it, the Library tile last, and the debug tab behind the right end
+     (added in code). -->
 <HorizontalScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:fillViewport="true"
+    android:clipChildren="false"
     android:overScrollMode="never"
     android:scrollbars="none">
 
     <LinearLayout
+        android:id="@+id/bar_row"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@drawable/vr_dock_bg"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="8dp"
-        android:paddingVertical="4dp">
-
-        <ImageView
-            android:id="@+id/btn_profile"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:layout_marginEnd="4dp"
-            android:background="@drawable/vr_circle_highlight"
-            android:contentDescription="Profile"
-            android:defaultFocusHighlightEnabled="false"
-            android:padding="7dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_profile"
-            android:tint="@color/vr_btn_text" />
-
-        <ImageView
-            android:id="@+id/btn_notifs"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:layout_marginEnd="4dp"
-            android:background="@drawable/vr_circle_highlight"
-            android:contentDescription="Notifications"
-            android:defaultFocusHighlightEnabled="false"
-            android:padding="7dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_notifications"
-            android:tint="@color/vr_btn_text" />
-
-        <ImageView
-            android:id="@+id/btn_quick"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:layout_marginEnd="4dp"
-            android:background="@drawable/vr_circle_highlight"
-            android:contentDescription="Quick settings"
-            android:defaultFocusHighlightEnabled="false"
-            android:padding="7dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_quick_settings"
-            android:tint="@color/vr_btn_text" />
-
-        <ImageView
-            android:id="@+id/btn_settings"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:layout_marginEnd="4dp"
-            android:background="@drawable/vr_circle_highlight"
-            android:contentDescription="Settings"
-            android:defaultFocusHighlightEnabled="false"
-            android:padding="7dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_settings"
-            android:tint="@color/vr_btn_text" />
+        android:layout_height="68dp"
+        android:clipChildren="false"
+        android:orientation="horizontal">
 
         <LinearLayout
-            android:id="@+id/dock_tiles"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="4dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal" />
-
-        <View
+            android:id="@+id/bar_body"
             android:layout_width="0dp"
-            android:layout_height="0dp"
-            android:layout_weight="1" />
+            android:layout_height="68dp"
+            android:layout_weight="1"
+            android:background="@drawable/vr_dock_bg"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp">
 
-        <FrameLayout
-            android:id="@+id/library_slot"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content" />
+            <ImageView
+                android:id="@+id/btn_profile"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginEnd="2dp"
+                android:background="@drawable/vr_circle_highlight"
+                android:contentDescription="Profile"
+                android:defaultFocusHighlightEnabled="false"
+                android:padding="8dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_profile"
+                android:tint="@color/vr_btn_text" />
+
+            <ImageView
+                android:id="@+id/btn_notifs"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginEnd="2dp"
+                android:background="@drawable/vr_circle_highlight"
+                android:contentDescription="Notifications"
+                android:defaultFocusHighlightEnabled="false"
+                android:padding="10dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_notifications"
+                android:tint="@color/vr_btn_text" />
+
+            <LinearLayout
+                android:id="@+id/btn_quick"
+                android:layout_width="108dp"
+                android:layout_height="40dp"
+                android:background="@drawable/vr_circle_highlight"
+                android:contentDescription="Quick settings"
+                android:defaultFocusHighlightEnabled="false"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp">
+
+                <FrameLayout
+                    android:id="@+id/status_wifi"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp" />
+
+                <FrameLayout
+                    android:id="@+id/status_battery"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_marginStart="10dp" />
+
+                <TextClock
+                    android:id="@+id/status_time"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:format12Hour="h:mm a"
+                    android:format24Hour="HH:mm"
+                    android:textColor="@color/vr_btn_text"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/dock_tiles"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_marginEnd="4dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <FrameLayout
+                android:id="@+id/library_slot"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
     </LinearLayout>
 </HorizontalScrollView>
