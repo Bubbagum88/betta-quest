@@ -41,6 +41,15 @@ public final class HomeRenderer extends Thread {
     /** Pixels per degree (spec 47): ro.ovr.displaydensity, else 16. Read once. */
     static final int PPD = PanelGeometry.ppdFromProperty(systemProperty("ro.ovr.displaydensity"));
 
+    /**
+     * Supersample of Betta's own screen (1 to 3, default 1): its surface has SS times the
+     * pixels and SS times the density, so it looks the same size and draws text from more
+     * pixels. For comparing sharpness on a headset: adb shell setprop persist.betta.home.ss 2,
+     * then restart Home. Windows of other apps and the keyboard are not scaled (their control
+     * bars are in pixels).
+     */
+    static final int SS = PanelGeometry.ssFromProperty(systemProperty("persist.betta.home.ss"));
+
     private static String systemProperty(String key) {
         try {
             Class<?> c = Class.forName("android.os.SystemProperties");
@@ -77,6 +86,7 @@ public final class HomeRenderer extends Thread {
     private static final class Panel {
         int index;
         int width, height;
+        int scale = 1;                    // supersample: width and height are scale times the logical size
         SurfaceTexture texture;
         Surface surface;
         VirtualDisplay display;
@@ -335,7 +345,7 @@ public final class HomeRenderer extends Thread {
         Panel b = w.bar;
         if (b == null) return;
         float heightM = w.widthM * w.height / w.width;
-        float barH = w.widthM * ControlBar.H / w.width;
+        float barH = w.widthM * ControlBar.H / (w.width / w.scale);
         b.widthM = w.widthM;
         b.y = w.y - heightM / 2f - barH / 2f - 0.02f;
         b.yaw = w.yaw;
@@ -350,13 +360,13 @@ public final class HomeRenderer extends Thread {
 
     /** Gives a window its control bar (render thread). */
     private void addBar(Panel w, String title, boolean closable) {
-        Panel b = addPanel(w.width, ControlBar.H, w.widthM, 0, 0, -1, 0);
+        Panel b = addPanel(w.width / w.scale, ControlBar.H, w.widthM, 0, 0, -1, 0);
         if (b == null) { Log.w(TAG, "no free panel for a control bar"); return; }
         b.owner = w;
         w.bar = b;
         placeBar(w);
         DisplayManager dm = activity.getSystemService(DisplayManager.class);
-        b.display = dm.createVirtualDisplay("BettaHomeBar" + b.index, w.width, ControlBar.H, DPI, b.surface, 0);
+        b.display = dm.createVirtualDisplay("BettaHomeBar" + b.index, w.width / w.scale, ControlBar.H, DPI, b.surface, 0);
         main.post(() -> {
             b.barView = new ControlBar(activity, b.display.getDisplay(), title, closable,
                     () -> glTasks.add(() -> closePanel(w)));
@@ -473,8 +483,8 @@ public final class HomeRenderer extends Thread {
         }
         int max = nativeMaxPanels();
         panels = new Panel[max];
-        Panel home = addPanel(MAIN_W, MAIN_H, widthM(MAIN_W, MAIN_DIST), 0, 1.4f, -MAIN_DIST, 0);
-        Log.i(TAG, "panel model: " + PPD + " px per degree, Betta's screen " + PanelGeometry.degrees(MAIN_W, PPD) + " degrees wide");
+        Panel home = addPanel(MAIN_W * SS, MAIN_H * SS, widthM(MAIN_W, MAIN_DIST), 0, 1.4f, -MAIN_DIST, 0);
+        Log.i(TAG, "panel model: " + PPD + " px per degree, supersample " + SS + ", Betta's screen " + PanelGeometry.degrees(MAIN_W, PPD) + " degrees wide");
         if (home == null) {
             Log.e(TAG, "no panel for Betta's screen");
             nativeDestroy(handle);
@@ -484,7 +494,8 @@ public final class HomeRenderer extends Thread {
         }
         DisplayManager dm = activity.getSystemService(DisplayManager.class);
         // Flags 0: a private display that shows only this app's own windows.
-        home.display = dm.createVirtualDisplay("BettaHomePanel", MAIN_W, MAIN_H, DPI, home.surface, 0);
+        home.scale = SS;
+        home.display = dm.createVirtualDisplay("BettaHomePanel", MAIN_W * SS, MAIN_H * SS, DPI * SS, home.surface, 0);
         addBar(home, "Betta", false);
         main.post(() -> {
             home.presentation = new PanelPresentation(activity, home.display.getDisplay(), content,
