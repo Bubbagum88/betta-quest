@@ -118,7 +118,6 @@ final class DockBar implements ShellFeature {
         bindMiniIcon(root.findViewById(R.id.btn_profile), "Profile", "systemux://profile");
         bindMiniIcon(root.findViewById(R.id.btn_notifs), "Notifications", "systemux://notifications");
         bindMiniIcon(root.findViewById(R.id.btn_quick), "Quick settings", "systemux://quick_settings");
-        bindMiniIcon(root.findViewById(R.id.btn_settings), "Settings", "systemux://settings");
         tiles = root.findViewById(R.id.dock_tiles);
         librarySlot = root.findViewById(R.id.library_slot);
         buildStatusPill(root);
