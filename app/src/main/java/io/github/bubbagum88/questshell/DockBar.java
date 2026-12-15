@@ -261,9 +261,25 @@ final class DockBar implements ShellFeature {
         java.io.File poses = new java.io.File("/dev/q1track/poses");
         text.append("Controller poses: ").append(poses.exists()
                 ? "tracking data present (" + poses.length() + " bytes)" : "no tracking data").append('\n');
-        text.append("Frame timing: not available yet (needs a Monado frame counter).");
+        text.append(frameTimes());
         io.github.bubbagum88.questshell.core.Dialogs.show(context, new android.app.AlertDialog.Builder(context)
                 .setTitle("Debug").setMessage(text).setPositiveButton("Close", null));
+    }
+
+    /** Monado's once-a-second frame timing (three lines of key=value text), or why it is missing. */
+    private String frameTimes() {
+        java.io.File file = new java.io.File("/dev/q1track/frametimes");
+        StringBuilder out = new StringBuilder("Frame timing:");
+        if (!file.exists()) return out.append(" not available (the runtime does not write /dev/q1track/frametimes)").toString();
+        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(file))) {
+            String line;
+            int n = 0;
+            while ((line = r.readLine()) != null && n++ < 3) out.append("\n  ").append(line);
+            if (n == 0) out.append(" file is empty");
+        } catch (java.io.IOException | SecurityException e) {
+            out.append(" unreadable (").append(e.getMessage()).append(')');
+        }
+        return out.toString();
     }
 
     private String wifiAddress() {
