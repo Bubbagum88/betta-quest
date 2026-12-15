@@ -13,6 +13,7 @@ public class LayoutsTest {
         assertEquals("stacked", Layouts.byId(null).id());
         assertEquals("stacked", Layouts.byId("nope").id());
         assertEquals("classic", Layouts.byId("classic").id());
+        assertEquals("navigator", Layouts.byId("navigator").id());
     }
 
     @Test
