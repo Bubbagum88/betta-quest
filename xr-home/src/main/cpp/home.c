@@ -96,6 +96,7 @@ typedef struct {
     uint32_t viewCount;
     XrViewConfigurationView configViews[2];
     Chain eye[2];
+    Chain overlay[2];  // lasers and controllers, a projection layer after the panels
     int64_t format;
     Panel panels[MAX_PANELS];
     // EGL / GL
@@ -506,6 +507,10 @@ static Home *home_create(JNIEnv *env, jobject activity) {
         if (!chain_create(h, &h->eye[i], h->configViews[i].recommendedImageRectWidth,
                           h->configViews[i].recommendedImageRectHeight, h->format))
             goto fail;
+    for (uint32_t i = 0; i < h->viewCount; i++)
+        if (!chain_create(h, &h->overlay[i], h->configViews[i].recommendedImageRectWidth,
+                          h->configViews[i].recommendedImageRectHeight, h->format))
+            LOGE("overlay chain %u failed: lasers draw with the room", i);
     LOGI("ready: %u views %ux%u, format 0x%llx", h->viewCount, h->eye[0].width,
          h->eye[0].height, (long long)h->format);
     return h;
@@ -805,8 +810,11 @@ static int build_controller(Vertex *out, int n, XrPosef p, float r, float g, flo
     return n;
 }
 
-static int build_lines(Home *h, Vertex *out, int max, const XrPosef *aim, const bool *aimValid,
-                       XrVector3f hitPoint, const XrPosef *grip, const bool *gripValid) {
+// Fills the room's lines first (the grid), then the overlay's (lasers, controllers);
+// *roomCount is where the overlay's start.
+static int build_lines(Home *h, Vertex *out, int max, int *roomCount, const XrPosef *aim,
+                       const bool *aimValid, XrVector3f hitPoint, const XrPosef *grip,
+                       const bool *gripValid) {
     int n = 0;
     float floorY = h->stage ? 0.0f : -1.6f;
     // A floor grid, 10 m square, every 50 cm: only when there is no environment.
@@ -817,6 +825,7 @@ static int build_lines(Home *h, Vertex *out, int max, const XrPosef *aim, const 
         out[n++] = (Vertex){-5, floorY, k, 0.3f, 0.5f, 0.9f, a};
         out[n++] = (Vertex){5, floorY, k, 0.3f, 0.5f, 0.9f, a};
     }
+    *roomCount = n;
     // The laser from each tracked hand; the active one is brighter and stops at the panel.
     for (int hand = 0; hand < HANDS && n + 2 <= max; hand++) {
         if (!aimValid[hand]) continue;
@@ -985,10 +994,12 @@ static void frame(Home *h, const float *stMatrices) {
         h->gazePanel = -1;
     }
 
-    const XrCompositionLayerBaseHeader *layers[1 + MAX_PANELS];
+    const XrCompositionLayerBaseHeader *layers[2 + MAX_PANELS];
     uint32_t layerCount = 0;
     XrCompositionLayerProjection proj = {XR_TYPE_COMPOSITION_LAYER_PROJECTION};
     XrCompositionLayerProjectionView pv[2];
+    XrCompositionLayerProjection oproj = {XR_TYPE_COMPOSITION_LAYER_PROJECTION};
+    XrCompositionLayerProjectionView opv[2];
     XrCompositionLayerQuad quads[MAX_PANELS];
 
     if (fs.shouldRender) {
@@ -1002,7 +1013,9 @@ static void frame(Home *h, const float *stMatrices) {
         xrLocateViews(h->session, &vli, &vs, 2, &nv, views);
 
         Vertex lines[400];
-        int lineCount = build_lines(h, lines, 400, aim, aimValid, hitPoint, grip, gripValid);
+        int roomCount = 0;
+        int lineCount = build_lines(h, lines, 400, &roomCount, aim, aimValid, hitPoint, grip, gripValid);
+        bool useOverlay = h->overlay[0].handle && (h->viewCount < 2 || h->overlay[1].handle);
         glBindBuffer(GL_ARRAY_BUFFER, h->vbo);
         glBufferData(GL_ARRAY_BUFFER, lineCount * (GLsizeiptr)sizeof(Vertex), lines, GL_STREAM_DRAW);
         glEnableVertexAttribArray(0);
@@ -1037,7 +1050,7 @@ static void frame(Home *h, const float *stMatrices) {
             }
             glUseProgram(h->lineProgram);
             glUniformMatrix4fv(glGetUniformLocation(h->lineProgram, "mvp"), 1, GL_FALSE, mvp);
-            glDrawArrays(GL_LINES, 0, lineCount);
+            glDrawArrays(GL_LINES, 0, useOverlay ? roomCount : lineCount);
             release(&h->eye[i]);
             pv[i] = (XrCompositionLayerProjectionView){XR_TYPE_COMPOSITION_LAYER_PROJECTION_VIEW};
             pv[i].pose = views[i].pose;
@@ -1080,6 +1093,39 @@ static void frame(Home *h, const float *stMatrices) {
             q->pose = p->pose;
             q->size = (XrExtent2Df){p->widthM, p->heightM};
             layers[layerCount++] = (const XrCompositionLayerBaseHeader *)q;
+        }
+
+        // Lasers and controllers go in a second projection layer after the
+        // panels, so a panel never hides them. Transparent where nothing is drawn.
+        if (useOverlay && lineCount > roomCount) {
+            glEnable(GL_BLEND);
+            glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+            glBindBuffer(GL_ARRAY_BUFFER, h->vbo);
+            glEnableVertexAttribArray(0);
+            glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void *)0);
+            glEnableVertexAttribArray(1);
+            glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void *)(3 * sizeof(float)));
+            glUseProgram(h->lineProgram);
+            for (uint32_t i = 0; i < nv && i < h->viewCount; i++) {
+                acquire(&h->overlay[i]);
+                glClearColor(0, 0, 0, 0);
+                glClear(GL_COLOR_BUFFER_BIT);
+                float p[16], v[16], mvp[16];
+                mat_projection(p, views[i].fov, 0.05f, 100);
+                mat_view(v, views[i].pose);
+                mat_mul(mvp, p, v);
+                glUniformMatrix4fv(glGetUniformLocation(h->lineProgram, "mvp"), 1, GL_FALSE, mvp);
+                glDrawArrays(GL_LINES, roomCount, lineCount - roomCount);
+                release(&h->overlay[i]);
+                opv[i] = pv[i];
+                opv[i].subImage.swapchain = h->overlay[i].handle;
+            }
+            glDisable(GL_BLEND);
+            oproj.layerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT;
+            oproj.space = h->space;
+            oproj.viewCount = proj.viewCount;
+            oproj.views = opv;
+            layers[layerCount++] = (const XrCompositionLayerBaseHeader *)&oproj;
         }
     }
 
@@ -1259,6 +1305,8 @@ JNIEXPORT void JNICALL JNI(nativeDestroy)(JNIEnv *env, jclass cls, jlong handle)
     eglDestroyContext(h->display, h->context);
     free(h->eye[0].images); free(h->eye[0].fbos);
     free(h->eye[1].images); free(h->eye[1].fbos);
+    free(h->overlay[0].images); free(h->overlay[0].fbos);
+    free(h->overlay[1].images); free(h->overlay[1].fbos);
     for (int i = 0; i < MAX_PANELS; i++) { free(h->panels[i].chain.images); free(h->panels[i].chain.fbos); }
     free(h);
 }
