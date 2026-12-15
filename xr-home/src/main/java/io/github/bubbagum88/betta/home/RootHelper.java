@@ -33,7 +33,11 @@ import java.nio.charset.StandardCharsets;
  * touch DISPLAY ACTION X Y DOWNTIME     one MotionEvent on DISPLAY
  * key DISPLAY KEYCODE                   key down + up on DISPLAY
  * text DISPLAY HEX                      UTF-8 text (hex-encoded), typed as key events
+ * get fan                               fan state, as the kernel prints it ("RPM: N")
+ * pair left|right                       Meta's pairing_ctl, 15 s window (Lineage: once the tool is in the image)
  * </pre>
+ * The last two serve Betta's Settings on LineageOS. They take no free text:
+ * each argument is checked against a fixed list before anything runs.
  */
 public final class RootHelper {
     private RootHelper() {}
@@ -119,6 +123,26 @@ public final class RootHelper {
                 boolean ok = true;
                 for (KeyEvent ev : events) ok &= injector.inject(KeyEvent.changeTimeRepeat(ev, SystemClock.uptimeMillis(), 0), display);
                 return ok ? "ok" : "err inject";
+            }
+            case "get": {
+                if (a.length != 2 || !a[1].equals("fan")) return "err bad get";
+                // The hwmon number varies from boot to boot, so look it up.
+                java.io.File[] dirs = new java.io.File("/sys/devices/oculus,fan/hwmon").listFiles();
+                if (dirs == null) return "err no fan";
+                for (java.io.File d : dirs) {
+                    java.io.File pwm = new java.io.File(d, "pwm1");
+                    if (d.getName().startsWith("hwmon") && pwm.canRead())
+                        return "ok " + new String(java.nio.file.Files.readAllBytes(pwm.toPath()),
+                                StandardCharsets.UTF_8).trim();
+                }
+                return "err no fan";
+            }
+            case "pair": {
+                if (a.length != 2 || !(a[1].equals("left") || a[1].equals("right"))) return "err bad pair";
+                Process p = new ProcessBuilder("pairing_ctl", "start", a[1].equals("left") ? "-l" : "-r",
+                        "0", "-t", "15").redirectErrorStream(true).start();
+                String text = new String(readAll(p), StandardCharsets.UTF_8);
+                return (p.waitFor() == 0 ? "ok " : "err ") + text.trim();
             }
             default:
                 return "err unknown command";
