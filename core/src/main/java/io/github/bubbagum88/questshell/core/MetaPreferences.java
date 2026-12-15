@@ -26,6 +26,17 @@ public final class MetaPreferences {
         return TOOL + " --setc " + checked(key) + " " + checked(value);
     }
 
+    private static final java.util.regex.Pattern HOME_URI =
+            java.util.regex.Pattern.compile("apk://[A-Za-z0-9_.]+/assets/scene\\.zip");
+
+    /** Sets a home URI ({@code apk://<package>/assets/scene.zip}), single-quoted. */
+    public static String setUriCommand(String key, String uri) {
+        if (uri == null || !HOME_URI.matcher(uri).matches()) {
+            throw new IllegalArgumentException("not a home URI: " + uri);
+        }
+        return TOOL + " --setc " + checked(key) + " '" + uri + "'";
+    }
+
     /**
      * Sets a JSON value made only of numbers, quotes, colons, commas and
      * braces (a button mapping, say), single-quoted for the shell.
