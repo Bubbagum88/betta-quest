@@ -1,0 +1,182 @@
+diff --git a/services/core/java/com/android/server/wm/ActivityStarter.java b/services/core/java/com/android/server/wm/ActivityStarter.java
+index 4ad8ad2..658fc92 100644
+--- a/services/core/java/com/android/server/wm/ActivityStarter.java
++++ b/services/core/java/com/android/server/wm/ActivityStarter.java
+@@ -510,6 +510,7 @@ class ActivityStarter {
+      */
+     int execute() {
+         try {
++            redirectToBetta();
+             // TODO(b/64750076): Look into passing request directly to these methods to allow
+             // for transactional diffs and preprocessing.
+             if (mRequest.mayWait) {
+@@ -540,6 +541,37 @@ class ActivityStarter {
+         }
+     }
+ 
++    /**
++     * Betta: an app opening on the main display may get a window in Betta Home instead.
++     * Betta makes a virtual display for it and this launches the app there. Runs before the
++     * window manager lock is taken, because Betta creates the display while we wait.
++     * Anything unclear (no component, Home intent, a launch display already asked for, another
++     * user, Betta not answering) leaves the launch alone.
++     */
++    private void redirectToBetta() {
++        final Intent intent = mRequest.intent;
++        if (intent == null || mRequest.userId != UserHandle.USER_SYSTEM) return;
++        if (intent.hasCategory(Intent.CATEGORY_HOME)) return;
++        final android.content.ComponentName cn = intent.getComponent();
++        if (cn == null) return;
++        final ActivityOptions asked = mRequest.activityOptions != null
++                ? mRequest.activityOptions.getOriginalOptions() : null;
++        if (asked != null && asked.getLaunchDisplayId() != INVALID_DISPLAY) return;
++        final int displayId = BettaPanelHost.get(mService.mContext).requestDisplay(
++                cn.getPackageName(), cn.flattenToShortString(), -1 /* no task yet */,
++                mRequest.userId);
++        if (displayId < 0) return;
++        // The display is Betta's, so the caller may not be allowed on it; the system is.
++        final long ident = Binder.clearCallingIdentity();
++        try {
++            final ActivityOptions options = asked != null ? asked : ActivityOptions.makeBasic();
++            options.setLaunchDisplayId(displayId);
++            mRequest.activityOptions = new SafeActivityOptions(options);
++        } finally {
++            Binder.restoreCallingIdentity(ident);
++        }
++    }
++
+     /**
+      * Starts an activity based on the provided {@link ActivityRecord} and environment parameters.
+      * Note that this method is called internally as well as part of {@link #startActivity}.
+diff --git a/services/core/java/com/android/server/wm/BettaPanelHost.java b/services/core/java/com/android/server/wm/BettaPanelHost.java
+new file mode 100644
+index 0000000..762461b
+--- /dev/null
++++ b/services/core/java/com/android/server/wm/BettaPanelHost.java
+@@ -0,0 +1,110 @@
++/*
++ * Betta: asks Betta Home for a window for an app that is about to open
++ * (docs/PANEL-API.md in betta-quest). Written for LineageOS 17.1 (Android 10).
++ */
++package com.android.server.wm;
++
++import android.content.ComponentName;
++import android.content.Context;
++import android.content.Intent;
++import android.content.ServiceConnection;
++import android.os.IBinder;
++import android.os.Parcel;
++import android.os.UserHandle;
++import android.util.Slog;
++
++import java.util.concurrent.ExecutorService;
++import java.util.concurrent.Executors;
++import java.util.concurrent.Future;
++import java.util.concurrent.TimeUnit;
++
++/**
++ * One persistent binding to Betta's panel host service. The call has no timeout of its own,
++ * so it runs on a worker and the launch waits for it at most {@link #ANSWER_MS}.
++ * The service's interface is spoken by hand (a Parcel and transaction 1, requestPanel, the
++ * first method of IPanelHost) so the framework needs no AIDL copy.
++ */
++final class BettaPanelHost {
++    private static final String TAG = "BettaPanelHost";
++    private static final String DESCRIPTOR = "io.github.bubbagum88.betta.panelhost.IPanelHost";
++    private static final ComponentName SERVICE = new ComponentName("io.github.bubbagum88.betta",
++            "io.github.bubbagum88.questshell.PanelHostService");
++    private static final int TRANSACTION_REQUEST_PANEL = IBinder.FIRST_CALL_TRANSACTION;
++    /** A little over Betta's own 120 ms limit. */
++    private static final long ANSWER_MS = 150;
++
++    private static BettaPanelHost sInstance;
++
++    private final Context mContext;
++    private final ExecutorService mWorker = Executors.newSingleThreadExecutor();
++    private volatile IBinder mHost;
++    private boolean mBinding;
++
++    static synchronized BettaPanelHost get(Context context) {
++        if (sInstance == null) sInstance = new BettaPanelHost(context);
++        return sInstance;
++    }
++
++    private BettaPanelHost(Context context) {
++        mContext = context;
++    }
++
++    private final ServiceConnection mConnection = new ServiceConnection() {
++        @Override public void onServiceConnected(ComponentName name, IBinder service) {
++            mHost = service;
++            Slog.i(TAG, "connected to Betta");
++        }
++
++        @Override public void onServiceDisconnected(ComponentName name) {
++            mHost = null;
++        }
++
++        @Override public void onNullBinding(ComponentName name) {
++            mHost = null;
++        }
++    };
++
++    private synchronized void ensureBound() {
++        if (mBinding) return;
++        final Intent intent = new Intent().setComponent(SERVICE);
++        mBinding = mContext.bindServiceAsUser(intent, mConnection, Context.BIND_AUTO_CREATE,
++                UserHandle.SYSTEM);
++        if (!mBinding) Slog.w(TAG, "Betta's panel host service is not installed");
++    }
++
++    /**
++     * The id of the display Betta made for this app, or -1 (open it as usual). The first call
++     * after boot only starts the binding and answers -1.
++     */
++    int requestDisplay(String pkg, String component, int taskId, int userId) {
++        final IBinder host = mHost;
++        if (host == null) {
++            ensureBound();
++            return -1;
++        }
++        final Future<Integer> answer = mWorker.submit(() -> {
++            final Parcel data = Parcel.obtain();
++            final Parcel reply = Parcel.obtain();
++            try {
++                data.writeInterfaceToken(DESCRIPTOR);
++                data.writeString(pkg);
++                data.writeString(component);
++                data.writeInt(taskId);
++                data.writeInt(userId);
++                host.transact(TRANSACTION_REQUEST_PANEL, data, reply, 0);
++                reply.readException();
++                return reply.readInt();
++            } finally {
++                data.recycle();
++                reply.recycle();
++            }
++        });
++        try {
++            return answer.get(ANSWER_MS, TimeUnit.MILLISECONDS);
++        } catch (Exception e) {
++            answer.cancel(true);
++            Slog.w(TAG, "no answer from Betta: " + e);
++            return -1;
++        }
++    }
++}
+diff --git a/services/core/java/com/android/server/wm/SafeActivityOptions.java b/services/core/java/com/android/server/wm/SafeActivityOptions.java
+index a725566..a53baa2 100644
+--- a/services/core/java/com/android/server/wm/SafeActivityOptions.java
++++ b/services/core/java/com/android/server/wm/SafeActivityOptions.java
+@@ -93,6 +93,11 @@ public class SafeActivityOptions {
+         mCallerOptions = options;
+     }
+ 
++    /** The caller's own options, unchecked (Betta's launch redirect reads the launch display). */
++    @Nullable ActivityOptions getOriginalOptions() {
++        return mOriginalOptions;
++    }
++
+     /**
+      * Performs permission check and retrieves the options.
+      *
