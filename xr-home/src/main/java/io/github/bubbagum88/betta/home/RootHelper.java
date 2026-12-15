@@ -41,6 +41,13 @@ import java.nio.charset.StandardCharsets;
  * rootaccess on|off                     adb-shell root, the flag the image's root service reads
  * get rootaccess                        "on" or "off"
  * pair left|right                       Meta's pairing_ctl, 30 s window (15 s was too short on the headset)
+ * setting get TABLE KEY                 an Android setting, only the keys in core's AndroidSettings
+ * setting put TABLE KEY VALUE           the same, value checked against that key's pattern
+ * wifi on|off, bluetooth on|off         svc wifi / svc bluetooth enable|disable
+ * theme day|night|auto                  cmd uimode night no|yes|auto
+ * adbwifi on|off                      adb over Wi-Fi: persist.adb.tcp.port and service.adb.tcp.port 5555 or empty, then restart adbd
+ * get adbwifi                           "on|off IP PORT" (IP is - when there is no Wi-Fi address)
+ * get wifi|bluetooth|theme              "on" or "off"; the theme as "day", "night" or "auto"
  * </pre>
  * The last two serve Betta's Settings on LineageOS. They take no free text:
  * each argument is checked against a fixed list before anything runs.
@@ -165,6 +172,32 @@ public final class RootHelper {
                     return "ok " + readFile("/sys/class/leds/red/brightness") + " "
                             + readFile("/sys/class/leds/green/brightness") + " "
                             + readFile("/sys/class/leds/blue/brightness");
+                if (a.length == 2 && (a[1].equals("wifi") || a[1].equals("bluetooth"))) {
+                    // Android keeps 0 for off; Wi-Fi's 2 and 3 are "turning on" and "enabled".
+                    Process p = new ProcessBuilder("settings", "get", "global", a[1].equals("wifi") ? "wifi_on" : "bluetooth_on")
+                            .redirectErrorStream(true).start();
+                    String v = new String(readAll(p), StandardCharsets.UTF_8).trim();
+                    return p.waitFor() != 0 ? "err " + v : "ok " + (v.isEmpty() || v.equals("0") || v.equals("null") ? "off" : "on");
+                }
+                if (a.length == 2 && a[1].equals("adbwifi")) {
+                    Process p = new ProcessBuilder("getprop", "persist.adb.tcp.port").redirectErrorStream(true).start();
+                    String port = new String(readAll(p), StandardCharsets.UTF_8).trim();
+                    String ip = "-";
+                    java.net.NetworkInterface wlan = java.net.NetworkInterface.getByName("wlan0");
+                    if (wlan != null) {
+                        for (java.net.InetAddress addr : java.util.Collections.list(wlan.getInetAddresses())) {
+                            if (addr instanceof java.net.Inet4Address) { ip = addr.getHostAddress(); break; }
+                        }
+                    }
+                    boolean on = port.matches("[0-9]+") && !port.equals("0");
+                    return "ok " + (on ? "on" : "off") + " " + ip + " " + (on ? port : "-");
+                }
+                if (a.length == 2 && a[1].equals("theme")) {
+                    Process p = new ProcessBuilder("cmd", "uimode", "night").redirectErrorStream(true).start();
+                    String v = new String(readAll(p), StandardCharsets.UTF_8).trim().toLowerCase();
+                    if (p.waitFor() != 0) return "err " + v;
+                    return "ok " + (v.endsWith("yes") ? "night" : v.endsWith("auto") ? "auto" : "day");
+                }
                 if (a.length != 2 || !a[1].equals("fan")) return "err bad get";
                 // The hwmon number varies from boot to boot, so look it up.
                 java.io.File[] dirs = new java.io.File("/sys/devices/oculus,fan/hwmon").listFiles();
@@ -183,6 +216,48 @@ public final class RootHelper {
                         "0", "-t", "30").redirectErrorStream(true).start();
                 String text = new String(readAll(p), StandardCharsets.UTF_8);
                 return (p.waitFor() == 0 ? "ok " : "err ") + text.trim();
+            }
+            case "setting": {
+                if (a.length < 4 || !(a[1].equals("get") || a[1].equals("put"))) return "err bad setting";
+                boolean put = a[1].equals("put");
+                if (put != (a.length == 5)) return "err bad setting";
+                String why = io.github.bubbagum88.questshell.core.AndroidSettings
+                        .check(a[2], a[3], put ? a[4] : null);
+                if (why != null) return "err " + why;
+                Process p = (put ? new ProcessBuilder("settings", "put", a[2], a[3], a[4])
+                        : new ProcessBuilder("settings", "get", a[2], a[3])).redirectErrorStream(true).start();
+                String text = new String(readAll(p), StandardCharsets.UTF_8).trim();
+                return (p.waitFor() == 0 ? "ok " : "err ") + text;
+            }
+            case "wifi":
+            case "bluetooth": {
+                if (a.length != 2 || !(a[1].equals("on") || a[1].equals("off"))) return "err bad " + a[0];
+                Process p = new ProcessBuilder("svc", a[0], a[1].equals("on") ? "enable" : "disable")
+                        .redirectErrorStream(true).start();
+                String text = new String(readAll(p), StandardCharsets.UTF_8).trim();
+                return (p.waitFor() == 0 ? "ok " : "err ") + text;
+            }
+            case "adbwifi": {
+                if (a.length != 2 || !(a[1].equals("on") || a[1].equals("off"))) return "err bad adbwifi";
+                String port = a[1].equals("on") ? "5555" : "";
+                // persist. survives a reboot; service. is what adbd reads now.
+                for (String key : new String[] {"persist.adb.tcp.port", "service.adb.tcp.port"}) {
+                    Process p = new ProcessBuilder("setprop", key, port).redirectErrorStream(true).start();
+                    String text = new String(readAll(p), StandardCharsets.UTF_8).trim();
+                    if (p.waitFor() != 0) return "err " + text;
+                }
+                // Restarting adbd drops a USB adb session for a few seconds.
+                Process p = new ProcessBuilder("setprop", "ctl.restart", "adbd").redirectErrorStream(true).start();
+                String text = new String(readAll(p), StandardCharsets.UTF_8).trim();
+                return (p.waitFor() == 0 ? "ok " : "err ") + text;
+            }
+            case "theme": {
+                if (a.length != 2) return "err bad theme";
+                String mode = a[1].equals("day") ? "no" : a[1].equals("night") ? "yes" : a[1].equals("auto") ? "auto" : null;
+                if (mode == null) return "err bad theme";
+                Process p = new ProcessBuilder("cmd", "uimode", "night", mode).redirectErrorStream(true).start();
+                String text = new String(readAll(p), StandardCharsets.UTF_8).trim();
+                return (p.waitFor() == 0 ? "ok " : "err ") + text;
             }
             default:
                 return "err unknown command";

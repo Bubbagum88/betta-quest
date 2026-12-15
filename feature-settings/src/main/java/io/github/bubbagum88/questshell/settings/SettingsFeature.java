@@ -60,6 +60,9 @@ public final class SettingsFeature implements ShellFeature {
      */
     static SettingsPages<SettingsSection> build(Context context) {
         SettingsPages<SettingsSection> pages = ownSections();
+        for (SettingCatalogue.Group group : SettingCatalogue.groups()) {
+            pages.add(group.page, group.id, group.title, new CatalogueSection(group), group.keywords);
+        }
         for (Tweak tweak : TweakCatalog.load(context)) {
             pages.add(tweak.page(), "qe-" + tweak.id, tweak.name, new TweakSection(tweak),
                     tweak.area, tweak.id, "questenhancer", "qe");
