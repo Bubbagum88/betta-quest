@@ -2,6 +2,7 @@ package io.github.bubbagum88.questshell.settings;
 
 import io.github.bubbagum88.questshell.core.AndroidSettings;
 import io.github.bubbagum88.questshell.core.Locales;
+import io.github.bubbagum88.questshell.core.TimeZones;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -66,6 +67,12 @@ final class SettingCatalogue {
         return out;
     }
 
+    private static Option[] zoneOptions() {
+        Option[] out = new Option[TimeZones.ALL.length];
+        for (int i = 0; i < out.length; i++) out[i] = new Option(TimeZones.ALL[i][0], TimeZones.ALL[i][1]);
+        return out;
+    }
+
     static List<Group> groups() {
         List<Group> groups = new ArrayList<>();
         groups.add(new Group("network", "wifi", "Wi-Fi", new String[] {"wifi", "wireless", "internet", "network"},
@@ -125,7 +132,8 @@ final class SettingCatalogue {
                 SettingItem.androidChoice("24_hour_format", "Clock", "", "system", "time_12_24", "12",
                         new Option("12-hour", "12"), new Option("24-hour", "24")),
                 SettingItem.androidToggle("auto_time", "Automatic time", "", "global", "auto_time", true),
-                SettingItem.androidToggle("auto_time_zone", "Automatic time zone", "", "global", "auto_time_zone", true)));
+                SettingItem.androidToggle("auto_time_zone", "Automatic time zone", "Turn this off to pick a zone below.", "global", "auto_time_zone", true),
+                SettingItem.helperChoice("time_zone", "Time zone", "Zones not in this list can be set in Android's Date & time page (Apps > Android settings).", "timezone", "UTC", zoneOptions())));
         groups.add(new Group("system", "developer", "Developer",
                 new String[] {"usb", "adb", "debugging", "developer"},
                 SettingItem.androidToggle("usb_debugging_toggle", "USB debugging",
