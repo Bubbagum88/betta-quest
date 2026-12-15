@@ -19,6 +19,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <android/log.h>
+#include "env.h"
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
 #include <GLES3/gl3.h>
@@ -97,6 +98,7 @@ typedef struct {
     EGLContext context;
     EGLSurface pbuffer;
     GLuint lineProgram, panelProgram, vbo;
+    Env *env;                // the room behind the panels; null draws a plain grid
     // Pointer
     int activeHand;
     int hitPanel;            // -1: the pointer is on no panel
@@ -433,6 +435,8 @@ static Home *home_create(JNIEnv *env, jobject activity) {
     CHECK(glReq(h->instance, h->system, &req));  // required before xrCreateSession
 
     if (!gl_setup(h)) goto fail;
+    h->env = env_create();
+    if (!h->env) LOGE("no environment; drawing the plain grid");
 
     XrGraphicsBindingOpenGLESAndroidKHR gb = {XR_TYPE_GRAPHICS_BINDING_OPENGL_ES_ANDROID_KHR};
     gb.display = h->display;
@@ -656,8 +660,8 @@ static int build_lines(Home *h, Vertex *out, int max, const XrPosef *aim, const 
                        XrVector3f hitPoint) {
     int n = 0;
     float floorY = h->stage ? 0.0f : -1.6f;
-    // A floor grid, 10 m square, every 50 cm.
-    for (int i = -10; i <= 10 && n + 4 <= max; i++) {
+    // A floor grid, 10 m square, every 50 cm: only when there is no environment.
+    for (int i = -10; i <= 10 && !h->env && n + 4 <= max; i++) {
         float k = i * 0.5f, a = i == 0 ? 0.6f : 0.25f;
         out[n++] = (Vertex){k, floorY, -5, 0.3f, 0.5f, 0.9f, a};
         out[n++] = (Vertex){k, floorY, 5, 0.3f, 0.5f, 0.9f, a};
@@ -837,6 +841,21 @@ static void frame(Home *h, const float *stMatrices) {
             mat_projection(p, views[i].fov, 0.05f, 100);
             mat_view(v, views[i].pose);
             mat_mul(mvp, p, v);
+            if (h->env) {
+                XrPosef rotOnly = views[i].pose;
+                rotOnly.position = (XrVector3f){0, 0, 0};
+                float vr[16], skyMvp[16];
+                mat_view(vr, rotOnly);
+                mat_mul(skyMvp, p, vr);
+                env_draw(h->env, skyMvp, mvp, h->stage ? 0.0f : -1.6f);
+                glEnable(GL_BLEND);
+                glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                glBindBuffer(GL_ARRAY_BUFFER, h->vbo);
+                glEnableVertexAttribArray(0);
+                glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void *)0);
+                glEnableVertexAttribArray(1);
+                glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void *)(3 * sizeof(float)));
+            }
             glUseProgram(h->lineProgram);
             glUniformMatrix4fv(glGetUniformLocation(h->lineProgram, "mvp"), 1, GL_FALSE, mvp);
             glDrawArrays(GL_LINES, 0, lineCount);
@@ -971,6 +990,7 @@ JNIEXPORT void JNICALL JNI(nativeDestroy)(JNIEnv *env, jclass cls, jlong handle)
     if (!h) return;
     for (int i = 0; i < MAX_PANELS; i++)
         if (h->panels[i].used) glDeleteTextures(1, &h->panels[i].texture);
+    env_destroy(h->env);
     xrDestroyInstance(h->instance);  // frees the session, spaces and swapchains
     eglMakeCurrent(h->display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     eglDestroySurface(h->display, h->pbuffer);
