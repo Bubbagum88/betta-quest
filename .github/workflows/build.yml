@@ -39,7 +39,7 @@ jobs:
             echo "BETTA_KEY_PASSWORD=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
           } >> "$GITHUB_ENV"
       - name: Test and build
-        run: gradle --no-daemon testDebugUnitTest :app:assembleDebug :xr-probe:assembleDebug
+        run: gradle --no-daemon testDebugUnitTest :app:assembleDebug :app:assembleRelease :xr-probe:assembleDebug
       # betta-r<run>-<short commit>.apk; the artifact has the same name.
       - name: Name the APK
         id: name
@@ -57,9 +57,23 @@ jobs:
           apksigner=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner
           "$apksigner" verify --print-certs "out/$name.apk" | grep -m1 "SHA-256" \
             || echo "::warning::Couldn't read the signing certificate"
+      # What goes into the LineageOS image: the RELEASE build (not debuggable),
+      # its privapp-permissions list and a manifest (tools/lineage-image.sh).
+      # The manifest is also printed as a notice, so it can be read without
+      # downloading the artifact.
+      - name: Lineage image files
+        run: |
+          apksigner_dir=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          rel=app/build/outputs/apk/release/app-release.apk
+          BUILD_TOOLS="$apksigner_dir" sh tools/lineage-image.sh "$rel" "out/${{ steps.name.outputs.name }}-lineage-image" | tee image-manifest.txt
+          # One notice with line breaks: GitHub shows at most 10 per step.
+          echo "::notice title=Lineage image manifest::$(sed ':a;N;$!ba;s/\n/%0A/g' image-manifest.txt)"
+          tar -C "out/${{ steps.name.outputs.name }}-lineage-image" -czf "out/${{ steps.name.outputs.name }}-lineage-image.tar.gz" .
+          rm -rf "out/${{ steps.name.outputs.name }}-lineage-image"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.name.outputs.name }}
           path: |
             out/*.apk
+            out/*.tar.gz
           if-no-files-found: error
