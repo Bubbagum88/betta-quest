@@ -39,6 +39,14 @@ public class HomeActivity extends Activity {
         renderer.start();
     }
 
+    /**
+     * Home is the HOME app: BACK must not finish it, or the system falls
+     * through to the next home (Trebuchet on Lineage) and Home's OpenXR
+     * session is torn down. The pointer's own Back (the panel) is separate.
+     */
+    @Override
+    public void onBackPressed() { }
+
     @Override
     protected void onDestroy() {
         if (renderer != null) renderer.stopAndJoin();
