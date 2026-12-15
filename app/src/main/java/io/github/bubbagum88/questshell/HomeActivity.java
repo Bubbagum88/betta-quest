@@ -24,7 +24,9 @@ public class HomeActivity extends Activity {
             // ui as the launcher too: its startActivity opens apps in
             // windows inside Home when it can (see LaunchContext).
             ShellScreen screen = new ShellScreen(ui, ui, Features.create());
-            screen.setRouter(BettaPanels.router(ui, ui));
+            java.util.function.Consumer<String> router = BettaPanels.router(ui, ui);
+            screen.setRouter(router);
+            ShellLinks.setRouter(router);   // the shell launch broadcast lands here
             // Reset view: there is no VrShell here to send the command to, so Home recenters itself.
             screen.setCommandSender(commands -> {
                 for (String command : commands) {
@@ -72,6 +74,7 @@ public class HomeActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        ShellLinks.setRouter(null);
         if (renderer != null) renderer.stopAndJoin();
         super.onDestroy();
     }
