@@ -68,7 +68,10 @@ typedef struct {
     XrInstance instance;
     XrSystemId system;
     XrSession session;
-    XrSpace space;          // STAGE if the runtime has it, else LOCAL
+    XrSpace space;          // LOCAL, moved to the head by recenter(); STAGE only if LOCAL fails
+    XrSpace base;           // LOCAL as the runtime made it, the reference recenter() offsets
+    XrSpace view;           // the head
+    bool wantRecenter;      // set when the session gains focus
     bool stage;
     XrSpace aim[HANDS];
     XrSpace grip[HANDS];     // where the controller is held, for drawing it
@@ -457,16 +460,24 @@ static Home *home_create(JNIEnv *env, jobject activity) {
     sci.systemId = h->system;
     CHECK(xrCreateSession(h->instance, &sci, &h->session));
 
-    // STAGE puts the floor at y = 0. Fall back to LOCAL (floor guessed).
+    // LOCAL first, with the floor a fixed eye height below the head: Monado
+    // on the Quest 1 has no floor, and its STAGE space put the user's eyes at
+    // floor level (isaac, 12-15). recenter() moves LOCAL to the head. STAGE
+    // is only the fallback.
     XrReferenceSpaceCreateInfo rs = {XR_TYPE_REFERENCE_SPACE_CREATE_INFO};
     rs.poseInReferenceSpace.orientation.w = 1;
-    rs.referenceSpaceType = XR_REFERENCE_SPACE_TYPE_STAGE;
-    h->stage = XR_SUCCEEDED(xrCreateReferenceSpace(h->session, &rs, &h->space));
-    if (!h->stage) {
-        rs.referenceSpaceType = XR_REFERENCE_SPACE_TYPE_LOCAL;
+    rs.referenceSpaceType = XR_REFERENCE_SPACE_TYPE_LOCAL;
+    if (XR_SUCCEEDED(xrCreateReferenceSpace(h->session, &rs, &h->base)) &&
+        XR_SUCCEEDED(xrCreateReferenceSpace(h->session, &rs, &h->space))) {
+        h->stage = false;
+    } else {
+        rs.referenceSpaceType = XR_REFERENCE_SPACE_TYPE_STAGE;
         CHECK(xrCreateReferenceSpace(h->session, &rs, &h->space));
+        h->stage = true;
     }
     LOGI("reference space %s", h->stage ? "STAGE" : "LOCAL");
+    rs.referenceSpaceType = XR_REFERENCE_SPACE_TYPE_VIEW;
+    if (XR_FAILED(xrCreateReferenceSpace(h->session, &rs, &h->view))) h->view = XR_NULL_HANDLE;
 
     if (!actions_setup(h)) { LOGE("actions"); goto fail; }
     hands_setup(h);
@@ -557,6 +568,33 @@ static void log_profiles(Home *h, const char *why) {
     }
 }
 
+// Puts the room's origin at the head's place and facing (position and yaw
+// only, so the floor stays level), so the user is at the centre looking at
+// the panel. Needs the LOCAL space; a no-op on STAGE.
+static void recenter(Home *h, XrTime time) {
+    if (h->stage || h->base == XR_NULL_HANDLE || h->view == XR_NULL_HANDLE) return;
+    XrSpaceLocation loc = {XR_TYPE_SPACE_LOCATION};
+    if (XR_FAILED(xrLocateSpace(h->view, h->base, time, &loc)) ||
+        !(loc.locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT) ||
+        !(loc.locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT)) {
+        LOGI("recenter: head pose not valid yet");
+        h->wantRecenter = true;  // try again next frame
+        return;
+    }
+    XrVector3f f = qrot(loc.pose.orientation, (XrVector3f){0, 0, -1});
+    float yaw = atan2f(-f.x, -f.z);
+    XrReferenceSpaceCreateInfo rs = {XR_TYPE_REFERENCE_SPACE_CREATE_INFO};
+    rs.referenceSpaceType = XR_REFERENCE_SPACE_TYPE_LOCAL;
+    rs.poseInReferenceSpace.position = loc.pose.position;
+    rs.poseInReferenceSpace.orientation = (XrQuaternionf){0, sinf(yaw / 2), 0, cosf(yaw / 2)};
+    XrSpace fresh;
+    if (XR_FAILED(xrCreateReferenceSpace(h->session, &rs, &fresh))) { LOGE("recenter: create space"); return; }
+    xrDestroySpace(h->space);
+    h->space = fresh;
+    LOGI("recenter: head at %.2f %.2f %.2f, yaw %.0f deg", loc.pose.position.x, loc.pose.position.y,
+         loc.pose.position.z, yaw * 57.29578f);
+}
+
 static void poll_events(Home *h) {
     XrEventDataBuffer ev = {XR_TYPE_EVENT_DATA_BUFFER};
     while (xrPollEvent(h->instance, &ev) == XR_SUCCESS) {
@@ -564,6 +602,7 @@ static void poll_events(Home *h) {
             const XrEventDataSessionStateChanged *s = (const void *)&ev;
             h->state = s->state;
             LOGI("session state %d", h->state);
+            if (h->state == XR_SESSION_STATE_FOCUSED) h->wantRecenter = true;
             if (h->state == XR_SESSION_STATE_FOCUSED) log_profiles(h, "focused");
             if (h->state == XR_SESSION_STATE_READY) {
                 XrSessionBeginInfo bi = {XR_TYPE_SESSION_BEGIN_INFO};
@@ -757,6 +796,8 @@ static void frame(Home *h, const float *stMatrices) {
     if (XR_FAILED(xrWaitFrame(h->session, &fwi, &fs))) return;
     XrFrameBeginInfo fbi = {XR_TYPE_FRAME_BEGIN_INFO};
     if (XR_FAILED(xrBeginFrame(h->session, &fbi))) return;
+
+    if (h->wantRecenter) { h->wantRecenter = false; recenter(h, fs.predictedDisplayTime); }
 
     // Input
     const XrActiveActionSet active = {h->actions, XR_NULL_PATH};
