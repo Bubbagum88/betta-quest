@@ -15,8 +15,8 @@ as of 2026-12-15. Nobody has built an image with it.
   the window manager lock is taken; it has to be, because Betta creates a
   virtual display while the framework waits, and creating a display needs that
   lock (calling under it would stall for the whole timeout).
-- `redirectToBetta()` leaves the launch alone unless: user 0, an explicit
-  component, not a Home intent, and no launch display already asked for.
+- `redirectToBetta()` leaves the launch alone unless: user 0, the intent resolves to an activity (implicit ones are resolved),
+  not a Home intent, and no launch display already asked for.
 - `BettaPanelHost` keeps one binding to Betta's `PanelHostService` and calls
   `requestPanel` on a worker, waiting 150 ms at most. The first launch after
   boot only starts the binding and opens as usual.
@@ -31,8 +31,8 @@ as of 2026-12-15. Nobody has built an image with it.
   empty window until the user closes it. Closing the window already ends the
   task, because Betta's display is made with destroy-content-on-removal; the
   framework needs no `onPanelClosed` listener for that.
-- Only intents with an explicit component are redirected (a task id does not
-  exist yet at this point, so -1 is sent).
+- The task id is always -1 (the task does not exist yet at this point), so
+  Betta's one-window-per-task rule never triggers from this hook.
 - The new display is private to Betta. Launching on it from the system relies
   on system_server holding `INTERNAL_SYSTEM_WINDOW`, which is how Android 10
   allows launches on displays the caller does not own. Untested.

@@ -1,5 +1,5 @@
 diff --git a/services/core/java/com/android/server/wm/ActivityStarter.java b/services/core/java/com/android/server/wm/ActivityStarter.java
-index 4ad8ad2..658fc92 100644
+index 4ad8ad2..da47af8 100644
 --- a/services/core/java/com/android/server/wm/ActivityStarter.java
 +++ b/services/core/java/com/android/server/wm/ActivityStarter.java
 @@ -510,6 +510,7 @@ class ActivityStarter {
@@ -10,7 +10,7 @@ index 4ad8ad2..658fc92 100644
              // TODO(b/64750076): Look into passing request directly to these methods to allow
              // for transactional diffs and preprocessing.
              if (mRequest.mayWait) {
-@@ -540,6 +541,37 @@ class ActivityStarter {
+@@ -540,6 +541,44 @@ class ActivityStarter {
          }
      }
  
@@ -18,15 +18,22 @@ index 4ad8ad2..658fc92 100644
 +     * Betta: an app opening on the main display may get a window in Betta Home instead.
 +     * Betta makes a virtual display for it and this launches the app there. Runs before the
 +     * window manager lock is taken, because Betta creates the display while we wait.
-+     * Anything unclear (no component, Home intent, a launch display already asked for, another
++     * Anything unclear (nothing resolves, Home intent, a launch display already asked for, another
 +     * user, Betta not answering) leaves the launch alone.
 +     */
 +    private void redirectToBetta() {
 +        final Intent intent = mRequest.intent;
 +        if (intent == null || mRequest.userId != UserHandle.USER_SYSTEM) return;
 +        if (intent.hasCategory(Intent.CATEGORY_HOME)) return;
-+        final android.content.ComponentName cn = intent.getComponent();
-+        if (cn == null) return;
++        // The app-visible rule is the same for every 2D activity, so an implicit intent is
++        // resolved to the activity that would run (docs/APP-COMPAT.md).
++        android.content.ComponentName cn = intent.getComponent();
++        if (cn == null) {
++            final android.content.pm.ResolveInfo ri = mSupervisor.resolveIntent(intent,
++                    mRequest.resolvedType, mRequest.userId, 0 /* flags */, Binder.getCallingUid());
++            if (ri == null || ri.activityInfo == null) return;
++            cn = ri.activityInfo.getComponentName();
++        }
 +        final ActivityOptions asked = mRequest.activityOptions != null
 +                ? mRequest.activityOptions.getOriginalOptions() : null;
 +        if (asked != null && asked.getLaunchDisplayId() != INVALID_DISPLAY) return;
