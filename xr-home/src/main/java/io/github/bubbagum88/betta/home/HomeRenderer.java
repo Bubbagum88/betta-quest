@@ -60,6 +60,10 @@ public final class HomeRenderer extends Thread {
                                      float x, float y, float z, float yaw);
     static native int nativePanelTexture(long handle, int index);
     static native void nativeRemovePanel(long handle, int index);
+    static native void nativeSetPanelPose(long handle, int index, float widthM, float x, float y,
+                                          float z, float yaw);
+    static native boolean nativeResizePanel(long handle, int index, int widthPx, int heightPx,
+                                            float widthM);
     static native int nativeMaxPanels();
     static native boolean nativeFrame(long handle, float[] stMatrices, float[] out);
     static native void nativeRequestExit(long handle);
@@ -75,6 +79,11 @@ public final class HomeRenderer extends Thread {
         PanelPresentation presentation;   // Betta's screen only
         Keyboard keyboard;                // the keyboard panel only
         String app;                       // app windows: the component shown
+        // Where the window sits: yaw (radians) and distance in the plane, height of its centre.
+        float yaw, dist, y, widthM;
+        Panel owner;                      // a control bar: the window it belongs to
+        Panel bar;                        // a window: its control bar
+        ControlBar barView;               // a control bar only
     }
 
     private final Activity activity;
@@ -142,6 +151,7 @@ public final class HomeRenderer extends Thread {
             DisplayManager dm = activity.getSystemService(DisplayManager.class);
             p.display = dm.createVirtualDisplay("BettaHomeApp" + p.index, APP_W, APP_H, DPI,
                     p.surface, FLAG_DESTROY_CONTENT_ON_REMOVAL);
+            addBar(p, intent.getComponent().getPackageName(), true);
             int displayId = p.display.getDisplay().getDisplayId();
             Log.i(TAG, "app window " + p.index + " on display " + displayId + ": " + component);
             root.launch(displayId, component, ok -> {
@@ -219,6 +229,10 @@ public final class HomeRenderer extends Thread {
         p.index = index;
         p.width = w;
         p.height = h;
+        p.widthM = widthM;
+        p.y = y;
+        p.yaw = yaw;
+        p.dist = (float) Math.hypot(x, z);
         p.texture = new SurfaceTexture(nativePanelTexture(handle, index));
         p.texture.setDefaultBufferSize(w, h);
         p.surface = new Surface(p.texture);
@@ -226,7 +240,126 @@ public final class HomeRenderer extends Thread {
         return p;
     }
 
+    /** Puts a window's control bar just under it, same yaw and distance, same width. */
+    private void placeBar(Panel w) {
+        Panel b = w.bar;
+        if (b == null) return;
+        float heightM = w.widthM * w.height / w.width;
+        float barH = w.widthM * ControlBar.H / w.width;
+        b.widthM = w.widthM;
+        b.y = w.y - heightM / 2f - barH / 2f - 0.02f;
+        b.yaw = w.yaw;
+        b.dist = w.dist;
+        place(b);
+    }
+
+    private void place(Panel p) {
+        nativeSetPanelPose(handle, p.index, p.widthM, (float) (-Math.sin(p.yaw) * p.dist), p.y,
+                (float) (-Math.cos(p.yaw) * p.dist), p.yaw);
+    }
+
+    /** Gives a window its control bar (render thread). */
+    private void addBar(Panel w, String title, boolean closable) {
+        Panel b = addPanel(w.width, ControlBar.H, w.widthM, 0, 0, -1, 0);
+        if (b == null) { Log.w(TAG, "no free panel for a control bar"); return; }
+        b.owner = w;
+        w.bar = b;
+        placeBar(w);
+        DisplayManager dm = activity.getSystemService(DisplayManager.class);
+        b.display = dm.createVirtualDisplay("BettaHomeBar" + b.index, w.width, ControlBar.H, DPI, b.surface, 0);
+        main.post(() -> {
+            b.barView = new ControlBar(activity, b.display.getDisplay(), title, closable,
+                    () -> glTasks.add(() -> closePanel(w)));
+            b.barView.show();
+        });
+    }
+
+    private static final class Drag {
+        Panel window;
+        boolean resize;
+        float hitYaw0, hitY0, yaw0, y0, widthM0;
+        int w0, h0;
+        float scale = 1f;
+    }
+    /** Render thread only: the move or resize under way. */
+    private Drag drag;
+
+    private static float hitYaw(float x, float z) { return (float) Math.atan2(-x, -z); }
+
+    private static float wrap(float a) {
+        while (a > Math.PI) a -= 2 * Math.PI;
+        while (a < -Math.PI) a += 2 * Math.PI;
+        return a;
+    }
+
+    /** Grab on a control bar: close is a touch, the middle moves, the grip resizes. */
+    private boolean startDrag(Panel bar, float xPx, float[] out) {
+        Panel w = bar.owner;
+        if (w == null || xPx < ControlBar.CLOSE_W) return false;
+        Drag d = new Drag();
+        d.window = w;
+        d.resize = xPx > bar.width - ControlBar.GRIP_W;
+        d.hitYaw0 = hitYaw(out[5], out[7]);
+        d.hitY0 = out[6];
+        d.yaw0 = w.yaw;
+        d.y0 = w.y;
+        d.widthM0 = w.widthM;
+        d.w0 = w.width;
+        d.h0 = w.height;
+        drag = d;
+        return true;
+    }
+
+    private void updateDrag(float[] out) {
+        Drag d = drag;
+        Panel w = d.window;
+        float hy = hitYaw(out[5], out[7]);
+        if (!d.resize) {
+            w.yaw = d.yaw0 + wrap(hy - d.hitYaw0);
+            w.y = Math.max(0.3f, Math.min(2.6f, d.y0 + (out[6] - d.hitY0)));
+            place(w);
+        } else {
+            // Dragging the grip out widens the window on both sides of its centre.
+            float widthDeg0 = PanelGeometry.degrees(d.w0, PPD);
+            float grownDeg = (float) Math.toDegrees(-wrap(hy - d.hitYaw0)) * 2f;
+            float scale = (widthDeg0 + grownDeg) / widthDeg0;
+            int[] lim = PanelGeometry.resizeLimits(null);
+            float lo = Math.max(lim[0] / (float) d.w0, lim[2] / (float) d.h0);
+            float hi = Math.min(lim[1] / (float) d.w0, lim[3] / (float) d.h0);
+            d.scale = Math.max(lo, Math.min(hi, scale));
+            w.widthM = d.widthM0 * d.scale;   // the quad scales now; the pixels follow on release
+            place(w);
+        }
+        placeBar(w);
+    }
+
+    /** Release: a resize becomes real pixels (and a sharp window again). */
+    private void endDrag() {
+        Drag d = drag;
+        drag = null;
+        if (d == null || !d.resize || Math.abs(d.scale - 1f) < 0.01f) return;
+        Panel w = d.window;
+        int nw = Math.round(d.w0 * d.scale), nh = Math.round(d.h0 * d.scale);
+        if (!nativeResizePanel(handle, w.index, nw, nh, w.widthM)) return;
+        w.width = nw;
+        w.height = nh;
+        w.texture.setDefaultBufferSize(nw, nh);
+        if (w.display != null) w.display.resize(nw, nh, DPI);
+        // The bar is as wide as the window.
+        Panel b = w.bar;
+        if (b != null && nativeResizePanel(handle, b.index, nw, ControlBar.H, w.widthM)) {
+            b.width = nw;
+            b.texture.setDefaultBufferSize(nw, ControlBar.H);
+            if (b.display != null) b.display.resize(nw, ControlBar.H, DPI);
+        }
+        placeBar(w);
+        Log.i(TAG, "window " + w.index + " resized to " + nw + "x" + nh + " px");
+    }
+
     private void closePanel(Panel p) {
+        if (p.bar != null) { Panel b = p.bar; p.bar = null; closePanel(b); }
+        if (p.owner != null) p.owner.bar = null;
+        if (drag != null && (drag.window == p || drag.window == p.owner)) drag = null;
         panels[p.index] = null;
         if (lastApp == p) lastApp = null;
         nativeRemovePanel(handle, p.index);
@@ -237,6 +370,7 @@ public final class HomeRenderer extends Thread {
                 p.presentation.destroyContent();
             }
             if (p.keyboard != null) p.keyboard.dismiss();
+            if (p.barView != null) p.barView.dismiss();
             if (display != null) display.release();
             p.surface.release();
         });
@@ -279,6 +413,7 @@ public final class HomeRenderer extends Thread {
         DisplayManager dm = activity.getSystemService(DisplayManager.class);
         // Flags 0: a private display that shows only this app's own windows.
         home.display = dm.createVirtualDisplay("BettaHomePanel", MAIN_W, MAIN_H, DPI, home.surface, 0);
+        addBar(home, "Betta", false);
         main.post(() -> {
             home.presentation = new PanelPresentation(activity, home.display.getDisplay(), content,
                     () -> { if (handle != 0) nativeRequestExit(handle); }, this::openAppWindow,
@@ -293,7 +428,7 @@ public final class HomeRenderer extends Thread {
         float[] st = new float[16 * max];
         float[] identity = new float[16];
         android.opengl.Matrix.setIdentityM(identity, 0);
-        float[] out = new float[5];
+        float[] out = new float[8];
         int downPanel = -1;
         long downTime = 0;
         boolean exitAsked = false;
@@ -317,7 +452,19 @@ public final class HomeRenderer extends Thread {
             // A press stays with the panel it started on.
             int target = downPanel >= 0 ? downPanel : hit;
             Panel p = target >= 0 ? panels[target] : null;
-            if (p != null) {
+            // Moving or resizing a window by its control bar.
+            boolean consumed = false;
+            if (drag != null) {
+                consumed = true;
+                Panel on = hit >= 0 ? panels[hit] : null;
+                if (down && on != null && (on == drag.window || on.owner == drag.window)) updateDrag(out);
+                else endDrag();
+            } else if (down && downPanel < 0 && hit >= 0 && panels[hit] != null
+                    && panels[hit].owner != null
+                    && startDrag(panels[hit], out[1] * panels[hit].width, out)) {
+                consumed = true;
+            }
+            if (!consumed && p != null) {
                 float x = out[1] * p.width, y = out[2] * p.height;
                 int action = -1;
                 if (down && downPanel < 0) {
@@ -352,6 +499,7 @@ public final class HomeRenderer extends Thread {
         main.post(() -> {
             if (p.presentation != null) p.presentation.dispatchTouch(ev);
             else if (p.keyboard != null) p.keyboard.dispatchTouch(ev);
+            else if (p.barView != null) p.barView.dispatchTouch(ev);
             ev.recycle();
         });
     }
