@@ -352,7 +352,7 @@ static bool actions_setup(Home *h) {
         sb.suggestedBindings = all;
         sb.countSuggestedBindings = count;
         XrResult r = xrSuggestInteractionProfileBindings(h->instance, &sb);
-        LOGI("bindings %s: %d", profiles[p].profile, r);
+        LOGI("bindings %s: xrSuggestInteractionProfileBindings result %d (0 is accepted)", profiles[p].profile, r);
     }
 
     for (int hand = 0; hand < HANDS; hand++) {
@@ -531,6 +531,22 @@ static bool hand_aim(Home *h, int hand, XrTime time, XrPosef *aim, bool *pinch, 
 
 // ---- per frame ----------------------------------------------------------
 
+// Logs the interaction profile the runtime picked for each hand (empty
+// name: none bound). Called once the session is focused and whenever the
+// runtime says the profile changed.
+static void log_profiles(Home *h, const char *why) {
+    for (int hand = 0; hand < HANDS; hand++) {
+        XrInteractionProfileState ps = {XR_TYPE_INTERACTION_PROFILE_STATE};
+        XrResult r = xrGetCurrentInteractionProfile(h->session, h->handPath[hand], &ps);
+        char name[XR_MAX_PATH_LENGTH] = "";
+        uint32_t n = 0;
+        if (XR_SUCCEEDED(r) && ps.interactionProfile != XR_NULL_PATH)
+            xrPathToString(h->instance, ps.interactionProfile, sizeof name, &n, name);
+        LOGI("interaction profile (%s) %s: result %d, '%s'", why,
+             hand == HAND_LEFT ? "left" : "right", r, name);
+    }
+}
+
 static void poll_events(Home *h) {
     XrEventDataBuffer ev = {XR_TYPE_EVENT_DATA_BUFFER};
     while (xrPollEvent(h->instance, &ev) == XR_SUCCESS) {
@@ -538,6 +554,7 @@ static void poll_events(Home *h) {
             const XrEventDataSessionStateChanged *s = (const void *)&ev;
             h->state = s->state;
             LOGI("session state %d", h->state);
+            if (h->state == XR_SESSION_STATE_FOCUSED) log_profiles(h, "focused");
             if (h->state == XR_SESSION_STATE_READY) {
                 XrSessionBeginInfo bi = {XR_TYPE_SESSION_BEGIN_INFO};
                 bi.primaryViewConfigurationType = XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO;
@@ -549,6 +566,8 @@ static void poll_events(Home *h) {
                        h->state == XR_SESSION_STATE_LOSS_PENDING) {
                 h->quit = true;
             }
+        } else if (ev.type == XR_TYPE_EVENT_DATA_INTERACTION_PROFILE_CHANGED) {
+            log_profiles(h, "changed");
         } else if (ev.type == XR_TYPE_EVENT_DATA_INSTANCE_LOSS_PENDING) {
             h->quit = true;
         }
