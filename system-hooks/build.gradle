@@ -1,0 +1,50 @@
+// Betta's system_server hooks: an LSPosed module (scope "system"), installed
+// and enabled on a rooted Quest 1 with Magisk + Zygisk + LSPosed/Vector. It
+// lets Betta's build take the com.oculus.systemux slot WITHOUT the betta_system
+// Magisk mount, by (1) making VrShell trust Betta's panels and (2) letting a
+// Betta-signed APK install over Meta's system SystemUX. See README.md.
+//
+// This is an experimental route on its own branch; not a release build.
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'io.github.bubbagum88.betta.systemhooks'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'io.github.bubbagum88.betta.systemhooks'
+        minSdk 29
+        targetSdk 29          // the Quest 1 is Android 10
+        versionCode 1
+        versionName '0.1'
+    }
+    // The same fixed key as the app, so a CI build installs over the last one
+    // (magisk/README.md explains the key). LSPosed identifies a module by its
+    // package, not its signature, so the key only matters for in-place updates.
+    signingConfigs {
+        debug {
+            def ks = System.getenv('BETTA_KEYSTORE')
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('BETTA_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('BETTA_KEY_ALIAS')
+                keyPassword System.getenv('BETTA_KEY_PASSWORD')
+            } else {
+                storeFile file('../app/betta-debug.keystore')
+                storePassword 'android'
+                keyAlias 'androiddebugkey'
+                keyPassword 'android'
+            }
+        }
+    }
+    buildTypes {
+        debug   { signingConfig signingConfigs.debug }
+        release { signingConfig signingConfigs.debug }
+    }
+    lint {
+        disable 'ExpiredTargetSdkVersion'
+    }
+}
+
+dependencies {
+    compileOnly project(':xposed-api')
+}
