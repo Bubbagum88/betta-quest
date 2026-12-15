@@ -19,4 +19,6 @@ android {
 dependencies {
     // Khronos's open-source OpenXR loader (Apache 2.0), as in xr-probe.
     implementation 'org.khronos.openxr:openxr_loader_for_android:1.1.65'
+    // Panel geometry (spec 47): pixels per degree, resize limits.
+    implementation project(':core')
 }

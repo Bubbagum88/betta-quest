@@ -13,6 +13,8 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.Surface;
 
+import io.github.bubbagum88.questshell.core.PanelGeometry;
+
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
@@ -29,7 +31,29 @@ public final class HomeRenderer extends Thread {
     /** VIRTUAL_DISPLAY_FLAG_DESTROY_CONTENT_ON_REMOVAL (hidden): close the app with its window. */
     private static final int FLAG_DESTROY_CONTENT_ON_REMOVAL = 1 << 8;
 
+    /** Metres from the user to Betta's screen, the keyboard and app windows. */
+    static final float MAIN_DIST = 1.8f, KEYBOARD_DIST = 1.5f, APP_DIST = 1.9f;
+    /** Gap between neighbouring windows, degrees. */
+    static final float GAP_DEG = 4f;
+
     static { System.loadLibrary("bettahome"); }
+
+    /** Pixels per degree (spec 47): ro.ovr.displaydensity, else 16. Read once. */
+    static final int PPD = PanelGeometry.ppdFromProperty(systemProperty("ro.ovr.displaydensity"));
+
+    private static String systemProperty(String key) {
+        try {
+            Class<?> c = Class.forName("android.os.SystemProperties");
+            return (String) c.getMethod("get", String.class).invoke(null, key);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return null;   // hidden API refused: the default applies
+        }
+    }
+
+    /** Size in metres of a window of widthPx at distance: it covers widthPx / PPD degrees. */
+    static float widthM(int widthPx, float distanceM) {
+        return PanelGeometry.flatWidthM(widthPx, PPD, distanceM);
+    }
 
     static native long nativeCreate(Activity activity);
     static native int nativeAddPanel(long handle, int widthPx, int heightPx, float widthM,
@@ -66,6 +90,9 @@ public final class HomeRenderer extends Thread {
     private Panel keyboardPanel;
     /** The app window last pointed into: where the Keyboard button types. */
     private volatile Panel lastApp;
+    /** Render thread only: app windows opened so far, and each side's outer edge in degrees. */
+    private int appCount;
+    private final float[] edgeDeg = new float[2];
 
     public HomeRenderer(Activity activity, PanelContent.Factory content) {
         super("BettaHomeRender");
@@ -91,13 +118,21 @@ public final class HomeRenderer extends Thread {
         if (!root.ensureStarted()) return false;
         String component = intent.getComponent().flattenToShortString();
         glTasks.add(() -> {
-            int count = 0;
-            for (Panel p : panels) if (p != null && p.app != null) count++;
-            // App windows around the user: right, left, further right, further left...
-            int side = count % 2 == 0 ? -1 : 1;
-            float yaw = side * (float) Math.toRadians(40 + 35 * (count / 2));
-            float r = 1.9f;
-            Panel p = addPanel(APP_W, APP_H, 1.3f, (float) (-Math.sin(yaw) * r), 1.4f,
+            // App windows go outwards from Betta's screen, side by side with a
+            // gap: right, left, further right... (spec 47 section 2). The edge
+            // of each side is the angle where the next window starts.
+            boolean any = false;
+            for (Panel q : panels) if (q != null && q.app != null) any = true;
+            if (!any) { appCount = 0; edgeDeg[0] = edgeDeg[1] = 0f; }
+            int side = (appCount++ % 2 == 0) ? -1 : 1;
+            float widthDeg = PanelGeometry.degrees(APP_W, PPD);
+            if (edgeDeg[0] == 0f) { edgeDeg[0] = edgeDeg[1] = PanelGeometry.degrees(MAIN_W, PPD) / 2f; }
+            int s = side < 0 ? 0 : 1;
+            float centreDeg = edgeDeg[s] + GAP_DEG + widthDeg / 2f;
+            edgeDeg[s] = centreDeg + widthDeg / 2f;
+            float yaw = side * (float) Math.toRadians(centreDeg);
+            float r = APP_DIST;
+            Panel p = addPanel(APP_W, APP_H, widthM(APP_W, r), (float) (-Math.sin(yaw) * r), 1.4f,
                     (float) (-Math.cos(yaw) * r), yaw);
             if (p == null) {
                 main.post(() -> activity.startActivity(intent));
@@ -129,7 +164,7 @@ public final class HomeRenderer extends Thread {
             if (handle == 0) return;
             Panel k = keyboardPanel;
             if (k == null) {
-                k = addPanel(Keyboard.W, Keyboard.H, 1.0f, 0, 0.62f, -1.5f, 0);
+                k = addPanel(Keyboard.W, Keyboard.H, widthM(Keyboard.W, KEYBOARD_DIST), 0, 0.62f, -KEYBOARD_DIST, 0);
                 if (k == null) { Log.w(TAG, "no free panel for the keyboard"); return; }
                 keyboardPanel = k;
                 DisplayManager dm = activity.getSystemService(DisplayManager.class);
@@ -232,7 +267,8 @@ public final class HomeRenderer extends Thread {
         }
         int max = nativeMaxPanels();
         panels = new Panel[max];
-        Panel home = addPanel(MAIN_W, MAIN_H, 1.6f, 0, 1.4f, -1.8f, 0);
+        Panel home = addPanel(MAIN_W, MAIN_H, widthM(MAIN_W, MAIN_DIST), 0, 1.4f, -MAIN_DIST, 0);
+        Log.i(TAG, "panel model: " + PPD + " px per degree, Betta's screen " + PanelGeometry.degrees(MAIN_W, PPD) + " degrees wide");
         if (home == null) {
             Log.e(TAG, "no panel for Betta's screen");
             nativeDestroy(handle);
