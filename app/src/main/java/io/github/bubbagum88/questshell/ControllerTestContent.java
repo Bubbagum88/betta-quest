@@ -30,10 +30,12 @@ final class ControllerTestContent implements PanelContent {
     static final String EXTRA = "controller_test";
     private static final String TAG = "ControllerTest";
     private static final String SHM = "/dev/q1track/poses";
+    // Monado's once-a-second frame timing (3 text lines); absent on older builds.
+    private static final String FRAMES = "/dev/q1track/frametimes";
 
     private final Activity activity;
     private final LinearLayout root;
-    private final TextView prompt, live, list;
+    private final TextView prompt, live, list, perf;
     private final MappingSession session = MappingSession.standard();
     private final Handler ui = new Handler(Looper.getMainLooper());
     private HandlerThread thread;
@@ -51,11 +53,13 @@ final class ControllerTestContent implements PanelContent {
         prompt = text(ui, 40, Color.WHITE);
         live = text(ui, 22, Color.rgb(160, 210, 255));
         list = text(ui, 20, Color.LTGRAY);
+        perf = text(ui, 18, Color.rgb(150, 230, 170));
         root.addView(text(ui, 26, Color.rgb(120, 160, 255)));
         ((TextView) root.getChildAt(0)).setText("Controller test");
         root.addView(prompt);
         root.addView(live);
         root.addView(list);
+        root.addView(perf);
         render();
     }
 
@@ -91,7 +95,10 @@ final class ControllerTestContent implements PanelContent {
         try (RandomAccessFile f = new RandomAccessFile(SHM, "r")) {
             Log.i(TAG, "reading " + SHM + " (" + f.length() + " bytes)");
             long lastUpdate = -1;
+            long nextPerf = 0;
             while (running) {
+                long now = android.os.SystemClock.elapsedRealtime();
+                if (now >= nextPerf) { nextPerf = now + 1000; readFrames(); }
                 f.seek(0);
                 f.readFully(a);
                 f.seek(0);
@@ -109,6 +116,19 @@ final class ControllerTestContent implements PanelContent {
             final String msg = "Cannot read " + SHM + "\n" + e;
             ui.post(() -> prompt.setText(msg));
         }
+    }
+
+    private void readFrames() {
+        String text;
+        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(FRAMES))) {
+            StringBuilder b = new StringBuilder();
+            for (String line; (line = r.readLine()) != null; ) b.append(line).append('\n');
+            text = b.toString().trim();
+        } catch (Exception e) {
+            text = "frame timing: not available (" + FRAMES + ")";
+        }
+        final String shown = text;
+        ui.post(() -> perf.setText(shown));
     }
 
     private void handle(TrackState s) {
