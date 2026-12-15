@@ -19,6 +19,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <android/log.h>
+#include "env.h"
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
 #include <GLES3/gl3.h>
@@ -44,7 +45,7 @@
 
 // Panels: Betta's screen (index 0) and app windows. Java owns their
 // surfaces and decides their sizes and places.
-#define MAX_PANELS 8
+#define MAX_PANELS 16
 
 enum { HAND_LEFT, HAND_RIGHT, HANDS };
 
@@ -68,9 +69,14 @@ typedef struct {
     XrInstance instance;
     XrSystemId system;
     XrSession session;
-    XrSpace space;          // STAGE if the runtime has it, else LOCAL
+    XrSpace space;          // LOCAL, moved to the head by recenter(); STAGE only if LOCAL fails
+    XrSpace base;           // LOCAL as the runtime made it, the reference recenter() offsets
+    XrSpace view;           // the head
+    bool wantRecenter;      // set when the session gains focus
     bool stage;
     XrSpace aim[HANDS];
+    XrSpace grip[HANDS];     // where the controller is held, for drawing it
+    XrAction gripAction;
     XrActionSet actions;
     XrAction aimAction, selectAction, backAction;
     XrPath handPath[HANDS];
@@ -97,12 +103,14 @@ typedef struct {
     EGLContext context;
     EGLSurface pbuffer;
     GLuint lineProgram, panelProgram, vbo;
+    Env *env;                // the room behind the panels; null draws a plain grid
     // Pointer
     int activeHand;
     int hitPanel;            // -1: the pointer is on no panel
     bool pressed;
     bool back;               // B or Y went down this frame
     float u, v;
+    XrVector3f hitPoint;     // where the pointer meets the panel, in the app space
 } Home;
 
 // ---- small maths --------------------------------------------------------
@@ -309,6 +317,9 @@ static bool actions_setup(Home *h) {
     strcpy(ai.actionName, "aim");
     strcpy(ai.localizedActionName, "Aim");
     if (XR_FAILED(xrCreateAction(h->actions, &ai, &h->aimAction))) return false;
+    strcpy(ai.actionName, "grip");
+    strcpy(ai.localizedActionName, "Grip pose");
+    if (XR_FAILED(xrCreateAction(h->actions, &ai, &h->gripAction))) return false;
     ai.actionType = XR_ACTION_TYPE_BOOLEAN_INPUT;
     strcpy(ai.actionName, "select");
     strcpy(ai.localizedActionName, "Select");
@@ -323,7 +334,7 @@ static bool actions_setup(Home *h) {
         {"/interaction_profiles/khr/simple_controller", "select/click"},
     };
     for (size_t p = 0; p < sizeof profiles / sizeof *profiles; p++) {
-        XrActionSuggestedBinding b[4];
+        XrActionSuggestedBinding b[6];
         char path[128];
         for (int hand = 0; hand < HANDS; hand++) {
             const char *side = hand == HAND_LEFT ? "left" : "right";
@@ -333,13 +344,16 @@ static bool actions_setup(Home *h) {
             snprintf(path, sizeof path, "/user/hand/%s/input/%s", side, profiles[p].select);
             b[hand * 2 + 1].action = h->selectAction;
             xrStringToPath(h->instance, path, &b[hand * 2 + 1].binding);
+            snprintf(path, sizeof path, "/user/hand/%s/input/grip/pose", side);
+            b[4 + hand].action = h->gripAction;
+            xrStringToPath(h->instance, path, &b[4 + hand].binding);
         }
         XrInteractionProfileSuggestedBinding sb = {XR_TYPE_INTERACTION_PROFILE_SUGGESTED_BINDING};
         xrStringToPath(h->instance, profiles[p].profile, &sb.interactionProfile);
         // Back: B (right) and Y (left) on Touch; the simple profile's menu button.
-        XrActionSuggestedBinding all[6];
+        XrActionSuggestedBinding all[8];
         memcpy(all, b, sizeof b);
-        uint32_t count = 4;
+        uint32_t count = 6;
         if (p == 0) {
             all[count].action = h->backAction;
             xrStringToPath(h->instance, "/user/hand/right/input/b/click", &all[count++].binding);
@@ -361,6 +375,8 @@ static bool actions_setup(Home *h) {
         asi.subactionPath = h->handPath[hand];
         asi.poseInActionSpace.orientation.w = 1;
         if (XR_FAILED(xrCreateActionSpace(h->session, &asi, &h->aim[hand]))) return false;
+        asi.action = h->gripAction;
+        if (XR_FAILED(xrCreateActionSpace(h->session, &asi, &h->grip[hand]))) return false;
     }
     XrSessionActionSetsAttachInfo at = {XR_TYPE_SESSION_ACTION_SETS_ATTACH_INFO};
     at.countActionSets = 1;
@@ -433,6 +449,8 @@ static Home *home_create(JNIEnv *env, jobject activity) {
     CHECK(glReq(h->instance, h->system, &req));  // required before xrCreateSession
 
     if (!gl_setup(h)) goto fail;
+    h->env = env_create();
+    if (!h->env) LOGE("no environment; drawing the plain grid");
 
     XrGraphicsBindingOpenGLESAndroidKHR gb = {XR_TYPE_GRAPHICS_BINDING_OPENGL_ES_ANDROID_KHR};
     gb.display = h->display;
@@ -447,16 +465,24 @@ static Home *home_create(JNIEnv *env, jobject activity) {
     sci.systemId = h->system;
     CHECK(xrCreateSession(h->instance, &sci, &h->session));
 
-    // STAGE puts the floor at y = 0. Fall back to LOCAL (floor guessed).
+    // LOCAL first, with the floor a fixed eye height below the head: Monado
+    // on the Quest 1 has no floor, and its STAGE space put the user's eyes at
+    // floor level (isaac, 12-15). recenter() moves LOCAL to the head. STAGE
+    // is only the fallback.
     XrReferenceSpaceCreateInfo rs = {XR_TYPE_REFERENCE_SPACE_CREATE_INFO};
     rs.poseInReferenceSpace.orientation.w = 1;
-    rs.referenceSpaceType = XR_REFERENCE_SPACE_TYPE_STAGE;
-    h->stage = XR_SUCCEEDED(xrCreateReferenceSpace(h->session, &rs, &h->space));
-    if (!h->stage) {
-        rs.referenceSpaceType = XR_REFERENCE_SPACE_TYPE_LOCAL;
+    rs.referenceSpaceType = XR_REFERENCE_SPACE_TYPE_LOCAL;
+    if (XR_SUCCEEDED(xrCreateReferenceSpace(h->session, &rs, &h->base)) &&
+        XR_SUCCEEDED(xrCreateReferenceSpace(h->session, &rs, &h->space))) {
+        h->stage = false;
+    } else {
+        rs.referenceSpaceType = XR_REFERENCE_SPACE_TYPE_STAGE;
         CHECK(xrCreateReferenceSpace(h->session, &rs, &h->space));
+        h->stage = true;
     }
     LOGI("reference space %s", h->stage ? "STAGE" : "LOCAL");
+    rs.referenceSpaceType = XR_REFERENCE_SPACE_TYPE_VIEW;
+    if (XR_FAILED(xrCreateReferenceSpace(h->session, &rs, &h->view))) h->view = XR_NULL_HANDLE;
 
     if (!actions_setup(h)) { LOGE("actions"); goto fail; }
     hands_setup(h);
@@ -547,6 +573,33 @@ static void log_profiles(Home *h, const char *why) {
     }
 }
 
+// Puts the room's origin at the head's place and facing (position and yaw
+// only, so the floor stays level), so the user is at the centre looking at
+// the panel. Needs the LOCAL space; a no-op on STAGE.
+static void recenter(Home *h, XrTime time) {
+    if (h->stage || h->base == XR_NULL_HANDLE || h->view == XR_NULL_HANDLE) return;
+    XrSpaceLocation loc = {XR_TYPE_SPACE_LOCATION};
+    if (XR_FAILED(xrLocateSpace(h->view, h->base, time, &loc)) ||
+        !(loc.locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT) ||
+        !(loc.locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT)) {
+        LOGI("recenter: head pose not valid yet");
+        h->wantRecenter = true;  // try again next frame
+        return;
+    }
+    XrVector3f f = qrot(loc.pose.orientation, (XrVector3f){0, 0, -1});
+    float yaw = atan2f(-f.x, -f.z);
+    XrReferenceSpaceCreateInfo rs = {XR_TYPE_REFERENCE_SPACE_CREATE_INFO};
+    rs.referenceSpaceType = XR_REFERENCE_SPACE_TYPE_LOCAL;
+    rs.poseInReferenceSpace.position = loc.pose.position;
+    rs.poseInReferenceSpace.orientation = (XrQuaternionf){0, sinf(yaw / 2), 0, cosf(yaw / 2)};
+    XrSpace fresh;
+    if (XR_FAILED(xrCreateReferenceSpace(h->session, &rs, &fresh))) { LOGE("recenter: create space"); return; }
+    xrDestroySpace(h->space);
+    h->space = fresh;
+    LOGI("recenter: head at %.2f %.2f %.2f, yaw %.0f deg", loc.pose.position.x, loc.pose.position.y,
+         loc.pose.position.z, yaw * 57.29578f);
+}
+
 static void poll_events(Home *h) {
     XrEventDataBuffer ev = {XR_TYPE_EVENT_DATA_BUFFER};
     while (xrPollEvent(h->instance, &ev) == XR_SUCCESS) {
@@ -554,6 +607,7 @@ static void poll_events(Home *h) {
             const XrEventDataSessionStateChanged *s = (const void *)&ev;
             h->state = s->state;
             LOGI("session state %d", h->state);
+            if (h->state == XR_SESSION_STATE_FOCUSED) h->wantRecenter = true;
             if (h->state == XR_SESSION_STATE_FOCUSED) log_profiles(h, "focused");
             if (h->state == XR_SESSION_STATE_READY) {
                 XrSessionBeginInfo bi = {XR_TYPE_SESSION_BEGIN_INFO};
@@ -652,12 +706,51 @@ static void panel_remove(Home *h, int i) {
 
 typedef struct { float x, y, z, r, g, b, a; } Vertex;
 
+// A line from a to b, both in a controller's own frame, moved to the world.
+static int ctl_line(Vertex *out, int n, XrPosef p, XrVector3f a, XrVector3f b,
+                    float r, float g, float bl, float al) {
+    XrVector3f wa = qrot(p.orientation, a), wb = qrot(p.orientation, b);
+    out[n++] = (Vertex){p.position.x + wa.x, p.position.y + wa.y, p.position.z + wa.z, r, g, bl, al};
+    out[n++] = (Vertex){p.position.x + wb.x, p.position.y + wb.y, p.position.z + wb.z, r, g, bl, al};
+    return n;
+}
+
+// Betta's own controller outline in the grip pose's frame (metres): a
+// handle along z, a tracking ring at the front, and small axes at the
+// grip point. Drawn as lines; the shape is simple and made for Betta, not
+// copied from any controller model. The proportions are approximate and
+// not yet checked against the real controller in the headset.
+#define CTL_VERTS 54  // vertices per controller: 12 box edges, 12 ring segments, 3 axes, 2 each
+static int build_controller(Vertex *out, int n, XrPosef p, float r, float g, float b) {
+    const float hw = 0.016f, hl0 = -0.02f, hl1 = 0.085f;  // half width; handle from -z (front) to +z
+    XrVector3f c[8];
+    for (int i = 0; i < 8; i++)
+        c[i] = (XrVector3f){(i & 1 ? hw : -hw), (i & 2 ? hw : -hw), (i & 4 ? hl1 : hl0)};
+    static const int edges[12][2] = {{0, 1}, {2, 3}, {4, 5}, {6, 7}, {0, 2}, {1, 3}, {4, 6}, {5, 7},
+                                     {0, 4}, {1, 5}, {2, 6}, {3, 7}};
+    for (int e = 0; e < 12; e++) n = ctl_line(out, n, p, c[edges[e][0]], c[edges[e][1]], r, g, b, 0.9f);
+    // The ring: a circle of 12 segments above the handle's front, tilted back.
+    const int seg = 12;
+    const float rad = 0.045f, cy = 0.04f, cz = -0.03f;
+    for (int i = 0; i < seg; i++) {
+        float a0 = 6.2831853f * i / seg, a1 = 6.2831853f * (i + 1) / seg;
+        n = ctl_line(out, n, p, (XrVector3f){cosf(a0) * rad, cy + sinf(a0) * rad * 0.5f, cz + sinf(a0) * rad * 0.5f},
+                     (XrVector3f){cosf(a1) * rad, cy + sinf(a1) * rad * 0.5f, cz + sinf(a1) * rad * 0.5f},
+                     r, g, b, 0.9f);
+    }
+    // Axes at the grip point: x red, y green, z blue, 3 cm.
+    n = ctl_line(out, n, p, (XrVector3f){0, 0, 0}, (XrVector3f){0.03f, 0, 0}, 1, 0.3f, 0.3f, 1);
+    n = ctl_line(out, n, p, (XrVector3f){0, 0, 0}, (XrVector3f){0, 0.03f, 0}, 0.3f, 1, 0.3f, 1);
+    n = ctl_line(out, n, p, (XrVector3f){0, 0, 0}, (XrVector3f){0, 0, 0.03f}, 0.3f, 0.5f, 1, 1);
+    return n;
+}
+
 static int build_lines(Home *h, Vertex *out, int max, const XrPosef *aim, const bool *aimValid,
-                       XrVector3f hitPoint) {
+                       XrVector3f hitPoint, const XrPosef *grip, const bool *gripValid) {
     int n = 0;
     float floorY = h->stage ? 0.0f : -1.6f;
-    // A floor grid, 10 m square, every 50 cm.
-    for (int i = -10; i <= 10 && n + 4 <= max; i++) {
+    // A floor grid, 10 m square, every 50 cm: only when there is no environment.
+    for (int i = -10; i <= 10 && !h->env && n + 4 <= max; i++) {
         float k = i * 0.5f, a = i == 0 ? 0.6f : 0.25f;
         out[n++] = (Vertex){k, floorY, -5, 0.3f, 0.5f, 0.9f, a};
         out[n++] = (Vertex){k, floorY, 5, 0.3f, 0.5f, 0.9f, a};
@@ -675,6 +768,11 @@ static int build_lines(Home *h, Vertex *out, int max, const XrPosef *aim, const 
         float a = active ? 0.9f : 0.3f;
         out[n++] = (Vertex){o.x, o.y, o.z, 0.6f, 0.8f, 1.0f, a};
         out[n++] = (Vertex){e.x, e.y, e.z, 0.6f, 0.8f, 1.0f, a * 0.4f};
+    }
+    for (int hand = 0; hand < HANDS && n + CTL_VERTS <= max; hand++) {
+        if (!gripValid[hand]) continue;
+        n = hand == HAND_LEFT ? build_controller(out, n, grip[hand], 0.5f, 0.9f, 1.0f)
+                              : build_controller(out, n, grip[hand], 1.0f, 0.8f, 0.5f);
     }
     return n;
 }
@@ -704,6 +802,8 @@ static void frame(Home *h, const float *stMatrices) {
     XrFrameBeginInfo fbi = {XR_TYPE_FRAME_BEGIN_INFO};
     if (XR_FAILED(xrBeginFrame(h->session, &fbi))) return;
 
+    if (h->wantRecenter) { h->wantRecenter = false; recenter(h, fs.predictedDisplayTime); }
+
     // Input
     const XrActiveActionSet active = {h->actions, XR_NULL_PATH};
     XrActionsSyncInfo sync = {XR_TYPE_ACTIONS_SYNC_INFO};
@@ -712,6 +812,8 @@ static void frame(Home *h, const float *stMatrices) {
     xrSyncActions(h->session, &sync);
     XrPosef aim[HANDS];
     bool aimValid[HANDS] = {false, false};
+    XrPosef grip[HANDS];
+    bool gripValid[HANDS] = {false, false};
     for (int hand = 0; hand < HANDS; hand++) {
         XrActionStateGetInfo gi = {XR_TYPE_ACTION_STATE_GET_INFO};
         gi.action = h->selectAction;
@@ -728,6 +830,13 @@ static void frame(Home *h, const float *stMatrices) {
             (loc.locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT)) {
             aim[hand] = loc.pose;
             aimValid[hand] = true;
+        }
+        XrSpaceLocation gl = {XR_TYPE_SPACE_LOCATION};
+        if (XR_SUCCEEDED(xrLocateSpace(h->grip[hand], h->space, fs.predictedDisplayTime, &gl)) &&
+            (gl.locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT) &&
+            (gl.locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT)) {
+            grip[hand] = gl.pose;
+            gripValid[hand] = true;
         }
     }
     {
@@ -783,6 +892,7 @@ static void frame(Home *h, const float *stMatrices) {
                       ? ray_panels(h, aim[h->activeHand], &h->u, &h->v, &hitPoint)
                       : -1;
     if (h->hitPanel < 0) h->pressed = false;
+    else h->hitPoint = (XrVector3f){hitPoint.x, hitPoint.y + (h->stage ? 0.0f : 1.6f), hitPoint.z};
     if (gazing) {
         const XrTime GAZE_DWELL_NS = 1500000000;  // 1.5 s; the click lasts 0.2 s
         const float STEADY = 0.04f;               // panel fractions the gaze may drift
@@ -818,8 +928,8 @@ static void frame(Home *h, const float *stMatrices) {
         uint32_t nv = 0;
         xrLocateViews(h->session, &vli, &vs, 2, &nv, views);
 
-        Vertex lines[100];
-        int lineCount = build_lines(h, lines, 100, aim, aimValid, hitPoint);
+        Vertex lines[400];
+        int lineCount = build_lines(h, lines, 400, aim, aimValid, hitPoint, grip, gripValid);
         glBindBuffer(GL_ARRAY_BUFFER, h->vbo);
         glBufferData(GL_ARRAY_BUFFER, lineCount * (GLsizeiptr)sizeof(Vertex), lines, GL_STREAM_DRAW);
         glEnableVertexAttribArray(0);
@@ -837,6 +947,21 @@ static void frame(Home *h, const float *stMatrices) {
             mat_projection(p, views[i].fov, 0.05f, 100);
             mat_view(v, views[i].pose);
             mat_mul(mvp, p, v);
+            if (h->env) {
+                XrPosef rotOnly = views[i].pose;
+                rotOnly.position = (XrVector3f){0, 0, 0};
+                float vr[16], skyMvp[16];
+                mat_view(vr, rotOnly);
+                mat_mul(skyMvp, p, vr);
+                env_draw(h->env, skyMvp, mvp, h->stage ? 0.0f : -1.6f);
+                glEnable(GL_BLEND);
+                glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                glBindBuffer(GL_ARRAY_BUFFER, h->vbo);
+                glEnableVertexAttribArray(0);
+                glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void *)0);
+                glEnableVertexAttribArray(1);
+                glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void *)(3 * sizeof(float)));
+            }
             glUseProgram(h->lineProgram);
             glUniformMatrix4fv(glGetUniformLocation(h->lineProgram, "mvp"), 1, GL_FALSE, mvp);
             glDrawArrays(GL_LINES, 0, lineCount);
@@ -861,7 +986,7 @@ static void frame(Home *h, const float *stMatrices) {
         glUniform1i(glGetUniformLocation(h->panelProgram, "tex"), 0);
         for (int i = 0; i < MAX_PANELS; i++) {
             Panel *p = &h->panels[i];
-            if (!p->used) continue;
+            if (!p->used || !p->chain.handle) continue;
             acquire(&p->chain);
             glBindTexture(GL_TEXTURE_EXTERNAL_OES, p->texture);
             glUniformMatrix4fv(glGetUniformLocation(h->panelProgram, "stMatrix"), 1, GL_FALSE,
@@ -913,6 +1038,42 @@ JNIEXPORT jint JNICALL JNI(nativeAddPanel)(JNIEnv *env, jclass cls, jlong handle
                      (XrVector3f){x, y, z}, yaw);
 }
 
+// Moves and scales a panel (render thread, between frames); the pixel size
+// stays. Same position convention as nativeAddPanel.
+JNIEXPORT void JNICALL JNI(nativeSetPanelPose)(JNIEnv *env, jclass cls, jlong handle, jint index,
+                                               jfloat widthM, jfloat x, jfloat y, jfloat z,
+                                               jfloat yaw) {
+    (void)env; (void)cls;
+    Home *h = (Home *)(intptr_t)handle;
+    if (index < 0 || index >= MAX_PANELS || !h->panels[index].used) return;
+    Panel *p = &h->panels[index];
+    p->widthM = widthM;
+    p->heightM = widthM * (float)p->chain.height / (float)p->chain.width;
+    if (!h->stage) y -= 1.6f;
+    p->pose.position = (XrVector3f){x, y, z};
+    p->pose.orientation = (XrQuaternionf){0, sinf(yaw / 2), 0, cosf(yaw / 2)};
+}
+
+// Gives a panel a new pixel size (render thread, between frames): its
+// swapchain is made again and the texture stays. The caller resizes the
+// surface's buffer and the display behind it.
+JNIEXPORT jboolean JNICALL JNI(nativeResizePanel)(JNIEnv *env, jclass cls, jlong handle, jint index,
+                                                  jint widthPx, jint heightPx, jfloat widthM) {
+    (void)env; (void)cls;
+    Home *h = (Home *)(intptr_t)handle;
+    if (index < 0 || index >= MAX_PANELS || !h->panels[index].used) return JNI_FALSE;
+    Panel *p = &h->panels[index];
+    chain_destroy(&p->chain);
+    if (!chain_create(h, &p->chain, (uint32_t)widthPx, (uint32_t)heightPx, h->format)) {
+        LOGE("panel %d: resize to %dx%d failed", index, widthPx, heightPx);
+        return JNI_FALSE;
+    }
+    p->widthM = widthM;
+    p->heightM = widthM * (float)heightPx / (float)widthPx;
+    LOGI("panel %d: resized to %dx%d px, %.2f m wide", index, widthPx, heightPx, widthM);
+    return JNI_TRUE;
+}
+
 JNIEXPORT jint JNICALL JNI(nativePanelTexture)(JNIEnv *env, jclass cls, jlong handle, jint index) {
     (void)env; (void)cls;
     Home *h = (Home *)(intptr_t)handle;
@@ -931,7 +1092,8 @@ JNIEXPORT jint JNICALL JNI(nativeMaxPanels)(JNIEnv *env, jclass cls) {
 }
 
 // One step: events, then a frame if the session runs. stMatrices holds 16
-// floats per panel slot. out = {panel or -1, u, v, pressed, back}. Returns false
+// floats per panel slot. out = {panel or -1, u, v, pressed, back, hit x, y, z}; the hit point is
+// where the pointer last met a panel, in the same standing-user metres panels are placed in. Returns false
 // when the app should close.
 JNIEXPORT jboolean JNICALL JNI(nativeFrame)(JNIEnv *env, jclass cls, jlong handle,
                                             jfloatArray stMatrices, jfloatArray out) {
@@ -953,10 +1115,10 @@ JNIEXPORT jboolean JNICALL JNI(nativeFrame)(JNIEnv *env, jclass cls, jlong handl
     // Another client may hold the focus (multi-client runtime, e.g. a VR app
     // in front of Home): Home keeps drawing but must not click or go back.
     bool focused = h->state == XR_SESSION_STATE_FOCUSED;
-    float o[5] = {(float)h->hitPanel, h->u, h->v, focused && h->pressed ? 1.0f : 0.0f,
-                  focused && h->back ? 1.0f : 0.0f};
+    float o[8] = {(float)h->hitPanel, h->u, h->v, focused && h->pressed ? 1.0f : 0.0f,
+                  focused && h->back ? 1.0f : 0.0f, h->hitPoint.x, h->hitPoint.y, h->hitPoint.z};
     h->back = false;
-    (*env)->SetFloatArrayRegion(env, out, 0, 5, o);
+    (*env)->SetFloatArrayRegion(env, out, 0, 8, o);
     return h->quit ? JNI_FALSE : JNI_TRUE;
 }
 
@@ -971,6 +1133,7 @@ JNIEXPORT void JNICALL JNI(nativeDestroy)(JNIEnv *env, jclass cls, jlong handle)
     if (!h) return;
     for (int i = 0; i < MAX_PANELS; i++)
         if (h->panels[i].used) glDeleteTextures(1, &h->panels[i].texture);
+    env_destroy(h->env);
     xrDestroyInstance(h->instance);  // frees the session, spaces and swapchains
     eglMakeCurrent(h->display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     eglDestroySurface(h->display, h->pbuffer);
