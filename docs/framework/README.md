@@ -15,15 +15,18 @@ as of 2026-12-15. Nobody has built an image with it.
   the window manager lock is taken; it has to be, because Betta creates a
   virtual display while the framework waits, and creating a display needs that
   lock (calling under it would stall for the whole timeout).
-- `redirectToBetta()` leaves the launch alone unless: user 0, the intent resolves to an activity (implicit ones are resolved),
-  not a Home intent, and no launch display already asked for.
-- `BettaPanelHost` keeps one binding to Betta's `PanelHostService` and calls
-  `requestPanel` on a worker, waiting 150 ms at most. The first launch after
-  boot only starts the binding and opens as usual.
-- If Betta answers a display id, the launch gets that launch display. The
-  options are rebuilt with the system's identity so the caller's own
+- `redirectToBetta()` leaves the launch alone unless: user 0, the intent names
+  an explicit component, it is not a Home intent, and no launch display was
+  already asked for.
+- `BettaPanelHost` speaks Meta's display-resolver protocol (quest1-DECOMP
+  spec 55): it binds action `com.oculus.Vr2dDisplayResolverService` in
+  `io.github.bubbagum88.betta`, sends the one-way `onResolveDisplay` with its
+  own callback, and waits at most 3.5 s for `onResult(displayId)`. On timeout
+  it cancels through the signal the resolver handed over.
+- If Betta answers a display id above 0, the launch gets that launch display.
+  The options are rebuilt with the system's identity so the caller's own
   permissions do not matter.
-- No answer, an error, or -1 all mean: open it as usual.
+- No answer, an error, or the default display all mean: open it as usual.
 
 ## Not done, and risks
 
@@ -31,12 +34,13 @@ as of 2026-12-15. Nobody has built an image with it.
   empty window until the user closes it. Closing the window already ends the
   task, because Betta's display is made with destroy-content-on-removal; the
   framework needs no `onPanelClosed` listener for that.
-- The task id is always -1 (the task does not exist yet at this point), so
-  Betta's one-window-per-task rule never triggers from this hook.
+- The task id is not known at this point, so Betta's one-window-per-task
+  rule never triggers from this hook.
 - The new display is private to Betta. Launching on it from the system relies
   on system_server holding `INTERNAL_SYSTEM_WINDOW`, which is how Android 10
   allows launches on displays the caller does not own. Untested.
-- The interface is spoken by hand (transaction 1 = `requestPanel`, the first
-  method of `IPanelHost`). Adding a method before it in the AIDL breaks this.
+- Both sides speak the protocol by hand (transaction codes from spec 55), so
+  there is no AIDL to drift. `PanelHostService`/`IPanelHost` (PR 94) is no
+  longer used by this patch.
 - SELinux: system_server binding an app service may need a policy rule on the
   Lineage image. Not checked.

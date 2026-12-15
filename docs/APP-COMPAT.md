@@ -55,13 +55,11 @@ The service in PR 94 plays the part of the display resolver: the framework asks
 before a 2D activity starts and gets a display id or "open it normally". Differences
 from stock, on purpose:
 
-- Betta binds from the framework side rather than the framework binding a
-  resolver by Meta's action. The apps cannot tell. If we later want drop-in
-  compatibility for Meta's own services that bind the resolver, `PanelHostService`
-  can also answer that action; the interface of Meta's resolver is **not read**,
-  so that is not possible yet.
-- The framework patch (`docs/framework/`) now resolves implicit intents the same
-  way stock does (every 2D activity start), not only explicit components.
+- The framework patch (`docs/framework/`) now binds Betta's
+  `DisplayResolverService` by Meta's own action and speaks the wire contract in
+  quest1-DECOMP spec 55, so Meta's resolver clients and ours are the same
+  protocol. It still only handles explicit components (the Lineage thread's
+  request); implicit intents are not resolved.
 
 ## 4. What this means for "no per-app fixes"
 
