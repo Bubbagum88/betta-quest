@@ -45,7 +45,7 @@
 
 // Panels: Betta's screen (index 0) and app windows. Java owns their
 // surfaces and decides their sizes and places.
-#define MAX_PANELS 8
+#define MAX_PANELS 16
 
 enum { HAND_LEFT, HAND_RIGHT, HANDS };
 
@@ -110,6 +110,7 @@ typedef struct {
     bool pressed;
     bool back;               // B or Y went down this frame
     float u, v;
+    XrVector3f hitPoint;     // where the pointer meets the panel, in the app space
 } Home;
 
 // ---- small maths --------------------------------------------------------
@@ -891,6 +892,7 @@ static void frame(Home *h, const float *stMatrices) {
                       ? ray_panels(h, aim[h->activeHand], &h->u, &h->v, &hitPoint)
                       : -1;
     if (h->hitPanel < 0) h->pressed = false;
+    else h->hitPoint = (XrVector3f){hitPoint.x, hitPoint.y + (h->stage ? 0.0f : 1.6f), hitPoint.z};
     if (gazing) {
         const XrTime GAZE_DWELL_NS = 1500000000;  // 1.5 s; the click lasts 0.2 s
         const float STEADY = 0.04f;               // panel fractions the gaze may drift
@@ -984,7 +986,7 @@ static void frame(Home *h, const float *stMatrices) {
         glUniform1i(glGetUniformLocation(h->panelProgram, "tex"), 0);
         for (int i = 0; i < MAX_PANELS; i++) {
             Panel *p = &h->panels[i];
-            if (!p->used) continue;
+            if (!p->used || !p->chain.handle) continue;
             acquire(&p->chain);
             glBindTexture(GL_TEXTURE_EXTERNAL_OES, p->texture);
             glUniformMatrix4fv(glGetUniformLocation(h->panelProgram, "stMatrix"), 1, GL_FALSE,
@@ -1036,6 +1038,42 @@ JNIEXPORT jint JNICALL JNI(nativeAddPanel)(JNIEnv *env, jclass cls, jlong handle
                      (XrVector3f){x, y, z}, yaw);
 }
 
+// Moves and scales a panel (render thread, between frames); the pixel size
+// stays. Same position convention as nativeAddPanel.
+JNIEXPORT void JNICALL JNI(nativeSetPanelPose)(JNIEnv *env, jclass cls, jlong handle, jint index,
+                                               jfloat widthM, jfloat x, jfloat y, jfloat z,
+                                               jfloat yaw) {
+    (void)env; (void)cls;
+    Home *h = (Home *)(intptr_t)handle;
+    if (index < 0 || index >= MAX_PANELS || !h->panels[index].used) return;
+    Panel *p = &h->panels[index];
+    p->widthM = widthM;
+    p->heightM = widthM * (float)p->chain.height / (float)p->chain.width;
+    if (!h->stage) y -= 1.6f;
+    p->pose.position = (XrVector3f){x, y, z};
+    p->pose.orientation = (XrQuaternionf){0, sinf(yaw / 2), 0, cosf(yaw / 2)};
+}
+
+// Gives a panel a new pixel size (render thread, between frames): its
+// swapchain is made again and the texture stays. The caller resizes the
+// surface's buffer and the display behind it.
+JNIEXPORT jboolean JNICALL JNI(nativeResizePanel)(JNIEnv *env, jclass cls, jlong handle, jint index,
+                                                  jint widthPx, jint heightPx, jfloat widthM) {
+    (void)env; (void)cls;
+    Home *h = (Home *)(intptr_t)handle;
+    if (index < 0 || index >= MAX_PANELS || !h->panels[index].used) return JNI_FALSE;
+    Panel *p = &h->panels[index];
+    chain_destroy(&p->chain);
+    if (!chain_create(h, &p->chain, (uint32_t)widthPx, (uint32_t)heightPx, h->format)) {
+        LOGE("panel %d: resize to %dx%d failed", index, widthPx, heightPx);
+        return JNI_FALSE;
+    }
+    p->widthM = widthM;
+    p->heightM = widthM * (float)heightPx / (float)widthPx;
+    LOGI("panel %d: resized to %dx%d px, %.2f m wide", index, widthPx, heightPx, widthM);
+    return JNI_TRUE;
+}
+
 JNIEXPORT jint JNICALL JNI(nativePanelTexture)(JNIEnv *env, jclass cls, jlong handle, jint index) {
     (void)env; (void)cls;
     Home *h = (Home *)(intptr_t)handle;
@@ -1054,7 +1092,8 @@ JNIEXPORT jint JNICALL JNI(nativeMaxPanels)(JNIEnv *env, jclass cls) {
 }
 
 // One step: events, then a frame if the session runs. stMatrices holds 16
-// floats per panel slot. out = {panel or -1, u, v, pressed, back}. Returns false
+// floats per panel slot. out = {panel or -1, u, v, pressed, back, hit x, y, z}; the hit point is
+// where the pointer last met a panel, in the same standing-user metres panels are placed in. Returns false
 // when the app should close.
 JNIEXPORT jboolean JNICALL JNI(nativeFrame)(JNIEnv *env, jclass cls, jlong handle,
                                             jfloatArray stMatrices, jfloatArray out) {
@@ -1076,10 +1115,10 @@ JNIEXPORT jboolean JNICALL JNI(nativeFrame)(JNIEnv *env, jclass cls, jlong handl
     // Another client may hold the focus (multi-client runtime, e.g. a VR app
     // in front of Home): Home keeps drawing but must not click or go back.
     bool focused = h->state == XR_SESSION_STATE_FOCUSED;
-    float o[5] = {(float)h->hitPanel, h->u, h->v, focused && h->pressed ? 1.0f : 0.0f,
-                  focused && h->back ? 1.0f : 0.0f};
+    float o[8] = {(float)h->hitPanel, h->u, h->v, focused && h->pressed ? 1.0f : 0.0f,
+                  focused && h->back ? 1.0f : 0.0f, h->hitPoint.x, h->hitPoint.y, h->hitPoint.z};
     h->back = false;
-    (*env)->SetFloatArrayRegion(env, out, 0, 5, o);
+    (*env)->SetFloatArrayRegion(env, out, 0, 8, o);
     return h->quit ? JNI_FALSE : JNI_TRUE;
 }
 
