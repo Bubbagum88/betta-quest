@@ -26,6 +26,7 @@ public final class ToastFeature implements ShellFeature {
     private boolean watching;
     private final Runnable redraw = this::draw;
 
+    @Override public io.github.bubbagum88.questshell.core.Slot slot() { return io.github.bubbagum88.questshell.core.Slot.TOAST; }
     @Override public String title() { return ""; }
 
     @Override public boolean fillsSpace() { return false; }

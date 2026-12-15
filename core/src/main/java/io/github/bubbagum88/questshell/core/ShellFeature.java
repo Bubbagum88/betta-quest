@@ -14,6 +14,9 @@ public interface ShellFeature {
     /** Heading shown above the feature's view. */
     String title();
 
+    /** Which system surface this feature is; a layout decides where it goes. */
+    default Slot slot() { return Slot.CONTENT; }
+
     /** True if the view should take the leftover height (a scrolling grid, say). */
     boolean fillsSpace();
 

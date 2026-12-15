@@ -1,0 +1,63 @@
+name: Bug report
+description: Something Betta broke, or a feature that doesn't work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing. One report per bug, please. Take the logs right after
+        the bug happens (logcat only keeps the last few minutes):
+        ```
+        cd C:\platform-tools
+        .\adb logcat -d > betta-log.txt
+        ```
+        Attach `betta-log.txt` below. It can hold app names and times; read it first if you like.
+  - type: input
+    id: build
+    attributes:
+      label: Betta build
+      description: The APK name (for example betta-r259-0a5d2d3) or the version in Betta
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Which build is installed?
+      options:
+        - Betta app (beside Meta's SystemUX)
+        - Betta System (replaces SystemUX, Magisk module)
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: headset
+    attributes:
+      label: Headset and firmware
+      description: For example Quest 1, v50. Say if it has no Meta account (accountless).
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Drag the log file here.
+    validations:
+      required: true

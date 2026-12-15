@@ -51,6 +51,7 @@ public final class NotificationsFeature implements ShellFeature {
         this.compact = compact;
     }
 
+    @Override public io.github.bubbagum88.questshell.core.Slot slot() { return io.github.bubbagum88.questshell.core.Slot.NOTIFICATIONS; }
     @Override
     public String title() {
         return "Notifications";
