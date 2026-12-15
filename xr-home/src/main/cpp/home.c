@@ -883,7 +883,11 @@ JNIEXPORT jboolean JNICALL JNI(nativeFrame)(JNIEnv *env, jclass cls, jlong handl
     } else {
         usleep(10000);  // idle until the runtime says READY; xrWaitFrame paces us otherwise
     }
-    float o[5] = {(float)h->hitPanel, h->u, h->v, h->pressed ? 1.0f : 0.0f, h->back ? 1.0f : 0.0f};
+    // Another client may hold the focus (multi-client runtime, e.g. a VR app
+    // in front of Home): Home keeps drawing but must not click or go back.
+    bool focused = h->state == XR_SESSION_STATE_FOCUSED;
+    float o[5] = {(float)h->hitPanel, h->u, h->v, focused && h->pressed ? 1.0f : 0.0f,
+                  focused && h->back ? 1.0f : 0.0f};
     h->back = false;
     (*env)->SetFloatArrayRegion(env, out, 0, 5, o);
     return h->quit ? JNI_FALSE : JNI_TRUE;
