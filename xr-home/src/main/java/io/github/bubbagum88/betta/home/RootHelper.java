@@ -34,6 +34,10 @@ import java.nio.charset.StandardCharsets;
  * key DISPLAY KEYCODE                   key down + up on DISPLAY
  * text DISPLAY HEX                      UTF-8 text (hex-encoded), typed as key events
  * get fan                               fan state, as the kernel prints it ("RPM: N")
+ * get backlight                         display backlight, "N MAX"
+ * backlight N                           display backlight, 1 to the panel's maximum
+ * get led                               status LED, "R G B"
+ * led R G B                             status LED, each 0 to 255 (0 0 0 = off)
  * pair left|right                       Meta's pairing_ctl, 15 s window (Lineage: once the tool is in the image)
  * </pre>
  * The last two serve Betta's Settings on LineageOS. They take no free text:
@@ -124,7 +128,32 @@ public final class RootHelper {
                 for (KeyEvent ev : events) ok &= injector.inject(KeyEvent.changeTimeRepeat(ev, SystemClock.uptimeMillis(), 0), display);
                 return ok ? "ok" : "err inject";
             }
+            case "backlight": {
+                if (a.length != 2 || !a[1].matches("[0-9]{1,3}")) return "err bad backlight";
+                int max = Integer.parseInt(readFile(BACKLIGHT + "/max_brightness"));
+                int v = Integer.parseInt(a[1]);
+                if (v < 1 || v > max) return "err backlight out of range 1.." + max;   // 0 would black the display
+                writeFile(BACKLIGHT + "/brightness", String.valueOf(v));
+                return "ok";
+            }
+            case "led": {
+                if (a.length != 4) return "err bad led";
+                String[] names = {"red", "green", "blue"};
+                int[] v = new int[3];
+                for (int i = 0; i < 3; i++) {
+                    if (!a[i + 1].matches("[0-9]{1,3}") || (v[i] = Integer.parseInt(a[i + 1])) > 255)
+                        return "err led values are 0..255";
+                }
+                for (int i = 0; i < 3; i++) writeFile("/sys/class/leds/" + names[i] + "/brightness", String.valueOf(v[i]));
+                return "ok";
+            }
             case "get": {
+                if (a.length == 2 && a[1].equals("backlight"))
+                    return "ok " + readFile(BACKLIGHT + "/brightness") + " " + readFile(BACKLIGHT + "/max_brightness");
+                if (a.length == 2 && a[1].equals("led"))
+                    return "ok " + readFile("/sys/class/leds/red/brightness") + " "
+                            + readFile("/sys/class/leds/green/brightness") + " "
+                            + readFile("/sys/class/leds/blue/brightness");
                 if (a.length != 2 || !a[1].equals("fan")) return "err bad get";
                 // The hwmon number varies from boot to boot, so look it up.
                 java.io.File[] dirs = new java.io.File("/sys/devices/oculus,fan/hwmon").listFiles();
@@ -147,6 +176,17 @@ public final class RootHelper {
             default:
                 return "err unknown command";
         }
+    }
+
+    private static final String BACKLIGHT = "/sys/class/leds/lcd-backlight";
+
+    private static String readFile(String path) throws Exception {
+        return new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(path)),
+                StandardCharsets.UTF_8).trim();
+    }
+
+    private static void writeFile(String path, String value) throws Exception {
+        java.nio.file.Files.write(java.nio.file.Paths.get(path), value.getBytes(StandardCharsets.UTF_8));
     }
 
     private static byte[] readAll(Process p) throws Exception {
