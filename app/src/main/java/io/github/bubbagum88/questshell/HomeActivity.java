@@ -25,6 +25,12 @@ public class HomeActivity extends Activity {
             // windows inside Home when it can (see LaunchContext).
             ShellScreen screen = new ShellScreen(ui, ui, Features.create());
             screen.setRouter(BettaPanels.router(ui, ui));
+            // Reset view: there is no VrShell here to send the command to, so Home recenters itself.
+            screen.setCommandSender(commands -> {
+                for (String command : commands) {
+                    if ("resetShellCenter".equals(command) && renderer != null) renderer.recenter();
+                }
+            });
             PanelContent betta = new PanelContent() {
                 @Override public android.view.View view() { return screen.view(); }
                 @Override public void onShow() { screen.onShow(); }

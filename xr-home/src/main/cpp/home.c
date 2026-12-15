@@ -72,7 +72,7 @@ typedef struct {
     XrSpace space;          // LOCAL, moved to the head by recenter(); STAGE only if LOCAL fails
     XrSpace base;           // LOCAL as the runtime made it, the reference recenter() offsets
     XrSpace view;           // the head
-    bool wantRecenter;      // set when the session gains focus
+    volatile bool wantRecenter;      // set when the session gains focus
     bool stage;
     XrSpace aim[HANDS];
     XrSpace grip[HANDS];     // where the controller is held, for drawing it
@@ -1125,6 +1125,12 @@ JNIEXPORT jboolean JNICALL JNI(nativeFrame)(JNIEnv *env, jclass cls, jlong handl
 JNIEXPORT void JNICALL JNI(nativeRequestExit)(JNIEnv *env, jclass cls, jlong handle) {
     (void)env; (void)cls;
     ((Home *)(intptr_t)handle)->exitRequested = true;
+}
+
+JNIEXPORT void JNICALL JNI(nativeRecenter)(JNIEnv *env, jclass cls, jlong handle) {
+    (void)env; (void)cls;
+    Home *h = (Home *)(intptr_t)handle;
+    if (h) h->wantRecenter = true;  // read by the render thread at the next frame
 }
 
 JNIEXPORT void JNICALL JNI(nativeDestroy)(JNIEnv *env, jclass cls, jlong handle) {

@@ -67,6 +67,7 @@ public final class HomeRenderer extends Thread {
     static native int nativeMaxPanels();
     static native boolean nativeFrame(long handle, float[] stMatrices, float[] out);
     static native void nativeRequestExit(long handle);
+    static native void nativeRecenter(long handle);
     static native void nativeDestroy(long handle);
 
     /** One panel: a surface the native side copies into a quad layer. */
@@ -97,6 +98,12 @@ public final class HomeRenderer extends Thread {
     private volatile Runnable onSetupFailed;
     private volatile boolean stopping;
     private volatile long handle;
+
+    /** Moves the room's origin to where the head is now (Quick settings > Reset view). */
+    public void recenter() {
+        long h = handle;
+        if (h != 0) nativeRecenter(h);
+    }
     private Panel[] panels;
     /** Render thread only. */
     private Panel keyboardPanel;
