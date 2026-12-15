@@ -84,5 +84,16 @@
         <!-- The framework's way into Betta Home's windows (docs/PANEL-API.md).
              Open to bind; every call checks the caller is the system (uid 1000). -->
         <service android:name=".PanelHostService" android:exported="true" />
+
+        <!-- The stock shell's 2D display resolver (quest1-DECOMP spec 51): same action and
+             bind permission, so a framework that binds Meta's resolver binds this one. The
+             permission is Meta's, not declared here (declaring it would clash on a stock
+             system); the system holds every permission, and nobody else may bind. -->
+        <service android:name=".DisplayResolverService" android:exported="true"
+            android:permission="com.oculus.permission.BIND_VR2D_DISPLAY_RESOLVER_SERVICE">
+            <intent-filter>
+                <action android:name="com.oculus.Vr2dDisplayResolverService" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>
