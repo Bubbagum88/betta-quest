@@ -185,17 +185,16 @@ To fix (each a small, separate change):
    `debuggable`. A system shell that can drive a root helper should ship a
    release build (`assembleRelease`, signed with the release key, debuggable
    off). Keep debug builds as CI artifacts only.
-2. **One tree, two builds, not a long-lived branch.** Meta-only backends
-   (`MetaPreferences`, `MetaToggles`, `Captures`, `MetaShell`,
-   `PairingSection`, the panel classes) are spread through features. A small
-   `Platform` interface in `core` with a Meta and a Lineage implementation,
-   picked by a `lineage` product flavor, lets both builds come from `main`
-   and keeps fixes landing in both. A separate branch drifts and every fix
-   has to be ported twice.
-3. **The Lineage flavor drops the VrShell panel services.** `PanelService`
+2. **The Lineage build lives on the `lineage` branch** (the maintainer's
+   choice, 2026-12-15). To keep it from drifting: merge `main` into
+   `lineage` often (never the other way round wholesale), land fixes that
+   both builds need on `main` first, and keep Lineage-only changes in
+   their own files where possible (new classes beside the Meta ones, not
+   edits inside them), so the merges stay small.
+3. **The Lineage branch drops the VrShell panel services.** `PanelService`
    and `ContextMenuPanelService` are exported with no permission. On stock
-   VrShell needs that; on Lineage nothing should bind them, so the flavor's
-   manifest removes them (`tools:node="remove"`).
+   VrShell needs that; on Lineage nothing should bind them, so the `lineage`
+   branch removes them.
 4. **Run lint in CI** (`lintDebug`, warnings as a report, errors failing the
    build). Only `ExpiredTargetSdkVersion` is turned off today, but lint never
    runs.
@@ -210,8 +209,8 @@ To fix (each a small, separate change):
 
 Each step is small and leaves both builds working.
 
-1. Betta: `Platform` interface + `lineage` flavor that builds and drops the
-   panel services (no behaviour change on stock).
+1. Betta: create the `lineage` branch from `main`; on it, drop the panel
+   services, the `systemux` flavor and the Magisk module, and make CI build it.
 2. Betta: release builds in CI (item 4.1), lint (4.4).
 3. Lineage thread: trackingservice up (test 23), then Monado with Quest 1
    display output. Run `xr-probe` on it.
