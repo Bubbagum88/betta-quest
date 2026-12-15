@@ -1,5 +1,5 @@
 diff --git a/services/core/java/com/android/server/wm/ActivityStarter.java b/services/core/java/com/android/server/wm/ActivityStarter.java
-index 4ad8ad2..a19fb69 100644
+index 4ad8ad2..ec5e8a3 100644
 --- a/services/core/java/com/android/server/wm/ActivityStarter.java
 +++ b/services/core/java/com/android/server/wm/ActivityStarter.java
 @@ -510,6 +510,7 @@ class ActivityStarter {
@@ -10,7 +10,7 @@ index 4ad8ad2..a19fb69 100644
              // TODO(b/64750076): Look into passing request directly to these methods to allow
              // for transactional diffs and preprocessing.
              if (mRequest.mayWait) {
-@@ -540,6 +541,36 @@ class ActivityStarter {
+@@ -540,6 +541,51 @@ class ActivityStarter {
          }
      }
  
@@ -18,19 +18,34 @@ index 4ad8ad2..a19fb69 100644
 +     * Betta: an app opening on the main display may get a window in Betta Home instead.
 +     * Betta makes a virtual display for it and this launches the app there. Runs before the
 +     * window manager lock is taken, because Betta creates the display while we wait.
-+     * Anything unclear (no component, Home intent, a launch display already asked for, another
++     * Anything unclear (no single match, Home intent, a launch display already asked for, another
 +     * user, Betta not answering) leaves the launch alone.
 +     */
 +    private void redirectToBetta() {
 +        final Intent intent = mRequest.intent;
 +        if (intent == null || mRequest.userId != UserHandle.USER_SYSTEM) return;
 +        if (intent.hasCategory(Intent.CATEGORY_HOME)) return;
-+        final android.content.ComponentName cn = intent.getComponent();
-+        if (cn == null) return;   // implicit intents are left alone for now (docs/APP-COMPAT.md)
++        Intent asked2 = intent;
++        if (intent.getComponent() == null) {
++            // Implicit start: resolve it to the component stock would pick, the same way
++            // startActivityMayWait does, and hand Betta that explicit component.
++            final android.content.pm.PackageManagerInternal pm = com.android.server.LocalServices
++                    .getService(android.content.pm.PackageManagerInternal.class);
++            final android.content.pm.ResolveInfo ri = pm == null ? null : pm.resolveIntent(intent,
++                    mRequest.resolvedType, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY,
++                    mRequest.userId, true, Binder.getCallingUid());
++            // No single answer (none, or the chooser): leave it to the system.
++            if (ri == null || ri.activityInfo == null || ri.match == 0
++                    || ri.activityInfo.name.equals(
++                            com.android.internal.app.ResolverActivity.class.getName())) return;
++            asked2 = new Intent(intent);
++            asked2.setComponent(new android.content.ComponentName(ri.activityInfo.packageName,
++                    ri.activityInfo.name));
++        }
 +        final ActivityOptions asked = mRequest.activityOptions != null
 +                ? mRequest.activityOptions.getOriginalOptions() : null;
 +        if (asked != null && asked.getLaunchDisplayId() != INVALID_DISPLAY) return;
-+        final int displayId = BettaPanelHost.get(mService.mContext).requestDisplay(intent,
++        final int displayId = BettaPanelHost.get(mService.mContext).requestDisplay(asked2,
 +                mRequest.userId);
 +        if (displayId < 0) return;
 +        // The display is Betta's, so the caller may not be allowed on it; the system is.

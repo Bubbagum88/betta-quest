@@ -58,8 +58,8 @@ from stock, on purpose:
 - The framework patch (`docs/framework/`) now binds Betta's
   `DisplayResolverService` by Meta's own action and speaks the wire contract in
   quest1-DECOMP spec 55, so Meta's resolver clients and ours are the same
-  protocol. It still only handles explicit components (the Lineage thread's
-  request); implicit intents are not resolved.
+  protocol. Implicit starts are resolved to a component first and then asked
+  about like explicit ones (isaac wants every app); the resolve call is untested.
 
 ## 4. What this means for "no per-app fixes"
 

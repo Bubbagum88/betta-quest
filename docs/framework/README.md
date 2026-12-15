@@ -15,14 +15,14 @@ as of 2026-12-15. Nobody has built an image with it.
   the window manager lock is taken; it has to be, because Betta creates a
   virtual display while the framework waits, and creating a display needs that
   lock (calling under it would stall for the whole timeout).
-- `redirectToBetta()` leaves the launch alone unless: user 0, the intent names
-  an explicit component, it is not a Home intent, and no launch display was
+- `redirectToBetta()` leaves the launch alone unless: user 0, it is not a Home intent, and no launch display was
   already asked for.
 - `BettaPanelHost` speaks Meta's display-resolver protocol (quest1-DECOMP
   spec 55): it binds action `com.oculus.Vr2dDisplayResolverService` in
   `io.github.bubbagum88.betta`, sends the one-way `onResolveDisplay` with its
   own callback, and waits at most 3.5 s for `onResult(displayId)`. On timeout
   it cancels through the signal the resolver handed over.
+- An implicit start is resolved to a component first (`PackageManagerInternal.resolveIntent`, MATCH_DEFAULT_ONLY); if that gives no single match or the chooser, the launch is left alone. Betta is asked about the explicit component.
 - If Betta answers a display id above 0, the launch gets that launch display.
   The options are rebuilt with the system's identity so the caller's own
   permissions do not matter.
