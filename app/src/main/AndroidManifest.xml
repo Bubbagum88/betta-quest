@@ -85,7 +85,7 @@
              Open to bind; every call checks the caller is the system (uid 1000). -->
         <service android:name=".PanelHostService" android:exported="true" />
 
-        <!-- The stock shell's 2D display resolver (quest1-DECOMP spec 51): same action and
+        <!-- The stock shell's 2D display resolver (quest1-DECOMP spec 55): same action and
              bind permission, so a framework that binds Meta's resolver binds this one. The
              permission is Meta's, not declared here (declaring it would clash on a stock
              system); the system holds every permission, and nobody else may bind. -->

@@ -15,7 +15,7 @@ import android.view.Display;
 import io.github.bubbagum88.betta.home.HomeRenderer;
 
 /**
- * The stock shell's 2D display resolver, as the framework sees it (quest1-DECOMP spec 51):
+ * The stock shell's 2D display resolver, as the framework sees it (quest1-DECOMP spec 55):
  * before any 2D activity starts, the framework asks which display it goes on. Same action,
  * same interface descriptors, same transaction numbers, so a framework that binds Meta's
  * resolver binds this one. The answer is a display id from Betta Home, or the default display
