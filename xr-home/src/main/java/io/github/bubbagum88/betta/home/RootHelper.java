@@ -38,6 +38,8 @@ import java.nio.charset.StandardCharsets;
  * backlight N                           display backlight, 1 to the panel's maximum
  * get led                               status LED, "R G B"
  * led R G B                             status LED, each 0 to 255 (0 0 0 = off)
+ * rootaccess on|off                     adb-shell root, the flag the image's root service reads
+ * get rootaccess                        "on" or "off"
  * pair left|right                       Meta's pairing_ctl, 15 s window (Lineage: once the tool is in the image)
  * </pre>
  * The last two serve Betta's Settings on LineageOS. They take no free text:
@@ -136,6 +138,11 @@ public final class RootHelper {
                 writeFile(BACKLIGHT + "/brightness", String.valueOf(v));
                 return "ok";
             }
+            case "rootaccess": {
+                if (a.length != 2 || !(a[1].equals("on") || a[1].equals("off"))) return "err bad rootaccess";
+                writeFile(ROOT_ACCESS, a[1].equals("on") ? "1" : "0");
+                return "ok";
+            }
             case "led": {
                 if (a.length != 4) return "err bad led";
                 String[] names = {"red", "green", "blue"};
@@ -150,6 +157,10 @@ public final class RootHelper {
             case "get": {
                 if (a.length == 2 && a[1].equals("backlight"))
                     return "ok " + readFile(BACKLIGHT + "/brightness") + " " + readFile(BACKLIGHT + "/max_brightness");
+                if (a.length == 2 && a[1].equals("rootaccess")) {
+                    java.io.File f = new java.io.File(ROOT_ACCESS);
+                    return "ok " + (f.exists() && readFile(ROOT_ACCESS).equals("1") ? "on" : "off");
+                }
                 if (a.length == 2 && a[1].equals("led"))
                     return "ok " + readFile("/sys/class/leds/red/brightness") + " "
                             + readFile("/sys/class/leds/green/brightness") + " "
@@ -178,6 +189,8 @@ public final class RootHelper {
         }
     }
 
+    /** The flag betta_rootd (the LineageOS image's root service) reads: "1" = on, anything else or absent = off. */
+    private static final String ROOT_ACCESS = "/data/misc/betta_rootd/root_access";
     private static final String BACKLIGHT = "/sys/class/leds/lcd-backlight";
 
     private static String readFile(String path) throws Exception {
