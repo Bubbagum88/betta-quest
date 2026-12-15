@@ -62,6 +62,8 @@ typedef struct {
     GLuint texture;          // the OES texture Java's SurfaceTexture fills
     XrPosef pose;            // centre, in the app space; faces +z locally
     float widthM, heightM;   // size in metres
+    bool drawn;              // the chain holds a released image of the current size
+    float curU, curV, curOn; // the cursor as last drawn
 } Panel;
 
 typedef struct {
@@ -72,6 +74,7 @@ typedef struct {
     XrSpace space;          // LOCAL, moved to the head by recenter(); STAGE only if LOCAL fails
     XrSpace base;           // LOCAL as the runtime made it, the reference recenter() offsets
     XrSpace view;           // the head
+    uint32_t dirtyMask;              // panels whose surface has a new frame (bit per slot)
     volatile bool wantRecenter;      // set when the session gains focus
     bool stage;
     XrSpace aim[HANDS];
@@ -694,6 +697,7 @@ static int panel_add(Home *h, uint32_t wPx, uint32_t hPx, float widthM, XrVector
         p->pose.position = pos;
         p->pose.orientation = (XrQuaternionf){0, sinf(yaw / 2), 0, cosf(yaw / 2)};
         p->used = true;
+        p->drawn = false;
         LOGI("panel %d: %ux%u px, %.2f m wide", i, wPx, hPx, widthM);
         return i;
     }
@@ -1073,6 +1077,14 @@ static void frame(Home *h, const float *stMatrices) {
         for (int i = 0; i < MAX_PANELS; i++) {
             Panel *p = &h->panels[i];
             if (!p->used || !p->chain.handle) continue;
+            // Redraw only when the surface has a new frame or the cursor moved; otherwise
+            // the swapchain's last released image is submitted again.
+            float on = h->hitPanel == i ? 1.0f : 0.0f;
+            bool redraw = !p->drawn || (h->dirtyMask >> i & 1) || on != p->curOn ||
+                          (on > 0 && (h->u != p->curU || h->v != p->curV));
+            if (redraw) {
+            p->drawn = true;
+            p->curOn = on; p->curU = h->u; p->curV = h->v;
             acquire(&p->chain);
             glBindTexture(GL_TEXTURE_EXTERNAL_OES, p->texture);
             glUniformMatrix4fv(glGetUniformLocation(h->panelProgram, "stMatrix"), 1, GL_FALSE,
@@ -1083,6 +1095,7 @@ static void frame(Home *h, const float *stMatrices) {
                         h->hitPanel == i ? 1.0f : 0.0f);
             glDrawArrays(GL_TRIANGLES, 0, 3);
             release(&p->chain);
+            }
             XrCompositionLayerQuad *q = &quads[i];
             *q = (XrCompositionLayerQuad){XR_TYPE_COMPOSITION_LAYER_QUAD};
             q->space = h->space;
@@ -1227,6 +1240,7 @@ JNIEXPORT jboolean JNICALL JNI(nativeResizePanel)(JNIEnv *env, jclass cls, jlong
         LOGE("panel %d: resize to %dx%d failed", index, widthPx, heightPx);
         return JNI_FALSE;
     }
+    p->drawn = false;
     p->widthM = widthM;
     p->heightM = widthM * (float)heightPx / (float)widthPx;
     LOGI("panel %d: resized to %dx%d px, %.2f m wide", index, widthPx, heightPx, widthM);
@@ -1255,9 +1269,10 @@ JNIEXPORT jint JNICALL JNI(nativeMaxPanels)(JNIEnv *env, jclass cls) {
 // where the pointer last met a panel, in the same standing-user metres panels are placed in. Returns false
 // when the app should close.
 JNIEXPORT jboolean JNICALL JNI(nativeFrame)(JNIEnv *env, jclass cls, jlong handle,
-                                            jfloatArray stMatrices, jfloatArray out) {
+                                            jfloatArray stMatrices, jfloatArray out, jint dirty) {
     (void)cls;
     Home *h = (Home *)(intptr_t)handle;
+    h->dirtyMask = (uint32_t)dirty;
     poll_events(h);
     if (h->exitRequested && h->running && !h->quit) {
         xrRequestExitSession(h->session);

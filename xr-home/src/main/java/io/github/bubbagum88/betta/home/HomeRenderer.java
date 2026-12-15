@@ -68,7 +68,7 @@ public final class HomeRenderer extends Thread {
     static native boolean nativeResizePanel(long handle, int index, int widthPx, int heightPx,
                                             float widthM);
     static native int nativeMaxPanels();
-    static native boolean nativeFrame(long handle, float[] stMatrices, float[] out);
+    static native boolean nativeFrame(long handle, float[] stMatrices, float[] out, int dirty);
     static native void nativeRequestExit(long handle);
     static native void nativeRecenter(long handle);
     static native void nativeDestroy(long handle);
@@ -78,6 +78,7 @@ public final class HomeRenderer extends Thread {
         int index;
         int width, height;
         SurfaceTexture texture;
+        long lastStamp = -1;              // the texture's timestamp at the last redraw
         Surface surface;
         VirtualDisplay display;
         PanelPresentation presentation;   // Betta's screen only
@@ -508,15 +509,18 @@ public final class HomeRenderer extends Thread {
             Runnable task;
             while ((task = glTasks.poll()) != null) task.run();
             if (stopping && !exitAsked) { nativeRequestExit(handle); exitAsked = true; }
+            int dirty = 0;
             for (int i = 0; i < max; i++) {
                 Panel p = panels[i];
                 if (p == null) { System.arraycopy(identity, 0, st, 16 * i, 16); continue; }
                 p.texture.updateTexImage();
+                long stamp = p.texture.getTimestamp();
+                if (stamp != p.lastStamp) { p.lastStamp = stamp; dirty |= 1 << i; }
                 float[] m = new float[16];
                 p.texture.getTransformMatrix(m);
                 System.arraycopy(m, 0, st, 16 * i, 16);
             }
-            if (!nativeFrame(handle, st, out)) break;
+            if (!nativeFrame(handle, st, out, dirty)) break;
 
             int hit = (int) out[0];
             boolean down = hit >= 0 && out[3] > 0.5f;
