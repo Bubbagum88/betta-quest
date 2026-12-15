@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
 import android.net.Uri;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -13,6 +14,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import io.github.bubbagum88.questshell.core.AppEntry;
+import io.github.bubbagum88.questshell.core.Root;
 import io.github.bubbagum88.questshell.core.Route;
 import io.github.bubbagum88.questshell.core.ShellFeature;
 import io.github.bubbagum88.questshell.core.ShellHost;
@@ -23,11 +25,15 @@ import java.util.List;
 
 /** Pause / prelaunch screen for DestinationUiPanelService. */
 final public class DestinationFeature implements ShellFeature {
+    private static final String TAG = "Betta/Destination";
     private Context context;
     private TextView heading;
     private Button primary;
     private Button secondary;
     private String prelaunchApp;
+    /** The app the pause view is about (null when unknown). */
+    private String pausedApp;
+    private View root;
     private ShellHost host;
 
     @Override public String title() { return ""; }
@@ -38,7 +44,7 @@ final public class DestinationFeature implements ShellFeature {
         this.host = host;
         context = parent.getContext();
 
-        View root = LayoutInflater.from(context).inflate(R.layout.destination_view, parent, false);
+        root = LayoutInflater.from(context).inflate(R.layout.destination_view, parent, false);
 
         heading = root.findViewById(R.id.dest_heading);
 
@@ -46,14 +52,17 @@ final public class DestinationFeature implements ShellFeature {
         VrButtons.apply(primary, VrButtons.Style.PRIMARY);
         primary.setOnClickListener(v -> {
             if (prelaunchApp != null) host.sendCommand("systemux resumeDeferredLaunch");
-            else host.sendCommand("systemux pauseStateResult resume");
+            // v50 VrShell refuses `systemux pauseStateResult` and closes the
+            // panel that sent it (spec 46 sec 5.4). Closing this panel hands
+            // focus back to the paused app.
+            else host.sendCommand("quitAndHide");
         });
 
         secondary = root.findViewById(R.id.dest_secondary);
         VrButtons.apply(secondary, VrButtons.Style.DANGER);
         secondary.setOnClickListener(v -> {
             if (prelaunchApp != null) host.sendCommand("quitAndHide");
-            else host.sendCommand("systemux pauseStateResult quit", "quitAndHide");
+            else quitPausedApp();
         });
 
         Button sharing = root.findViewById(R.id.dest_sharing);
@@ -101,7 +110,30 @@ final public class DestinationFeature implements ShellFeature {
                 break;
             }
         }
+        pausedApp = pkg;
         heading.setText(pkg != null ? labelFor(pkg) : "App paused");
+    }
+
+    /**
+     * v50 VrShell has no panel word that quits an immersive app
+     * (`systemux pauseStateResult` is refused, spec 46 sec 5.4), so stop the
+     * app as root, then close this panel. Without root or a known app, only
+     * the panel closes.
+     */
+    private void quitPausedApp() {
+        String pkg = pausedApp;
+        if (pkg == null || !pkg.matches("[A-Za-z0-9_.]+")) {
+            Log.w(TAG, "quit: no paused app known, closing the panel only");
+            host.sendCommand("quitAndHide");
+            return;
+        }
+        View view = root;
+        new Thread(() -> {
+            Root.Result result = Root.run("am force-stop " + pkg, 15);
+            Log.i(TAG, "quit " + pkg + ": code " + result.code
+                    + (result.output.isEmpty() ? "" : ", " + result.output));
+            view.post(() -> host.sendCommand("quitAndHide"));
+        }, "destination-quit").start();
     }
 
     private String labelFor(String pkg) {

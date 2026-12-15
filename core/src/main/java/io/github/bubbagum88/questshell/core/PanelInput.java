@@ -32,7 +32,7 @@ import java.util.List;
 public final class PanelInput {
     private static final String TAG = "Betta/PanelInput";
     private static final int LOG_FIRST = 40;
-    private static final long ACTION_BUTTONS = PanelButton.buttonsToValue(EnumSet.of(PanelButton.A, PanelButton.X, PanelButton.RIGHT_TRIGGER, PanelButton.TOUCH, PanelButton.JOYSTICK_PRESS, PanelButton.REMOTE_TRIGGER));
+    public static final long ACTION_BUTTONS = PanelButton.buttonsToValue(EnumSet.of(PanelButton.A, PanelButton.X, PanelButton.RIGHT_TRIGGER, PanelButton.TOUCH, PanelButton.JOYSTICK_PRESS, PanelButton.REMOTE_TRIGGER));
 
     public static final String MAIN_LAYER = "#main";
 

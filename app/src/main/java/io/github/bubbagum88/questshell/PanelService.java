@@ -13,6 +13,7 @@ import android.view.Surface;
 import android.view.View;
 import android.view.ViewTreeObserver;
 
+import io.github.bubbagum88.questshell.core.AppEntry;
 import io.github.bubbagum88.questshell.core.PanelEnvironment;
 import io.github.bubbagum88.questshell.core.PanelInput;
 import io.github.bubbagum88.questshell.core.PanelLink;
@@ -20,9 +21,11 @@ import io.github.bubbagum88.questshell.core.ShellFeature;
 import io.github.bubbagum88.questshell.core.ShellScreen;
 import io.github.bubbagum88.questshell.core.StereoLayout;
 import io.github.bubbagum88.questshell.core.StereoMode;
+import io.github.bubbagum88.questshell.core.Storage;
 import io.github.bubbagum88.questshell.core.VrDepth;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * Betta as a VrShell panel service (spec 11): the form SystemUX's screens
@@ -51,6 +54,7 @@ public class PanelService extends Service implements PanelLink.Listener {
     private PanelInput input;
     private final List<String> pendingCommands = new java.util.ArrayList<>();
     private String pendingLink;
+    private ContextMenuLayer contextMenuLayer;
 
     protected int getDefaultWidth() {
         return PanelLink.DEFAULT_WIDTH;
@@ -112,37 +116,9 @@ public class PanelService extends Service implements PanelLink.Listener {
                     // Betta's screen: views in the presentation, apps started
                     // from the service so they open on the headset's display.
                     screen = new ShellScreen(getContext(), PanelService.this, shown);
-                    screen.setRouter(route -> {
-                        if (link != null && route != null && route.startsWith("systemux://")) {
-                            try {
-                                String json = new org.json.JSONObject()
-                                        .put("componentName", route)
-                                        .put("timestamp", System.currentTimeMillis())
-                                        .put("skipDestinationUi", false)
-                                        .toString();
-                                link.sendCommand("launch " + json);
-                                return;
-                            } catch (org.json.JSONException ignored) {}
-                        }
-                        BettaPanels.router(getContext(), PanelService.this).accept(route);
-                    });
-                    screen.setAppLauncher(app -> {
-                        if (link != null) {
-                            try {
-                                String target = app.launchIntent != null && app.launchIntent.getComponent() != null
-                                        ? app.launchIntent.getComponent().flattenToShortString()
-                                        : app.packageName;
-                                String json = new org.json.JSONObject()
-                                        .put("componentName", target)
-                                        .put("timestamp", System.currentTimeMillis())
-                                        .put("skipDestinationUi", false)
-                                        .toString();
-                                link.sendCommand("launch " + json);
-                            } catch (org.json.JSONException e) {
-                                throw new IllegalStateException("Failed to build launch JSON", e);
-                            }
-                        }
-                    });
+                    screen.setRouter(route -> openRoute(getContext(), route));
+                    screen.setContextMenuHandler((anchor, menu) -> launchContextMenu(anchor));
+                    screen.setAppLauncher(PanelService.this::launchApp);
                     screen.setCommandSender(commands -> {
                         if (link != null) link.sendCommand(commands);
                     });
@@ -164,6 +140,62 @@ public class PanelService extends Service implements PanelLink.Listener {
         }
     }
 
+    @Override
+    public void onExtraSurfaces(Map<String, Surface> extra, PanelEnvironment environment) {
+        Surface s = extra.get(ContextMenuLayer.LAYER);
+        if (s != null) {
+            if (contextMenuLayer == null) contextMenuLayer = new ContextMenuLayer(this);
+            contextMenuLayer.setSurface(s, environment);
+        }
+    }
+
+    void openRoute(Context ui, String route) {
+        if (link != null && route != null && route.startsWith("systemux://")) {
+            try {
+                String json = new org.json.JSONObject()
+                        .put("componentName", route)
+                        .put("timestamp", System.currentTimeMillis())
+                        .put("skipDestinationUi", false)
+                        .toString();
+                link.sendCommand("launch " + json);
+                return;
+            } catch (org.json.JSONException ignored) {}
+        }
+        BettaPanels.router(ui, this).accept(route);
+    }
+
+    void launchApp(AppEntry app) {
+        if (link == null) return;
+        try {
+            String target = app.launchIntent != null && app.launchIntent.getComponent() != null
+                    ? app.launchIntent.getComponent().flattenToShortString()
+                    : app.packageName;
+            String json = new org.json.JSONObject()
+                    .put("componentName", target)
+                    .put("timestamp", System.currentTimeMillis())
+                    .put("skipDestinationUi", false)
+                    .toString();
+            link.sendCommand("launch " + json);
+        } catch (org.json.JSONException e) {
+            throw new IllegalStateException("Failed to build launch JSON", e);
+        }
+    }
+
+    private void launchContextMenu(View anchor) {
+        if (contextMenuLayer != null && contextMenuLayer.isAvailable()) {
+            contextMenuLayer.show(anchor);
+            return;
+        }
+        String cls = Storage.SYSTEMUX_PACKAGE.equals(getPackageName())
+                ? "com.oculus.panelapp.appmenu.AppMenuPanelService"
+                : ContextMenuPanelService.class.getName();
+        Intent launch = new Intent(PanelActivity.VRSHELL_LAUNCH)
+                .setComponent(new android.content.ComponentName(
+                        PanelActivity.VRSHELL, PanelActivity.VRSHELL_RECEIVER))
+                .setData(android.net.Uri.parse(getPackageName() + "/" + cls));
+        sendBroadcast(launch);
+    }
+
     protected void sendCommand(String... commands) {
         if (link != null) link.sendCommand(commands);
     }
@@ -182,6 +214,10 @@ public class PanelService extends Service implements PanelLink.Listener {
 
     @Override
     public void onCommand(String command) {
+        if (contextMenuLayer != null && contextMenuLayer.onCommand(command)) {
+            if (input != null) input.cancel();
+            return;
+        }
         if (input != null) input.onCommand(command);
         if (command == null) return;
         if (command.startsWith("onDeepLink ")) {
@@ -245,6 +281,10 @@ public class PanelService extends Service implements PanelLink.Listener {
         if (display != null) {
             display.release();
             display = null;
+        }
+        if (contextMenuLayer != null) {
+            contextMenuLayer.destroy();
+            contextMenuLayer = null;
         }
         mainSurface = null;
         pendingCommands.clear();

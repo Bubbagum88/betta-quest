@@ -27,6 +27,7 @@ public class AnytimeUIAndroidPanelService extends PanelService {
 
     @Override
     public void onExtraSurfaces(Map<String, Surface> extra, PanelEnvironment environment) {
+        super.onExtraSurfaces(extra, environment);
         Surface tooltip = extra.get("tooltip");
         if (tooltip != null) {
             if (this.tooltip == null) this.tooltip = new TooltipLayer(this, this);

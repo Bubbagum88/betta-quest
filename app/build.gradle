@@ -70,4 +70,5 @@ dependencies {
     implementation project(':feature-sharing')
     implementation project(':feature-destination')
     implementation project(':feature-dialogs')
+    implementation project(':feature-contextmenu')
 }

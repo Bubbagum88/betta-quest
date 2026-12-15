@@ -104,5 +104,13 @@
             <meta-data android:name="com.oculus.vrshell.supports_layers" android:value="true" />
             <meta-data android:name="com.oculus.vrshell.layer_definition" android:resource="@array/betta_panel_layers" />
         </service>
+
+        <service android:name=".ContextMenuPanelService" android:exported="true">
+            <intent-filter>
+                <action android:name="com.oculus.vrshell.SHELL_MAIN" />
+            </intent-filter>
+            <meta-data android:name="com.oculus.vrshell.supports_layers" android:value="true" />
+            <meta-data android:name="com.oculus.vrshell.layer_definition" android:resource="@array/betta_panel_layers" />
+        </service>
     </application>
 </manifest>
