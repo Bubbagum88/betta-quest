@@ -12,6 +12,9 @@ in its notes.
    - Betta System (testers only): flash the module, reboot once, confirm the
      system UI comes up; then confirm the no-UI rollback restores Meta's SystemUX.
    - Collect `adb logcat -d` and read it for crashes.
+   - `tools/smoke-test.ps1` does the install, launch, liveness and crash-grep
+     parts for the Betta app (**not yet run on a headset**; it does not replace
+     looking at the headset, and it does not cover the Betta System module).
 3. **Release notes** say, per change: tested on a headset (model, firmware),
    tested on a PC only, or not tested. Don't call anything working that was only built.
 4. **Which key signed it** (CI prints the SHA-256): the notes say so, since
