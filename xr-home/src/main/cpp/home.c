@@ -111,6 +111,15 @@ typedef struct {
     bool back;               // B or Y went down this frame
     float u, v;
     XrVector3f hitPoint;     // where the pointer meets the panel, in the app space
+    // A window being moved or resized by its control bar. While it runs, the
+    // pointer stays captured by the bar (its plane, unbounded), and both panels
+    // follow the ray in the same frame, so a fast hand cannot outrun the grab.
+    struct {
+        bool active, resize;
+        int win, bar;
+        float hitYaw0, hitY0, yaw0, y0, dist, widthM0, widthDeg0, lo, hi;
+        float yaw, y, widthM, scale;
+    } drag;
 } Home;
 
 // ---- small maths --------------------------------------------------------
@@ -704,6 +713,57 @@ static void panel_remove(Home *h, int i) {
     if (h->hitPanel == i) h->hitPanel = -1;
 }
 
+static float wrap_angle(float a) {
+    while (a > (float)M_PI) a -= 2.0f * (float)M_PI;
+    while (a < -(float)M_PI) a += 2.0f * (float)M_PI;
+    return a;
+}
+
+// Puts a panel at yaw/distance/height (standing-user metres, as panel_add takes them).
+static void panel_place(Home *h, Panel *p, float yaw, float dist, float y) {
+    p->pose.position = (XrVector3f){-sinf(yaw) * dist, y - (h->stage ? 0.0f : 1.6f), -cosf(yaw) * dist};
+    p->pose.orientation = (XrQuaternionf){0, sinf(yaw / 2), 0, cosf(yaw / 2)};
+}
+
+// Where the ray meets a panel's plane, anywhere on it. False if it points away.
+static bool ray_plane(Panel *p, XrPosef aim, XrVector3f *out) {
+    XrVector3f d = qrot(aim.orientation, (XrVector3f){0, 0, -1});
+    XrQuaternionf inv = qconj(p->pose.orientation);
+    XrVector3f rel = {aim.position.x - p->pose.position.x, aim.position.y - p->pose.position.y,
+                      aim.position.z - p->pose.position.z};
+    XrVector3f o = qrot(inv, rel), dl = qrot(inv, d);
+    if (dl.z > -1e-4f) return false;
+    float t = -o.z / dl.z;
+    if (t <= 0) return false;
+    *out = (XrVector3f){aim.position.x + d.x * t, aim.position.y + d.y * t, aim.position.z + d.z * t};
+    return true;
+}
+
+// Moves the dragged window and its bar to follow the pointer's hit point (app space).
+static void drag_update(Home *h, XrVector3f hit) {
+    Panel *w = &h->panels[h->drag.win], *b = &h->panels[h->drag.bar];
+    float hy = atan2f(-hit.x, -hit.z);
+    float hitY = hit.y + (h->stage ? 0.0f : 1.6f);
+    if (!h->drag.resize) {
+        h->drag.yaw = h->drag.yaw0 + wrap_angle(hy - h->drag.hitYaw0);
+        float y = h->drag.y0 + (hitY - h->drag.hitY0);
+        h->drag.y = y < 0.3f ? 0.3f : (y > 2.6f ? 2.6f : y);
+    } else {
+        // Dragging the grip out widens the window on both sides of its centre.
+        float grown = -wrap_angle(hy - h->drag.hitYaw0) * 180.0f / (float)M_PI * 2.0f;
+        float s = (h->drag.widthDeg0 + grown) / h->drag.widthDeg0;
+        h->drag.scale = s < h->drag.lo ? h->drag.lo : (s > h->drag.hi ? h->drag.hi : s);
+        h->drag.widthM = h->drag.widthM0 * h->drag.scale;
+    }
+    w->widthM = h->drag.widthM;
+    w->heightM = w->widthM * (float)w->chain.height / (float)w->chain.width;
+    b->widthM = w->widthM;
+    b->heightM = b->widthM * (float)b->chain.height / (float)b->chain.width;
+    float by = h->drag.y - w->heightM / 2.0f - b->heightM / 2.0f - 0.02f;
+    panel_place(h, w, h->drag.yaw, h->drag.dist, h->drag.y);
+    panel_place(h, b, h->drag.yaw, h->drag.dist, by);
+}
+
 typedef struct { float x, y, z, r, g, b, a; } Vertex;
 
 // A line from a to b, both in a controller's own frame, moved to the world.
@@ -891,6 +951,19 @@ static void frame(Home *h, const float *stMatrices) {
     h->hitPanel = aimValid[h->activeHand]
                       ? ray_panels(h, aim[h->activeHand], &h->u, &h->v, &hitPoint)
                       : -1;
+    if (h->drag.active) {
+        // Captured by the bar: keep the grab on it, follow the ray in this very frame.
+        if (!h->panels[h->drag.bar].used || !h->panels[h->drag.win].used) {
+            h->drag.active = false;
+        } else if (aimValid[h->activeHand]) {
+            XrVector3f hp;
+            if (ray_plane(&h->panels[h->drag.bar], aim[h->activeHand], &hp)) {
+                drag_update(h, hp);
+                hitPoint = hp;
+            }
+            h->hitPanel = h->drag.bar;
+        }
+    }
     if (h->hitPanel < 0) h->pressed = false;
     else h->hitPoint = (XrVector3f){hitPoint.x, hitPoint.y + (h->stage ? 0.0f : 1.6f), hitPoint.z};
     if (gazing) {
@@ -1040,6 +1113,46 @@ JNIEXPORT jint JNICALL JNI(nativeAddPanel)(JNIEnv *env, jclass cls, jlong handle
 
 // Moves and scales a panel (render thread, between frames); the pixel size
 // stays. Same position convention as nativeAddPanel.
+// Starts moving (resize false) or resizing a window by its control bar, from where
+// the pointer is now. scaleLo / scaleHi bound a resize; widthDeg0 is the window's
+// width in degrees of view.
+JNIEXPORT void JNICALL JNI(nativeBeginDrag)(JNIEnv *env, jclass cls, jlong handle, jint win, jint bar,
+                                            jboolean resize, jfloat scaleLo, jfloat scaleHi,
+                                            jfloat widthDeg0) {
+    (void)env; (void)cls;
+    Home *h = (Home *)(intptr_t)handle;
+    if (win < 0 || win >= MAX_PANELS || bar < 0 || bar >= MAX_PANELS) return;
+    if (!h->panels[win].used || !h->panels[bar].used) return;
+    Panel *w = &h->panels[win];
+    float off = h->stage ? 0.0f : 1.6f;
+    h->drag.active = true;
+    h->drag.resize = resize;
+    h->drag.win = win;
+    h->drag.bar = bar;
+    h->drag.hitYaw0 = atan2f(-h->hitPoint.x, -h->hitPoint.z);
+    h->drag.hitY0 = h->hitPoint.y;   // already standing-user metres
+    h->drag.yaw0 = atan2f(-w->pose.position.x, -w->pose.position.z);
+    h->drag.y0 = w->pose.position.y + off;
+    h->drag.dist = hypotf(w->pose.position.x, w->pose.position.z);
+    h->drag.widthM0 = w->widthM;
+    h->drag.widthDeg0 = widthDeg0;
+    h->drag.lo = scaleLo;
+    h->drag.hi = scaleHi;
+    h->drag.yaw = h->drag.yaw0;
+    h->drag.y = h->drag.y0;
+    h->drag.widthM = w->widthM;
+    h->drag.scale = 1.0f;
+}
+
+// Ends the drag. out = {yaw, height (standing-user metres), width in metres, scale}.
+JNIEXPORT void JNICALL JNI(nativeEndDrag)(JNIEnv *env, jclass cls, jlong handle, jfloatArray out) {
+    (void)cls;
+    Home *h = (Home *)(intptr_t)handle;
+    float o[4] = {h->drag.yaw, h->drag.y, h->drag.widthM, h->drag.scale};
+    (*env)->SetFloatArrayRegion(env, out, 0, 4, o);
+    h->drag.active = false;
+}
+
 JNIEXPORT void JNICALL JNI(nativeSetPanelPose)(JNIEnv *env, jclass cls, jlong handle, jint index,
                                                jfloat widthM, jfloat x, jfloat y, jfloat z,
                                                jfloat yaw) {
