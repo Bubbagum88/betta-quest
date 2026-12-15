@@ -72,7 +72,7 @@ typedef struct {
     XrSpace space;          // LOCAL, moved to the head by recenter(); STAGE only if LOCAL fails
     XrSpace base;           // LOCAL as the runtime made it, the reference recenter() offsets
     XrSpace view;           // the head
-    bool wantRecenter;      // set when the session gains focus
+    volatile bool wantRecenter;      // set when the session gains focus
     bool stage;
     XrSpace aim[HANDS];
     XrSpace grip[HANDS];     // where the controller is held, for drawing it
