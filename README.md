@@ -35,7 +35,7 @@ telemetry.
 
 Betta's Library inside VrShell on a Quest 1, with an app's menu open
 (Open, Pin to dock, Rename, Hide, App info, Uninstall) and Betta's dock
-below it. Screenshot by Anonymous950, taken on their own headset.
+below it. Screenshot by Anonymous950, taken on their own headset; CC0.
 
 ## What's in it
 
