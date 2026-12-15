@@ -39,6 +39,7 @@ public final class ProfileFeature implements ShellFeature {
     private TextView nameLabel;
     private EditText nameEdit;
 
+    @Override public io.github.bubbagum88.questshell.core.Slot slot() { return io.github.bubbagum88.questshell.core.Slot.PROFILE; }
     @Override public String title() { return "Profile"; }
 
     @Override public boolean fillsSpace() { return false; }

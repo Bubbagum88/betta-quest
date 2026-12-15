@@ -73,6 +73,7 @@ public final class QuickSettingsFeature implements ShellFeature {
         }
     };
 
+    @Override public io.github.bubbagum88.questshell.core.Slot slot() { return io.github.bubbagum88.questshell.core.Slot.QUICK_SETTINGS; }
     @Override public String title() { return "Quick settings"; }
 
     @Override public boolean fillsSpace() { return false; }
