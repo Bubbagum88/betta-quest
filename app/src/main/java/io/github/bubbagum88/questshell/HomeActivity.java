@@ -31,6 +31,11 @@ public class HomeActivity extends Activity {
                 @Override public void destroy() { screen.destroy(); }
             };
         });
+        // No OpenXR runtime (or no panel): open Betta's flat screen, so
+        // Home as the HOME app never leaves the headset without a launcher.
+        renderer.setOnSetupFailed(() -> startActivity(
+                new android.content.Intent(this, MainActivity.class)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)));
         renderer.start();
     }
 

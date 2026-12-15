@@ -52,16 +52,15 @@
 
         <!--
             Betta Home in Android's HOME slot (VrShell rewrite plan, step 6a;
-            spec 32: ShellEnv is the home today). Off for now. On the
-            lineage branch the image will switch it on once Home can be the
-            home (docs/LINEAGE-PORT.md); until then enable it by hand with
-            pm enable.
+            spec 32: ShellEnv is the home today). On in the lineage
+            branch (isaac's choice 12-15). If Home can't start it opens
+            the flat Betta screen instead (HomeActivity).
         -->
         <activity-alias
             android:name=".HomeSlot"
             android:targetActivity=".HomeActivity"
             android:label="Betta Home"
-            android:enabled="false"
+            android:enabled="true"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

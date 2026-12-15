@@ -65,12 +65,13 @@ build has no installs yet, so that costs nothing there.
 
 ## Home, and what is not decided
 
-- **Betta is not the HOME app yet, on purpose.** Betta Home (`HomeSlot`
-  alias) is disabled in the APK, and Home has never run on Lineage.
-  Replacing Trebuchet before it works would leave a headset with no
-  launcher, so keep Trebuchet in the image for now. To try Home, enable the
-  alias by hand (`pm enable io.github.bubbagum88.betta/.HomeSlot`) and pick
-  it as the home app.
+- **Betta Home is a HOME app now** (isaac's choice 12-15). The `HomeSlot`
+  alias is enabled in the APK. If Home can't start (no OpenXR runtime yet,
+  no panel), it opens Betta's flat screen instead, so the headset keeps a
+  launcher. Trebuchet stays in the image as a second HOME app; with two,
+  Android asks which to use until one is picked as the default (or
+  `cmd package set-home-activity io.github.bubbagum88.betta/.HomeSlot`).
+  Not run on a headset yet.
 - **Making it the default home in the image** (a role setting or removing
   Trebuchet) is open. I have not verified how Android 10 picks the default
   holder of the home role on LineageOS 17.1, so that needs checking in the

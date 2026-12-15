@@ -58,6 +58,7 @@ public final class HomeRenderer extends Thread {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ConcurrentLinkedQueue<Runnable> glTasks = new ConcurrentLinkedQueue<>();
     private final RootClient root;
+    private volatile Runnable onSetupFailed;
     private volatile boolean stopping;
     private volatile long handle;
     private Panel[] panels;
@@ -207,11 +208,26 @@ public final class HomeRenderer extends Thread {
         p.texture.release();
     }
 
+    /**
+     * What to do when Home can't start (no OpenXR runtime, no panel): by
+     * default it closes; as the HOME app it should show a flat screen
+     * instead, so the headset never ends up without a launcher.
+     */
+    public void setOnSetupFailed(Runnable r) { onSetupFailed = r; }
+
+    private Runnable failure() {
+        Runnable r = onSetupFailed;
+        return () -> {
+            if (r != null) r.run();
+            activity.finish();
+        };
+    }
+
     @Override public void run() {
         handle = nativeCreate(activity);
         if (handle == 0) {
             Log.e(TAG, "OpenXR setup failed; see the lines above");
-            main.post(activity::finish);
+            main.post(failure());
             return;
         }
         int max = nativeMaxPanels();
@@ -221,7 +237,7 @@ public final class HomeRenderer extends Thread {
             Log.e(TAG, "no panel for Betta's screen");
             nativeDestroy(handle);
             handle = 0;
-            main.post(activity::finish);
+            main.post(failure());
             return;
         }
         DisplayManager dm = activity.getSystemService(DisplayManager.class);
