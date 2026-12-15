@@ -1,6 +1,12 @@
 package io.github.bubbagum88.questshell;
 
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.os.BatteryManager;
+import android.os.Handler;
+import android.os.Looper;
 import android.content.res.ColorStateList;
 import android.util.Log;
 import android.view.LayoutInflater;
@@ -9,12 +15,15 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
 import io.github.bubbagum88.questshell.core.AppEntry;
+import io.github.bubbagum88.questshell.core.BarGlyph;
+import io.github.bubbagum88.questshell.core.ProcStats;
 import io.github.bubbagum88.questshell.core.ForegroundApp;
 import io.github.bubbagum88.questshell.core.PanelInput;
 import io.github.bubbagum88.questshell.core.ShellFeature;
@@ -70,6 +79,24 @@ final class DockBar implements ShellFeature {
     private Runnable activityWatch;
     private boolean otherPanelActive;
 
+    // Status pill (spec 51) and debug tab.
+    private BarGlyph batteryGlyph;
+    private TextView debugReadout;
+    private final Handler uiHandler = new Handler(Looper.getMainLooper());
+    private long prevProcTicks = -1, prevTotalTicks = -1;
+    private boolean statusListening;
+    private final BroadcastReceiver batteryChanged = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) { showBattery(intent); }
+    };
+    private final Runnable statsTick = new Runnable() {
+        @Override
+        public void run() {
+            updateDebugReadout();
+            uiHandler.postDelayed(this, 2000);
+        }
+    };
+
     @Override
     public String title() {
         return "";
@@ -91,9 +118,10 @@ final class DockBar implements ShellFeature {
         bindMiniIcon(root.findViewById(R.id.btn_profile), "Profile", "systemux://profile");
         bindMiniIcon(root.findViewById(R.id.btn_notifs), "Notifications", "systemux://notifications");
         bindMiniIcon(root.findViewById(R.id.btn_quick), "Quick settings", "systemux://quick_settings");
-        bindMiniIcon(root.findViewById(R.id.btn_settings), "Settings", "systemux://settings");
         tiles = root.findViewById(R.id.dock_tiles);
         librarySlot = root.findViewById(R.id.library_slot);
+        buildStatusPill(root);
+        addDebugTab(root);
         return root;
     }
 
@@ -103,8 +131,196 @@ final class DockBar implements ShellFeature {
         VrTooltips.attach(view, label, PanelInput.MAIN_LAYER, "top", cmd -> host.sendCommand(cmd));
     }
 
+    private void buildStatusPill(View root) {
+        Context context = root.getContext();
+        int ink = context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_btn_text);
+        ((FrameLayout) root.findViewById(R.id.status_wifi)).addView(
+                new BarGlyph(context, BarGlyph.Kind.WIFI, ink));
+        batteryGlyph = new BarGlyph(context, BarGlyph.Kind.BATTERY, ink);
+        ((FrameLayout) root.findViewById(R.id.status_battery)).addView(batteryGlyph);
+        View pill = root.findViewById(R.id.btn_quick);
+        pill.setOnClickListener(v -> host.open("systemux://quick_settings"));
+        VrDepth.set(pill, VrDepth.DEFAULT_DEPTH);
+        VrTooltips.attach(pill, "Quick settings", PanelInput.MAIN_LAYER, "top", cmd -> host.sendCommand(cmd));
+    }
+
+    private void showBattery(Intent intent) {
+        if (batteryGlyph == null || intent == null) return;
+        int level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+        int scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+        int plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0);
+        if (level >= 0 && scale > 0) batteryGlyph.setBattery(level / (float) scale, plugged != 0);
+    }
+
+    /**
+     * The debug tab (spec 51 section 3): drawn behind the bar's right end and
+     * shifted 18 dp over its edge, with three round buttons (Betta's settings,
+     * the bug-report form, dock customisation) and a two-line readout of
+     * this process's CPU and memory. Tapping the readout opens the fuller view.
+     */
+    private void addDebugTab(View root) {
+        Context context = root.getContext();
+        float dp = context.getResources().getDisplayMetrics().density;
+        LinearLayout row = root.findViewById(R.id.bar_row);
+        View body = root.findViewById(R.id.bar_body);
+        body.setTranslationZ(4 * dp);   // the body draws over the tab
+
+        LinearLayout tab = new LinearLayout(context);
+        tab.setOrientation(LinearLayout.HORIZONTAL);
+        tab.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(0xFF12161F);
+        bg.setCornerRadius(24 * dp);
+        tab.setBackground(bg);
+        tab.setPadding(Math.round(26 * dp), Math.round(8 * dp), Math.round(16 * dp), Math.round(8 * dp));
+
+        int ink = 0xFFD7DCE6;
+        LinearLayout buttons = new LinearLayout(context);
+        buttons.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout top = new LinearLayout(context);
+        top.addView(debugButton(context, BarGlyph.Kind.GEAR, ink, "Betta settings",
+                v -> host.open("systemux://settings")));
+        top.addView(debugButton(context, BarGlyph.Kind.BUG, ink, "Report a bug", v -> {
+            try {
+                host.startSystemActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(
+                        "https://github.com/Bubbagum88/betta-quest/issues/new/choose")));
+            } catch (RuntimeException ignored) {
+            }
+        }));
+        buttons.addView(top);
+        buttons.addView(debugButton(context, BarGlyph.Kind.BONE, ink, "Dock settings",
+                v -> host.open("systemux://settings")));
+        tab.addView(buttons);
+
+        debugReadout = new TextView(context);
+        debugReadout.setTextColor(0xFF9AA3B5);
+        debugReadout.setTextSize(8);
+        debugReadout.setGravity(android.view.Gravity.CENTER);
+        debugReadout.setLines(2);
+        debugReadout.setPadding(Math.round(4 * dp), 0, 0, 0);
+        debugReadout.setText(ProcStats.readout(0f, 0));
+        debugReadout.setOnClickListener(v -> showDebugDetails(context));
+        VrDepth.set(debugReadout, VrDepth.DEFAULT_DEPTH);
+        tab.addView(debugReadout);
+
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                Math.round(93 * dp), Math.round(68 * dp));
+        lp.setMarginStart(Math.round(-18 * dp));
+        row.addView(tab, lp);
+    }
+
+    private View debugButton(Context context, BarGlyph.Kind kind, int ink, String label, View.OnClickListener click) {
+        float dp = context.getResources().getDisplayMetrics().density;
+        FrameLayout button = new FrameLayout(context);
+        button.setBackgroundResource(io.github.bubbagum88.questshell.core.R.drawable.vr_circle_highlight);
+        button.setContentDescription(label);
+        int pad = Math.round(5.5f * dp);
+        button.addView(new BarGlyph(context, kind, ink), new FrameLayout.LayoutParams(
+                Math.round(27 * dp) - 2 * pad, Math.round(27 * dp) - 2 * pad, android.view.Gravity.CENTER));
+        button.setOnClickListener(click);
+        VrDepth.set(button, VrDepth.DEFAULT_DEPTH);
+        VrTooltips.attach(button, label, PanelInput.MAIN_LAYER, "top", cmd -> host.sendCommand(cmd));
+        button.setLayoutParams(new LinearLayout.LayoutParams(Math.round(27 * dp), Math.round(27 * dp)));
+        return button;
+    }
+
+    private long readPssMiB(Context context) {
+        android.os.Debug.MemoryInfo info = new android.os.Debug.MemoryInfo();
+        android.os.Debug.getMemoryInfo(info);
+        return info.getTotalPss() / 1024;
+    }
+
+    private String readFirstLine(String path) {
+        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(path))) {
+            return r.readLine();
+        } catch (java.io.IOException | SecurityException e) {
+            return null;
+        }
+    }
+
+    private void updateDebugReadout() {
+        if (debugReadout == null) return;
+        long total = ProcStats.totalTicks(readFirstLine("/proc/stat"));
+        long proc = ProcStats.processTicks(readFirstLine("/proc/self/stat"));
+        float cpu = 0f;
+        if (total > 0 && proc >= 0 && prevTotalTicks > 0 && prevProcTicks >= 0) {
+            cpu = ProcStats.cpuPercent(proc - prevProcTicks, total - prevTotalTicks,
+                    Runtime.getRuntime().availableProcessors());
+        }
+        prevTotalTicks = total;
+        prevProcTicks = proc;
+        debugReadout.setText(ProcStats.readout(cpu, readPssMiB(debugReadout.getContext())));
+    }
+
+    /** The readout's tap: the numbers the bar's two lines cannot hold. */
+    private void showDebugDetails(Context context) {
+        StringBuilder text = new StringBuilder();
+        text.append("Betta process: ").append(debugReadout.getText().toString().replace("\n", ", ")).append('\n');
+        text.append("Wi-Fi address: ").append(wifiAddress()).append('\n');
+        text.append("adb over Wi-Fi: ").append(adbEndpoint()).append('\n');
+        java.io.File poses = new java.io.File("/dev/q1track/poses");
+        text.append("Controller poses: ").append(poses.exists()
+                ? "tracking data present (" + poses.length() + " bytes)" : "no tracking data").append('\n');
+        text.append(frameTimes());
+        io.github.bubbagum88.questshell.core.Dialogs.show(context, new android.app.AlertDialog.Builder(context)
+                .setTitle("Debug").setMessage(text).setPositiveButton("Close", null));
+    }
+
+    /** Monado's once-a-second frame timing (three lines of key=value text), or why it is missing. */
+    private String frameTimes() {
+        java.io.File file = new java.io.File("/dev/q1track/frametimes");
+        StringBuilder out = new StringBuilder("Frame timing:");
+        if (!file.exists()) return out.append(" not available (the runtime does not write /dev/q1track/frametimes)").toString();
+        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(file))) {
+            String line;
+            int n = 0;
+            while ((line = r.readLine()) != null && n++ < 3) out.append("\n  ").append(line);
+            if (n == 0) out.append(" file is empty");
+        } catch (java.io.IOException | SecurityException e) {
+            out.append(" unreadable (").append(e.getMessage()).append(')');
+        }
+        return out.toString();
+    }
+
+    private String wifiAddress() {
+        try {
+            for (java.util.Enumeration<java.net.NetworkInterface> e = java.net.NetworkInterface.getNetworkInterfaces();
+                 e != null && e.hasMoreElements(); ) {
+                java.net.NetworkInterface ni = e.nextElement();
+                if (!ni.getName().startsWith("wlan") || !ni.isUp()) continue;
+                for (java.util.Enumeration<java.net.InetAddress> a = ni.getInetAddresses(); a.hasMoreElements(); ) {
+                    java.net.InetAddress addr = a.nextElement();
+                    if (addr instanceof java.net.Inet4Address) return addr.getHostAddress();
+                }
+            }
+        } catch (java.net.SocketException ignored) {
+        }
+        return "not connected";
+    }
+
+    private String adbEndpoint() {
+        String port = null;
+        try {
+            Process p = new ProcessBuilder("getprop", "service.adb.tcp.port").redirectErrorStream(true).start();
+            try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()))) {
+                port = r.readLine();
+            }
+        } catch (java.io.IOException ignored) {
+        }
+        if (port == null || port.trim().isEmpty() || "-1".equals(port.trim()) || "0".equals(port.trim())) return "off";
+        String ip = wifiAddress();
+        return ("not connected".equals(ip) ? "?" : ip) + ":" + port.trim();
+    }
+
     @Override
     public void onShow() {
+        if (!statusListening) {
+            statusListening = true;
+            Context c = host.context();
+            Intent sticky = c.registerReceiver(batteryChanged, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            showBattery(sticky);
+            uiHandler.post(statsTick);
+        }
         if (activityWatch == null) {
             activityWatch = ForegroundApp.watch(this::refreshForeground);
         }
@@ -114,6 +330,11 @@ final class DockBar implements ShellFeature {
 
     @Override
     public void onHide() {
+        if (statusListening) {
+            statusListening = false;
+            try { host.context().unregisterReceiver(batteryChanged); } catch (IllegalArgumentException ignored) { }
+            uiHandler.removeCallbacks(statsTick);
+        }
         if (activityWatch != null) {
             activityWatch.run();
             activityWatch = null;
