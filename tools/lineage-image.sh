@@ -25,14 +25,22 @@ if echo "$badging" | grep -q "application-debuggable"; then
   echo "refusing: this APK is debuggable. Use the release build." >&2; exit 1
 fi
 
-cert=$("$BT/apksigner" verify --print-certs "$APK" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -1)
+signer=$("$BT/apksigner" verify --print-certs "$APK" 2>&1 || true)
+cert=$(echo "$signer" | sed -n 's/.*certificate SHA-256 digest: *//p' | head -1)
+if [ -z "$cert" ]; then
+  echo "could not read the signing certificate; apksigner said:" >&2
+  echo "$signer" >&2
+  exit 1
+fi
 # The committed debug key's certificate, from the keystore in this repository.
 debug_cert=$(keytool -list -v -keystore "$HERE/../app/betta-debug.keystore" -storepass android 2>/dev/null |
-  sed -n 's/^ *SHA256: //p' | head -1 | tr -d ':' | tr 'A-F' 'a-f')
-if [ -n "$debug_cert" ] && [ "$cert" = "$debug_cert" ]; then
+  sed -n 's/^[[:space:]]*SHA256:[[:space:]]*//p' | head -1 | tr -d ':' | tr 'A-F' 'a-f')
+if [ -z "$debug_cert" ]; then
+  keynote="UNKNOWN (could not read the debug key's certificate to compare)"
+elif [ "$cert" = "$debug_cert" ]; then
   keynote="DEBUG KEY (its private key is public in this repository): bring-up only, never in a shared image"
 else
-  keynote="release key"
+  keynote="not the committed debug key"
 fi
 
 rm -rf "$OUT"
