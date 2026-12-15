@@ -27,7 +27,6 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 public final class HomeRenderer extends Thread {
     static final String TAG = "BettaHome";
     static final int MAIN_W = 1280, MAIN_H = 800, DPI = 160;
-    static final int APP_W = 1024, APP_H = 640;
     /** VIRTUAL_DISPLAY_FLAG_DESTROY_CONTENT_ON_REMOVAL (hidden): close the app with its window. */
     private static final int FLAG_DESTROY_CONTENT_ON_REMOVAL = 1 << 8;
 
@@ -164,6 +163,19 @@ public final class HomeRenderer extends Thread {
      * A new app window with its display and control bar, placed by the
      * side-by-side rule. Render thread. Null: no free panel.
      */
+    /** The size of an app window whose activity names none (spec 11). */
+    static final int DEFAULT_APP_W = 800, DEFAULT_APP_H = 500;
+
+    private android.content.pm.ActivityInfo activityInfo(String component) {
+        try {
+            android.content.ComponentName cn = android.content.ComponentName.unflattenFromString(component);
+            return cn == null ? null : activity.getPackageManager().getActivityInfo(cn,
+                    android.content.pm.PackageManager.GET_META_DATA);
+        } catch (android.content.pm.PackageManager.NameNotFoundException | RuntimeException e) {
+            return null;
+        }
+    }
+
     private static final String PLACES = "betta_home_windows";
 
     /**
@@ -200,19 +212,31 @@ public final class HomeRenderer extends Thread {
             // App windows go outwards from Betta's screen, side by side with a
             // gap: right, left, further right... (spec 47 section 2). The edge
             // of each side is the angle where the next window starts.
+            // The size the app asks for: its activity's default width and height, else 800x500
+            // (spec 11, "panel activity" start size; the 2D-window path is not read, so this is
+            // a guess that it does the same). Dp and px are the same at the display's 160 dpi.
+            int w = DEFAULT_APP_W, h = DEFAULT_APP_H;
+            android.content.pm.ActivityInfo info = activityInfo(component);
+            if (info != null && info.windowLayout != null && info.windowLayout.width > 0
+                    && info.windowLayout.height > 0) {
+                float density = activity.getResources().getDisplayMetrics().density;
+                w = Math.round(info.windowLayout.width / density);
+                h = Math.round(info.windowLayout.height / density);
+            }
+            w = PanelGeometry.clamp(w, PanelGeometry.MIN_W, PanelGeometry.MAX_W);
+            h = PanelGeometry.clamp(h, PanelGeometry.MIN_H, PanelGeometry.MAX_H);
             boolean any = false;
             for (Panel q : panels) if (q != null && q.app != null) any = true;
             if (!any) { appCount = 0; edgeDeg[0] = edgeDeg[1] = 0f; }
             int side = (appCount++ % 2 == 0) ? -1 : 1;
-            float widthDeg = PanelGeometry.degrees(APP_W, PPD);
+            float widthDeg = PanelGeometry.degrees(w, PPD);
             if (edgeDeg[0] == 0f) { edgeDeg[0] = edgeDeg[1] = PanelGeometry.degrees(MAIN_W, PPD) / 2f; }
             int s = side < 0 ? 0 : 1;
             float centreDeg = edgeDeg[s] + GAP_DEG + widthDeg / 2f;
             edgeDeg[s] = centreDeg + widthDeg / 2f;
             float yaw = side * (float) Math.toRadians(centreDeg);
             float r = APP_DIST;
-            int w = APP_W, h = APP_H;
-            float wm = widthM(APP_W, r), py = 1.4f;
+            float wm = widthM(w, r), py = 1.4f;
             // Where the user last left this app's window (saved on every move or resize).
             android.content.SharedPreferences saved = activity.getSharedPreferences(PLACES, 0);
             if (saved.contains(component + ":yaw")) {
