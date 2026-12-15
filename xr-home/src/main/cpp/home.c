@@ -71,6 +71,8 @@ typedef struct {
     XrSpace space;          // STAGE if the runtime has it, else LOCAL
     bool stage;
     XrSpace aim[HANDS];
+    XrSpace grip[HANDS];     // where the controller is held, for drawing it
+    XrAction gripAction;
     XrActionSet actions;
     XrAction aimAction, selectAction, backAction;
     XrPath handPath[HANDS];
@@ -309,6 +311,9 @@ static bool actions_setup(Home *h) {
     strcpy(ai.actionName, "aim");
     strcpy(ai.localizedActionName, "Aim");
     if (XR_FAILED(xrCreateAction(h->actions, &ai, &h->aimAction))) return false;
+    strcpy(ai.actionName, "grip");
+    strcpy(ai.localizedActionName, "Grip pose");
+    if (XR_FAILED(xrCreateAction(h->actions, &ai, &h->gripAction))) return false;
     ai.actionType = XR_ACTION_TYPE_BOOLEAN_INPUT;
     strcpy(ai.actionName, "select");
     strcpy(ai.localizedActionName, "Select");
@@ -323,7 +328,7 @@ static bool actions_setup(Home *h) {
         {"/interaction_profiles/khr/simple_controller", "select/click"},
     };
     for (size_t p = 0; p < sizeof profiles / sizeof *profiles; p++) {
-        XrActionSuggestedBinding b[4];
+        XrActionSuggestedBinding b[6];
         char path[128];
         for (int hand = 0; hand < HANDS; hand++) {
             const char *side = hand == HAND_LEFT ? "left" : "right";
@@ -333,13 +338,16 @@ static bool actions_setup(Home *h) {
             snprintf(path, sizeof path, "/user/hand/%s/input/%s", side, profiles[p].select);
             b[hand * 2 + 1].action = h->selectAction;
             xrStringToPath(h->instance, path, &b[hand * 2 + 1].binding);
+            snprintf(path, sizeof path, "/user/hand/%s/input/grip/pose", side);
+            b[4 + hand].action = h->gripAction;
+            xrStringToPath(h->instance, path, &b[4 + hand].binding);
         }
         XrInteractionProfileSuggestedBinding sb = {XR_TYPE_INTERACTION_PROFILE_SUGGESTED_BINDING};
         xrStringToPath(h->instance, profiles[p].profile, &sb.interactionProfile);
         // Back: B (right) and Y (left) on Touch; the simple profile's menu button.
-        XrActionSuggestedBinding all[6];
+        XrActionSuggestedBinding all[8];
         memcpy(all, b, sizeof b);
-        uint32_t count = 4;
+        uint32_t count = 6;
         if (p == 0) {
             all[count].action = h->backAction;
             xrStringToPath(h->instance, "/user/hand/right/input/b/click", &all[count++].binding);
@@ -361,6 +369,8 @@ static bool actions_setup(Home *h) {
         asi.subactionPath = h->handPath[hand];
         asi.poseInActionSpace.orientation.w = 1;
         if (XR_FAILED(xrCreateActionSpace(h->session, &asi, &h->aim[hand]))) return false;
+        asi.action = h->gripAction;
+        if (XR_FAILED(xrCreateActionSpace(h->session, &asi, &h->grip[hand]))) return false;
     }
     XrSessionActionSetsAttachInfo at = {XR_TYPE_SESSION_ACTION_SETS_ATTACH_INFO};
     at.countActionSets = 1;
@@ -652,8 +662,47 @@ static void panel_remove(Home *h, int i) {
 
 typedef struct { float x, y, z, r, g, b, a; } Vertex;
 
+// A line from a to b, both in a controller's own frame, moved to the world.
+static int ctl_line(Vertex *out, int n, XrPosef p, XrVector3f a, XrVector3f b,
+                    float r, float g, float bl, float al) {
+    XrVector3f wa = qrot(p.orientation, a), wb = qrot(p.orientation, b);
+    out[n++] = (Vertex){p.position.x + wa.x, p.position.y + wa.y, p.position.z + wa.z, r, g, bl, al};
+    out[n++] = (Vertex){p.position.x + wb.x, p.position.y + wb.y, p.position.z + wb.z, r, g, bl, al};
+    return n;
+}
+
+// Betta's own controller outline in the grip pose's frame (metres): a
+// handle along z, a tracking ring at the front, and small axes at the
+// grip point. Drawn as lines; the shape is simple and made for Betta, not
+// copied from any controller model. The proportions are approximate and
+// not yet checked against the real controller in the headset.
+#define CTL_VERTS 54  // vertices per controller: 12 box edges, 12 ring segments, 3 axes, 2 each
+static int build_controller(Vertex *out, int n, XrPosef p, float r, float g, float b) {
+    const float hw = 0.016f, hl0 = -0.02f, hl1 = 0.085f;  // half width; handle from -z (front) to +z
+    XrVector3f c[8];
+    for (int i = 0; i < 8; i++)
+        c[i] = (XrVector3f){(i & 1 ? hw : -hw), (i & 2 ? hw : -hw), (i & 4 ? hl1 : hl0)};
+    static const int edges[12][2] = {{0, 1}, {2, 3}, {4, 5}, {6, 7}, {0, 2}, {1, 3}, {4, 6}, {5, 7},
+                                     {0, 4}, {1, 5}, {2, 6}, {3, 7}};
+    for (int e = 0; e < 12; e++) n = ctl_line(out, n, p, c[edges[e][0]], c[edges[e][1]], r, g, b, 0.9f);
+    // The ring: a circle of 12 segments above the handle's front, tilted back.
+    const int seg = 12;
+    const float rad = 0.045f, cy = 0.04f, cz = -0.03f;
+    for (int i = 0; i < seg; i++) {
+        float a0 = 6.2831853f * i / seg, a1 = 6.2831853f * (i + 1) / seg;
+        n = ctl_line(out, n, p, (XrVector3f){cosf(a0) * rad, cy + sinf(a0) * rad * 0.5f, cz + sinf(a0) * rad * 0.5f},
+                     (XrVector3f){cosf(a1) * rad, cy + sinf(a1) * rad * 0.5f, cz + sinf(a1) * rad * 0.5f},
+                     r, g, b, 0.9f);
+    }
+    // Axes at the grip point: x red, y green, z blue, 3 cm.
+    n = ctl_line(out, n, p, (XrVector3f){0, 0, 0}, (XrVector3f){0.03f, 0, 0}, 1, 0.3f, 0.3f, 1);
+    n = ctl_line(out, n, p, (XrVector3f){0, 0, 0}, (XrVector3f){0, 0.03f, 0}, 0.3f, 1, 0.3f, 1);
+    n = ctl_line(out, n, p, (XrVector3f){0, 0, 0}, (XrVector3f){0, 0, 0.03f}, 0.3f, 0.5f, 1, 1);
+    return n;
+}
+
 static int build_lines(Home *h, Vertex *out, int max, const XrPosef *aim, const bool *aimValid,
-                       XrVector3f hitPoint) {
+                       XrVector3f hitPoint, const XrPosef *grip, const bool *gripValid) {
     int n = 0;
     float floorY = h->stage ? 0.0f : -1.6f;
     // A floor grid, 10 m square, every 50 cm.
@@ -675,6 +724,11 @@ static int build_lines(Home *h, Vertex *out, int max, const XrPosef *aim, const 
         float a = active ? 0.9f : 0.3f;
         out[n++] = (Vertex){o.x, o.y, o.z, 0.6f, 0.8f, 1.0f, a};
         out[n++] = (Vertex){e.x, e.y, e.z, 0.6f, 0.8f, 1.0f, a * 0.4f};
+    }
+    for (int hand = 0; hand < HANDS && n + CTL_VERTS <= max; hand++) {
+        if (!gripValid[hand]) continue;
+        n = hand == HAND_LEFT ? build_controller(out, n, grip[hand], 0.5f, 0.9f, 1.0f)
+                              : build_controller(out, n, grip[hand], 1.0f, 0.8f, 0.5f);
     }
     return n;
 }
@@ -712,6 +766,8 @@ static void frame(Home *h, const float *stMatrices) {
     xrSyncActions(h->session, &sync);
     XrPosef aim[HANDS];
     bool aimValid[HANDS] = {false, false};
+    XrPosef grip[HANDS];
+    bool gripValid[HANDS] = {false, false};
     for (int hand = 0; hand < HANDS; hand++) {
         XrActionStateGetInfo gi = {XR_TYPE_ACTION_STATE_GET_INFO};
         gi.action = h->selectAction;
@@ -728,6 +784,13 @@ static void frame(Home *h, const float *stMatrices) {
             (loc.locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT)) {
             aim[hand] = loc.pose;
             aimValid[hand] = true;
+        }
+        XrSpaceLocation gl = {XR_TYPE_SPACE_LOCATION};
+        if (XR_SUCCEEDED(xrLocateSpace(h->grip[hand], h->space, fs.predictedDisplayTime, &gl)) &&
+            (gl.locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT) &&
+            (gl.locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT)) {
+            grip[hand] = gl.pose;
+            gripValid[hand] = true;
         }
     }
     {
@@ -818,8 +881,8 @@ static void frame(Home *h, const float *stMatrices) {
         uint32_t nv = 0;
         xrLocateViews(h->session, &vli, &vs, 2, &nv, views);
 
-        Vertex lines[100];
-        int lineCount = build_lines(h, lines, 100, aim, aimValid, hitPoint);
+        Vertex lines[400];
+        int lineCount = build_lines(h, lines, 400, aim, aimValid, hitPoint, grip, gripValid);
         glBindBuffer(GL_ARRAY_BUFFER, h->vbo);
         glBufferData(GL_ARRAY_BUFFER, lineCount * (GLsizeiptr)sizeof(Vertex), lines, GL_STREAM_DRAW);
         glEnableVertexAttribArray(0);
