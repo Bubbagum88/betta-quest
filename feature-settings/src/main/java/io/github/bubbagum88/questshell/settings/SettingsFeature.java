@@ -38,7 +38,7 @@ public final class SettingsFeature implements ShellFeature {
             .add("controllers", "mapping", "Button remapping", new ButtonMappingSection(),
                     "remap", "buttons", "swap", "accessibility", "controller", "trigger", "grip")
             .add("display", "brightness", "Brightness (test)", new BrightnessSection(), "screen", "brightness")
-            .add("display", "backlight", "Backlight", new BacklightSection(), "persistence", "screen")
+            .add("display", "backlight", "Backlight", new HelperSections.Backlight(), "persistence", "screen")
             .add("display", "stereo", "3D", new StereoSection(), "3d", "stereo", "depth")
             .add("apps", "android", "Android settings", new AndroidPagesSection(),
                     "apps", "permissions", "developer", "android")
@@ -49,7 +49,8 @@ public final class SettingsFeature implements ShellFeature {
             .add("storage", "storage", "Storage", new StorageSection(), "space", "free", "size")
             .add("telemetry", "meta", "Telemetry", new TelemetrySection(), "privacy", "analytics", "logging")
             .add("customization", "pins", "Pinned apps", new PinsSection(), "pin", "dock", "order", "favourite")
-            .add("customization", "led", "Status LED", new LedSection(), "led", "light", "colour", "color");
+            .add("customization", "led", "Status LED", new HelperSections.Led(), "led", "light", "colour", "color")
+            .add("display", "fan", "Fan", new HelperSections.Fan(), "fan", "cooling", "temperature", "rpm");
     }
 
     /**
