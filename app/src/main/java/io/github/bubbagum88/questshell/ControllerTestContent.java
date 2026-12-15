@@ -89,6 +89,7 @@ final class ControllerTestContent implements PanelContent {
     private void loop() {
         byte[] a = new byte[TrackState.SIZE], b = new byte[TrackState.SIZE];
         try (RandomAccessFile f = new RandomAccessFile(SHM, "r")) {
+            Log.i(TAG, "reading " + SHM + " (" + f.length() + " bytes)");
             long lastUpdate = -1;
             while (running) {
                 f.seek(0);

@@ -15,23 +15,26 @@ import io.github.bubbagum88.questshell.core.ShellScreen;
  */
 public class HomeActivity extends Activity {
     private HomeRenderer renderer;
+    private volatile HomeContent home;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         renderer = new HomeRenderer(this, (ui, activity) -> {
-            if (getIntent().getBooleanExtra(ControllerTestContent.EXTRA, false))
-                return new ControllerTestContent(ui, activity);
             // ui as the launcher too: its startActivity opens apps in
             // windows inside Home when it can (see LaunchContext).
             ShellScreen screen = new ShellScreen(ui, ui, Features.create());
             screen.setRouter(BettaPanels.router(ui, ui));
-            return new PanelContent() {
+            PanelContent betta = new PanelContent() {
                 @Override public android.view.View view() { return screen.view(); }
                 @Override public void onShow() { screen.onShow(); }
                 @Override public void onHide() { screen.onHide(); }
                 @Override public void destroy() { screen.destroy(); }
             };
+            HomeContent content = new HomeContent(ui, activity, betta);
+            home = content;
+            if (getIntent().getBooleanExtra(ControllerTestContent.EXTRA, false)) content.showTest(true);
+            return content;
         });
         // No OpenXR runtime (or no panel): open Betta's flat screen, so
         // Home as the HOME app never leaves the headset without a launcher.
@@ -41,14 +44,16 @@ public class HomeActivity extends Activity {
         renderer.start();
     }
 
-    /** Started again with or without the controller test: rebuild the panel to match. */
+    /** Started again with the controller test extra: switch the panel to it, no rebuild. */
     @Override
     protected void onNewIntent(android.content.Intent intent) {
         super.onNewIntent(intent);
-        boolean was = getIntent().getBooleanExtra(ControllerTestContent.EXTRA, false);
-        boolean now = intent.getBooleanExtra(ControllerTestContent.EXTRA, false);
         setIntent(intent);
-        if (was != now || now) recreate();
+        boolean test = intent.getBooleanExtra(ControllerTestContent.EXTRA, false);
+        android.util.Log.i("ControllerTest", "onNewIntent, controller_test=" + test
+                + ", panel ready=" + (home != null));
+        if (test && home != null) home.showTest(true);
+        // Not ready yet: the extra stays in getIntent() and the panel reads it when it is made.
     }
 
     /**
