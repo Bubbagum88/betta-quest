@@ -90,4 +90,18 @@ public class SettingCatalogueTest {
         assertEquals("", adb.detail("ok off - -"));
         assertEquals("adbwifi on", adb.writeCommand("on"));
     }
+
+    @Test
+    public void languageChoicesAreAllOnTheHelpersList() {
+        SettingItem language = SettingCatalogue.groups().stream().flatMap(g -> g.items.stream())
+                .filter(x -> x.id.equals("language")).findFirst().get();
+        assertEquals("get locale", language.readCommand);
+        for (RootOptions.Option o : language.options) {
+            assertTrue(o.value, io.github.bubbagum88.questshell.core.Locales.allowed(o.value));
+            assertEquals("locale " + o.value, language.writeCommand(o.value));
+        }
+        assertEquals(0, language.selected("ok en-US"));
+        assertEquals(2, language.selected("ok de-DE"));
+        assertEquals(0, language.selected("ok -"));   // nothing saved: the default
+    }
 }

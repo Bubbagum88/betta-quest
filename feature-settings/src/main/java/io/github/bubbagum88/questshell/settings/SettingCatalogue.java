@@ -1,6 +1,7 @@
 package io.github.bubbagum88.questshell.settings;
 
 import io.github.bubbagum88.questshell.core.AndroidSettings;
+import io.github.bubbagum88.questshell.core.Locales;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -59,6 +60,12 @@ final class SettingCatalogue {
             new Option("Blue-yellow (tritanomaly)", "13"), new Option("Grayscale", "0"),
     };
 
+    private static Option[] localeOptions() {
+        Option[] out = new Option[Locales.ALL.length];
+        for (int i = 0; i < out.length; i++) out[i] = new Option(Locales.ALL[i][0], Locales.ALL[i][1]);
+        return out;
+    }
+
     static List<Group> groups() {
         List<Group> groups = new ArrayList<>();
         groups.add(new Group("network", "wifi", "Wi-Fi", new String[] {"wifi", "wireless", "internet", "network"},
@@ -109,6 +116,10 @@ final class SettingCatalogue {
                         "60000", SCREEN_OFF),
                 SettingItem.androidChoice("", "Stay awake", "Keeps the screen on while charging.", "global",
                         "stay_on_while_plugged_in", "0", new Option("Never", "0"), new Option("While charging", "7"))));
+        groups.add(new Group("system", "language", "Language",
+                new String[] {"language", "locale", "region", "english", "deutsch"},
+                SettingItem.helperChoice("language", "Language",
+                        "Applies to apps as they open; some need a restart to follow it.", "locale", "en-US", localeOptions())));
         groups.add(new Group("system", "datetime", "Date and time",
                 new String[] {"clock", "24", "hour", "time zone", "timezone", "automatic"},
                 SettingItem.androidChoice("24_hour_format", "Clock", "", "system", "time_12_24", "12",

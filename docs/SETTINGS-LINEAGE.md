@@ -56,7 +56,7 @@ the PR), **next** = Android or helper work that is ready to write, **blocked**
 | HEARING (4) | Android: `master_mono`, `master_balance` (**done**); captions n/a | done |
 | INSTALLED_APPS (1) | Betta: existing Apps pages | done (earlier) |
 | KEYBOARD (6) | Betta: autocorrect flag for Home's keyboard; federated learning n/a | next |
-| LANGUAGE_AND_REGION (7) | Android: 24-hour clock, automatic time and zone (**done**); language and time zone pick via locale/`persist.sys.timezone` (next); temperature unit is Betta | partly done |
+| LANGUAGE_AND_REGION (7) | Android: 24-hour clock, automatic time and zone (**done**); language (**done**: helper `locale TAG` calls the activity manager's persistent configuration, as Android's Settings does, from a 16-language list); time zone pick (next); temperature unit is Betta | partly done |
 | LIBRARY_FILTER_PERSONALIZATION (5) | Betta: Library sort and filter defaults | next |
 | MOBILITY (7) | Runtime: height boost, lying down. Haptics and swap hand: Controller row. Voice controller n/a | blocked |
 | PERMISSIONS_PER_GROUP (2) | n/a | n/a |
