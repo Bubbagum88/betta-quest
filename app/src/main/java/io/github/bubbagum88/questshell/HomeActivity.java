@@ -20,6 +20,8 @@ public class HomeActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         renderer = new HomeRenderer(this, (ui, activity) -> {
+            if (getIntent().getBooleanExtra(ControllerTestContent.EXTRA, false))
+                return new ControllerTestContent(ui, activity);
             // ui as the launcher too: its startActivity opens apps in
             // windows inside Home when it can (see LaunchContext).
             ShellScreen screen = new ShellScreen(ui, ui, Features.create());
@@ -37,6 +39,16 @@ public class HomeActivity extends Activity {
                 new android.content.Intent(this, MainActivity.class)
                         .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)));
         renderer.start();
+    }
+
+    /** Started again with or without the controller test: rebuild the panel to match. */
+    @Override
+    protected void onNewIntent(android.content.Intent intent) {
+        super.onNewIntent(intent);
+        boolean was = getIntent().getBooleanExtra(ControllerTestContent.EXTRA, false);
+        boolean now = intent.getBooleanExtra(ControllerTestContent.EXTRA, false);
+        setIntent(intent);
+        if (was != now || now) recreate();
     }
 
     /**
