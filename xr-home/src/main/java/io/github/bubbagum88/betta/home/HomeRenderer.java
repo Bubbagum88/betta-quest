@@ -79,6 +79,9 @@ public final class HomeRenderer extends Thread {
         PanelPresentation presentation;   // Betta's screen only
         Keyboard keyboard;                // the keyboard panel only
         String app;                       // app windows: the component shown
+        int displayId = -1;               // app windows: the display they run on
+        boolean framework;                // opened for the framework, which launches the app
+        int taskId;
         // Where the window sits: yaw (radians) and distance in the plane, height of its centre.
         float yaw, dist, y, widthM;
         Panel owner;                      // a control bar: the window it belongs to
@@ -127,6 +130,29 @@ public final class HomeRenderer extends Thread {
         if (!root.ensureStarted()) return false;
         String component = intent.getComponent().flattenToShortString();
         glTasks.add(() -> {
+            Panel p = newAppPanel(component);
+            if (p == null) {
+                main.post(() -> activity.startActivity(intent));
+                return;
+            }
+            int displayId = p.display.getDisplay().getDisplayId();
+            Log.i(TAG, "app window " + p.index + " on display " + displayId + ": " + component);
+            root.launch(displayId, component, ok -> {
+                if (!ok) {
+                    Log.w(TAG, "root launch failed; opening as a VrShell window instead");
+                    glTasks.add(() -> closePanel(p));
+                    main.post(() -> activity.startActivity(intent));
+                }
+            });
+        });
+        return true;
+    }
+
+    /**
+     * A new app window with its display and control bar, placed by the
+     * side-by-side rule. Render thread. Null: no free panel.
+     */
+    private Panel newAppPanel(String component) {
             // App windows go outwards from Betta's screen, side by side with a
             // gap: right, left, further right... (spec 47 section 2). The edge
             // of each side is the angle where the next window starts.
@@ -143,26 +169,80 @@ public final class HomeRenderer extends Thread {
             float r = APP_DIST;
             Panel p = addPanel(APP_W, APP_H, widthM(APP_W, r), (float) (-Math.sin(yaw) * r), 1.4f,
                     (float) (-Math.cos(yaw) * r), yaw);
-            if (p == null) {
-                main.post(() -> activity.startActivity(intent));
-                return;
-            }
+            if (p == null) return null;
             p.app = component;
             DisplayManager dm = activity.getSystemService(DisplayManager.class);
             p.display = dm.createVirtualDisplay("BettaHomeApp" + p.index, APP_W, APP_H, DPI,
                     p.surface, FLAG_DESTROY_CONTENT_ON_REMOVAL);
-            addBar(p, intent.getComponent().getPackageName(), true);
-            int displayId = p.display.getDisplay().getDisplayId();
-            Log.i(TAG, "app window " + p.index + " on display " + displayId + ": " + component);
-            root.launch(displayId, component, ok -> {
-                if (!ok) {
-                    Log.w(TAG, "root launch failed; opening as a VrShell window instead");
-                    glTasks.add(() -> closePanel(p));
-                    main.post(() -> activity.startActivity(intent));
+            p.displayId = p.display.getDisplay().getDisplayId();
+            addBar(p, component.contains("/") ? component.substring(0, component.indexOf('/')) : component, true);
+            return p;
+    }
+
+    // ---- Windows the framework asks for (docs/PANEL-API.md) ----------------
+
+    /** Told when a window opened for the framework closes (control bar, or Home leaving). */
+    public interface PanelClosedListener { void onPanelClosed(int displayId); }
+
+    private static volatile HomeRenderer current;
+    private static volatile PanelClosedListener closedListener;
+    /** task id -> display id, for windows opened for the framework. */
+    private final java.util.concurrent.ConcurrentHashMap<Integer, Integer> frameworkTasks =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The running Home, or null. */
+    public static HomeRenderer current() { return current; }
+
+    /** The framework's task for a window ended: close the window, without telling the framework back. */
+    public void closeFrameworkWindow(int displayId) {
+        glTasks.add(() -> {
+            if (panels == null) return;
+            for (Panel q : panels) {
+                if (q != null && q.framework && q.displayId == displayId) {
+                    q.framework = false;
+                    if (q.taskId > 0) frameworkTasks.remove(q.taskId);
+                    closePanel(q);
+                    return;
                 }
-            });
+            }
         });
-        return true;
+    }
+
+    public static void setPanelClosedListener(PanelClosedListener l) { closedListener = l; }
+
+    /**
+     * Makes a window for an app the framework is about to launch and returns
+     * its display id; the framework launches the app on it. Any thread. -1: open
+     * it on display 0 as usual (Home not ready, a VR app, no free panel, or no
+     * answer within timeoutMs). A task that already has an open window gets that
+     * window's display again.
+     */
+    public int requestFrameworkWindow(String pkg, String component, int taskId, long timeoutMs) {
+        if (handle == 0 || panels == null || pkg == null || component == null) return -1;
+        if (isVrApp(pkg)) return -1;
+        if (taskId > 0) {
+            Integer open = frameworkTasks.get(taskId);
+            if (open != null) return open;
+        }
+        java.util.concurrent.atomic.AtomicBoolean abandoned = new java.util.concurrent.atomic.AtomicBoolean();
+        java.util.concurrent.ArrayBlockingQueue<Integer> result = new java.util.concurrent.ArrayBlockingQueue<>(1);
+        glTasks.add(() -> {
+            Panel p = abandoned.get() ? null : newAppPanel(component);
+            if (p == null) { result.offer(-1); return; }
+            p.framework = true;
+            p.taskId = taskId;
+            if (taskId > 0) frameworkTasks.put(taskId, p.displayId);
+            Log.i(TAG, "framework window " + p.index + " on display " + p.displayId + ": " + component
+                    + " (task " + taskId + ")");
+            if (abandoned.get()) { closePanel(p); return; }
+            result.offer(p.displayId);
+        });
+        try {
+            Integer id = result.poll(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS);
+            if (id != null) return id;
+        } catch (InterruptedException ignored) { }
+        abandoned.set(true);
+        return -1;
     }
 
     /**
@@ -359,6 +439,11 @@ public final class HomeRenderer extends Thread {
     private void closePanel(Panel p) {
         if (p.bar != null) { Panel b = p.bar; p.bar = null; closePanel(b); }
         if (p.owner != null) p.owner.bar = null;
+        if (p.framework) {
+            if (p.taskId > 0) frameworkTasks.remove(p.taskId);
+            PanelClosedListener l = closedListener;
+            if (l != null && p.displayId >= 0) l.onPanelClosed(p.displayId);
+        }
         if (drag != null && (drag.window == p || drag.window == p.owner)) drag = null;
         panels[p.index] = null;
         if (lastApp == p) lastApp = null;
@@ -394,6 +479,7 @@ public final class HomeRenderer extends Thread {
 
     @Override public void run() {
         handle = nativeCreate(activity);
+        current = this;
         if (handle == 0) {
             Log.e(TAG, "OpenXR setup failed; see the lines above");
             main.post(failure());
@@ -485,6 +571,7 @@ public final class HomeRenderer extends Thread {
         for (Panel p : panels) if (p != null) closePanel(p);
         root.close();
         main.post(activity::finish);
+        current = null;
         nativeDestroy(handle);
         handle = 0;
     }

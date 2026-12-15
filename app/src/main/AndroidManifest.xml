@@ -76,5 +76,9 @@
             ContextMenuPanelService) are not declared. Their classes stay
             for now, unused, to keep merges from main small.
         -->
+
+        <!-- The framework's way into Betta Home's windows (docs/PANEL-API.md).
+             Open to bind; every call checks the caller is the system (uid 1000). -->
+        <service android:name=".PanelHostService" android:exported="true" />
     </application>
 </manifest>
