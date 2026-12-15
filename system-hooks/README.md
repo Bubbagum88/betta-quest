@@ -46,6 +46,20 @@ Betta is deliberately put in that slot. Everything is logged under the tag
 .\adb install -r betta-system-hooks-r<run>-<sha>.apk
 #    (enable in LSPosed Manager, tick "System Framework", reboot)
 
+# 2. Arm the hooks, install Betta over Meta's SystemUX, reboot twice, verify
+.\tools\run-headset-test.ps1 -SystemuxApk betta-systemux-r<run>-<sha>.apk
+```
+
+`run-headset-test.ps1` (in this folder's `tools/`) does steps 2–4 in one run —
+arms `persist.betta.systemux_slot`, installs the systemux APK, reboots twice
+(waiting for `sys.boot_completed` after each one instead of a fixed sleep),
+checks `pm path com.oculus.systemux` after each reboot, and saves the filtered
+`BettaSystemHooks` / `verifyFirstPartyUID` logcat lines to a timestamped file.
+Run it from the folder that holds `adb.exe`, same as any other `.\adb`
+command. It only reports the result — manual steps are still below if you'd
+rather run them one at a time:
+
+```
 # 2. Arm the hooks
 .\adb shell su -c 'resetprop persist.betta.systemux_slot 1'
 
