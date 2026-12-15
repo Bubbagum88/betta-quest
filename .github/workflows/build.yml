@@ -39,7 +39,7 @@ jobs:
             echo "BETTA_KEY_PASSWORD=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
           } >> "$GITHUB_ENV"
       - name: Test and build
-        run: gradle --no-daemon testDebugUnitTest :app:assembleDebug :app:assembleRelease :xr-probe:assembleDebug
+        run: gradle --no-daemon testDebugUnitTest :app:assembleDebug :app:assembleRelease :xr-probe:assembleDebug :system-hooks:assembleDebug
       # betta-r<run>-<short commit>.apk; the artifact has the same name.
       - name: Name the APK
         id: name
@@ -50,6 +50,8 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk "out/$name.apk"
           # VrShell rewrite step 1: the OpenXR probe, a separate small app.
           cp xr-probe/build/outputs/apk/debug/xr-probe-debug.apk "out/betta-xr-probe-r${{ github.run_number }}-$short.apk"
+          # Experimental system_server LSPosed module (module-free install route).
+          cp system-hooks/build/outputs/apk/debug/system-hooks-debug.apk "out/betta-system-hooks-r${{ github.run_number }}-$short.apk"
           echo "name=$name" >> "$GITHUB_OUTPUT"
           ls -l out
           # Which key signed this build (compare before installing over Betta).

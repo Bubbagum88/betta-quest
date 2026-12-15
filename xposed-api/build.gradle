@@ -1,0 +1,11 @@
+// Compile-only stubs of the Xposed API, so Betta's system_server hooks build
+// without an external Xposed-API Maven repository. The real classes come from
+// the LSPosed framework at runtime; :system-hooks depends on this with
+// compileOnly, so none of these stubs are packaged into its APK.
+plugins { id 'com.android.library' }
+
+android {
+    namespace 'de.robv.android.xposed'
+    compileSdk 34
+    defaultConfig { minSdk 29 }
+}
