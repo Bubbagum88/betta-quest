@@ -44,9 +44,9 @@ the PR), **next** = Android or helper work that is ready to write, **blocked**
 | DEVICE_ACCOUNTS (4) | n/a | n/a |
 | DEVICE_SECURITY (9) | Android: lock-screen credential via Android's own lock settings activity; Betta shows state | next |
 | DEVICE_STORAGE (1) | Betta: existing Storage section | done (earlier) |
-| DISPLAY (8) | Helper: backlight (existing). Night shift: Android `night_display_*` (next). 120 Hz and fit adjustment: n/a on Quest 1 | partly done |
+| DISPLAY (8) | Helper: backlight (existing). Night shift: Android `night_display_*` (**done**). 120 Hz and fit adjustment: n/a on Quest 1 | partly done |
 | DISPLAY_THEME (2) | Android: helper `theme` = `cmd uimode night` (**done**) | done |
-| DO_NOT_DISTURB (3) | Android: `cmd notification set_dnd` / Zen mode (next); the immersive twin is Betta's own flag | next |
+| DO_NOT_DISTURB (3) | Android: `zen_mode` (**done**); the immersive twin is Betta's own flag | partly done |
 | EXPERIMENTAL_FEATURES (11) | Betta: background audio and backlight roll-off as Betta flags; assistant, rewind and avalanche items are n/a | next |
 | GUARDIAN_GENERAL (8) | Runtime: boundary colour, double-tap passthrough, redraw. Monado has no Guardian yet | blocked on Guardian |
 | GUARDIAN_MIXED_REALITY (5) | n/a: Quest 3 | n/a |
@@ -66,9 +66,9 @@ the PR), **next** = Android or helper work that is ready to write, **blocked**
 | PRIVACY_DEVICE_PERMISSIONS (8) | hand tracking row follows HANDS; spatial data n/a (no cloud); eye and face n/a | blocked |
 | PTC (2), QUEST_LINK (9) | n/a | n/a |
 | ROOT (4) | Betta: Settings home tiles | done (earlier) |
-| SOFTWARE_UPDATE (4) | Betta: shows the Lineage build and Betta versions; no update button | next |
+| SOFTWARE_UPDATE (4) | Betta: Lineage build and Betta version shown in About (**done**); no update button | done |
 | SOUND (4) | Android: touch sounds (**done**), mic mute via `AudioManager` (next); notification sound is Betta's Notifications section | partly done |
-| SYSTEM_ABOUT (7) | Android: MAC address, build; pairing code n/a; legal links Betta | next |
+| SYSTEM_ABOUT (7) | Android: build, LineageOS, Android and security patch versions, model, Betta version (**done**, About section); MAC address and legal links next; pairing code n/a | partly done |
 | SYSTEM_DEVELOPER (8) | Android: USB debugging and wireless debugging (adb over Wi-Fi, port 5555, persists; **done**), MTP via USB config (next); Guardian pause and hand-tracking overrides follow the runtime; debug UI toggles are Betta flags | partly done |
 | SYSTEM_POWER (4) | Android: screen-off time and keep-awake-while-charging (**done**); idle shutdown n/a on Lineage; auto wake needs the proximity sensor path | partly done |
 | TEXT_PERSONALIZATION (2) | Android: `font_scale` (**done**) | done |

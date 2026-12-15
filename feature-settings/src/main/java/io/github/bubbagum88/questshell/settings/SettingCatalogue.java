@@ -71,6 +71,17 @@ final class SettingCatalogue {
                         new Option("Light", "day"), new Option("Dark", "night"), new Option("Automatic", "auto")),
                 SettingItem.androidChoice("font_size", "Text size", "Android's own text size; Betta's panels follow it.",
                         "system", "font_scale", "1.0", TEXT_SIZES)));
+        groups.add(new Group("display", "nightlight", "Night light",
+                new String[] {"night", "warm", "blue light", "eye", "colour temperature"},
+                SettingItem.androidToggle("night_shift", "Night light", "Warms the colours.", "secure",
+                        "night_display_activated", false),
+                SettingItem.androidChoice("night_shift_temperature", "Warmth", "", "secure",
+                        "night_display_color_temperature", "2850",
+                        new Option("Slightly warm", "4000"), new Option("Warm", "3400"), new Option("Very warm", "2850"),
+                        new Option("Extra warm", "2400")),
+                SettingItem.androidChoice("", "Schedule", "Automatic uses sunset to sunrise (needs a location).",
+                        "secure", "night_display_auto_mode", "0",
+                        new Option("Never", "0"), new Option("Custom hours", "1"), new Option("Sunset to sunrise", "2"))));
         groups.add(new Group("display", "colour", "Colour correction",
                 new String[] {"colour", "color", "filter", "accessibility", "colorblind", "invert", "contrast"},
                 SettingItem.androidToggle("color_correction", "Colour correction", "", "secure",
@@ -86,6 +97,12 @@ final class SettingCatalogue {
                 SettingItem.androidChoice("accessibility_audio_balance", "Audio balance", "", "system",
                         "master_balance", "0", BALANCE),
                 SettingItem.androidToggle("", "Touch sounds", "", "system", "sound_effects_enabled", true)));
+        groups.add(new Group("sound", "dnd", "Do not disturb",
+                new String[] {"dnd", "silence", "quiet", "interrupt", "mute"},
+                SettingItem.androidChoice("do_not_disturb", "Do not disturb", "Sets Android's interruption filter.",
+                        "global", "zen_mode", "0",
+                        new Option("Off", "0"), new Option("Priority only", "1"),
+                        new Option("Alarms only", "3"), new Option("Total silence", "2"))));
         groups.add(new Group("power", "screen", "Screen and charging",
                 new String[] {"sleep", "timeout", "screen off", "auto sleep", "stay awake", "charging", "plugged"},
                 SettingItem.androidChoice("auto_sleep_time", "Screen off after", "", "system", "screen_off_timeout",

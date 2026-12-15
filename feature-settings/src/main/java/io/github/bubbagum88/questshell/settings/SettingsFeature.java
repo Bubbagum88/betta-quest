@@ -52,6 +52,7 @@ public final class SettingsFeature implements ShellFeature {
             .add("customization", "pins", "Pinned apps", new PinsSection(), "pin", "dock", "order", "favourite")
             .add("customization", "led", "Status LED", new HelperSections.Led(), "led", "light", "colour", "color")
             .add("display", "fan", "Fan", new HelperSections.Fan(), "fan", "cooling", "temperature", "rpm")
+            .add("system", "about", "About", new AboutSection(), "version", "build", "lineage", "android", "model", "software")
             .add("apps", "rootaccess", "Root access", new HelperSections.RootAccess(), "root", "adb", "developer", "su");
     }
 

@@ -47,6 +47,7 @@ import java.nio.charset.StandardCharsets;
  * theme day|night|auto                  cmd uimode night no|yes|auto
  * adbwifi on|off                      adb over Wi-Fi: persist.adb.tcp.port and service.adb.tcp.port 5555 or empty, then restart adbd
  * get adbwifi                           "on|off IP PORT" (IP is - when there is no Wi-Fi address)
+ * prop NAME                            a read-only property from core's SystemProps list
  * get wifi|bluetooth|theme              "on" or "off"; the theme as "day", "night" or "auto"
  * </pre>
  * The last two serve Betta's Settings on LineageOS. They take no free text:
@@ -250,6 +251,12 @@ public final class RootHelper {
                 Process p = new ProcessBuilder("setprop", "ctl.restart", "adbd").redirectErrorStream(true).start();
                 String text = new String(readAll(p), StandardCharsets.UTF_8).trim();
                 return (p.waitFor() == 0 ? "ok " : "err ") + text;
+            }
+            case "prop": {
+                if (a.length != 2 || !io.github.bubbagum88.questshell.core.SystemProps.allowed(a[1])) return "err bad prop";
+                Process p = new ProcessBuilder("getprop", a[1]).redirectErrorStream(true).start();
+                String text = new String(readAll(p), StandardCharsets.UTF_8).trim();
+                return (p.waitFor() == 0 ? "ok " : "err ") + (text.isEmpty() ? "-" : text);
             }
             case "theme": {
                 if (a.length != 2) return "err bad theme";

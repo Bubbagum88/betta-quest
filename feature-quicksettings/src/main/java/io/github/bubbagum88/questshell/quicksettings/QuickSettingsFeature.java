@@ -136,7 +136,9 @@ public final class QuickSettingsFeature implements ShellFeature {
         radios = new LinearLayout(context);
         radios.setOrientation(LinearLayout.HORIZONTAL);
         radios.setGravity(Gravity.CENTER_VERTICAL);
-        column.addView(radios);
+        HorizontalScrollView radioScroll = new HorizontalScrollView(context);
+        radioScroll.addView(radios);
+        column.addView(radioScroll);
         return column;
     }
 
