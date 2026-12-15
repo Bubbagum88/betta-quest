@@ -60,6 +60,9 @@ public final class HomeRenderer extends Thread {
                                      float x, float y, float z, float yaw);
     static native int nativePanelTexture(long handle, int index);
     static native void nativeRemovePanel(long handle, int index);
+    static native void nativeBeginDrag(long handle, int win, int bar, boolean resize, float scaleLo,
+                                       float scaleHi, float widthDeg0);
+    static native void nativeEndDrag(long handle, float[] out);
     static native void nativeSetPanelPose(long handle, int index, float widthM, float x, float y,
                                           float z, float yaw);
     static native boolean nativeResizePanel(long handle, int index, int widthPx, int heightPx,
@@ -355,72 +358,45 @@ public final class HomeRenderer extends Thread {
     }
 
     private static final class Drag {
-        Panel window;
+        Panel window, bar;
         boolean resize;
-        float hitYaw0, hitY0, yaw0, y0, widthM0;
         int w0, h0;
-        float scale = 1f;
     }
-    /** Render thread only: the move or resize under way. */
+    /** Render thread only: the move or resize under way. The native side follows the pointer. */
     private Drag drag;
 
-    private static float hitYaw(float x, float z) { return (float) Math.atan2(-x, -z); }
-
-    private static float wrap(float a) {
-        while (a > Math.PI) a -= 2 * Math.PI;
-        while (a < -Math.PI) a += 2 * Math.PI;
-        return a;
-    }
-
     /** Grab on a control bar: close is a touch, the middle moves, the grip resizes. */
-    private boolean startDrag(Panel bar, float xPx, float[] out) {
+    private boolean startDrag(Panel bar, float xPx) {
         Panel w = bar.owner;
         if (w == null || xPx < ControlBar.CLOSE_W) return false;
         Drag d = new Drag();
         d.window = w;
+        d.bar = bar;
         d.resize = xPx > bar.width - ControlBar.GRIP_W;
-        d.hitYaw0 = hitYaw(out[5], out[7]);
-        d.hitY0 = out[6];
-        d.yaw0 = w.yaw;
-        d.y0 = w.y;
-        d.widthM0 = w.widthM;
         d.w0 = w.width;
         d.h0 = w.height;
+        int[] lim = PanelGeometry.resizeLimits(null);
+        float lo = Math.max(lim[0] / (float) d.w0, lim[2] / (float) d.h0);
+        float hi = Math.min(lim[1] / (float) d.w0, lim[3] / (float) d.h0);
+        nativeBeginDrag(handle, w.index, bar.index, d.resize, lo, hi, PanelGeometry.degrees(d.w0, PPD));
         drag = d;
         return true;
     }
 
-    private void updateDrag(float[] out) {
-        Drag d = drag;
-        Panel w = d.window;
-        float hy = hitYaw(out[5], out[7]);
-        if (!d.resize) {
-            w.yaw = d.yaw0 + wrap(hy - d.hitYaw0);
-            w.y = Math.max(0.3f, Math.min(2.6f, d.y0 + (out[6] - d.hitY0)));
-            place(w);
-        } else {
-            // Dragging the grip out widens the window on both sides of its centre.
-            float widthDeg0 = PanelGeometry.degrees(d.w0, PPD);
-            float grownDeg = (float) Math.toDegrees(-wrap(hy - d.hitYaw0)) * 2f;
-            float scale = (widthDeg0 + grownDeg) / widthDeg0;
-            int[] lim = PanelGeometry.resizeLimits(null);
-            float lo = Math.max(lim[0] / (float) d.w0, lim[2] / (float) d.h0);
-            float hi = Math.min(lim[1] / (float) d.w0, lim[3] / (float) d.h0);
-            d.scale = Math.max(lo, Math.min(hi, scale));
-            w.widthM = d.widthM0 * d.scale;   // the quad scales now; the pixels follow on release
-            place(w);
-        }
-        placeBar(w);
-    }
-
-    /** Release: a resize becomes real pixels (and a sharp window again). */
+    /** Release: a move is kept; a resize becomes real pixels (and a sharp window again). */
     private void endDrag() {
         Drag d = drag;
         drag = null;
-        if (d == null || !d.resize || Math.abs(d.scale - 1f) < 0.01f) return;
+        if (d == null) return;
+        float[] r = new float[4];
+        nativeEndDrag(handle, r);
         Panel w = d.window;
-        int nw = Math.round(d.w0 * d.scale), nh = Math.round(d.h0 * d.scale);
-        if (!nativeResizePanel(handle, w.index, nw, nh, w.widthM)) return;
+        w.yaw = r[0];
+        w.y = r[1];
+        w.widthM = r[2];
+        if (!d.resize || Math.abs(r[3] - 1f) < 0.01f) { placeBar(w); return; }
+        int nw = Math.round(d.w0 * r[3]), nh = Math.round(d.h0 * r[3]);
+        if (!nativeResizePanel(handle, w.index, nw, nh, w.widthM)) { placeBar(w); return; }
         w.width = nw;
         w.height = nh;
         w.texture.setDefaultBufferSize(nw, nh);
@@ -444,7 +420,10 @@ public final class HomeRenderer extends Thread {
             PanelClosedListener l = closedListener;
             if (l != null && p.displayId >= 0) l.onPanelClosed(p.displayId);
         }
-        if (drag != null && (drag.window == p || drag.window == p.owner)) drag = null;
+        if (drag != null && (drag.window == p || drag.window == p.owner)) {
+            nativeEndDrag(handle, new float[4]);
+            drag = null;
+        }
         panels[p.index] = null;
         if (lastApp == p) lastApp = null;
         nativeRemovePanel(handle, p.index);
@@ -542,12 +521,12 @@ public final class HomeRenderer extends Thread {
             boolean consumed = false;
             if (drag != null) {
                 consumed = true;
-                Panel on = hit >= 0 ? panels[hit] : null;
-                if (down && on != null && (on == drag.window || on.owner == drag.window)) updateDrag(out);
-                else endDrag();
+                // The native side keeps the pointer on the bar and moves the panels
+                // in the same frame; here only the release is watched.
+                if (!(down && hit == drag.bar.index)) endDrag();
             } else if (down && downPanel < 0 && hit >= 0 && panels[hit] != null
                     && panels[hit].owner != null
-                    && startDrag(panels[hit], out[1] * panels[hit].width, out)) {
+                    && startDrag(panels[hit], out[1] * panels[hit].width)) {
                 consumed = true;
             }
             if (!consumed && p != null) {
