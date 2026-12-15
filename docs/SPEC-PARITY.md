@@ -49,7 +49,7 @@ Status: **have** (a module implements it), **partial**, **missing**, **n/a on Li
 
 ## Who owns what now (2026-12-15)
 
-Panel geometry and control bar: panel-sizing thread. Environments and home rules: environments thread. Settings catalogue and root pages: settings thread. Sharing, small panels, Guardian, overlay: that thread. Layouts and themes: layouts thread. Controllers and input (21, 39): this thread. Unowned and still open: the display-0 launch hook in the Lineage frameworks, thumbstick calibration, casting, window save/restore, system button and VR app hand-off (32-36).
+Panel geometry and control bar: panel-sizing thread. Environments and home rules: environments thread. Settings catalogue and root pages: settings thread. Sharing, small panels, Guardian, overlay: that thread. Layouts and themes: layouts thread. Controllers and input (21, 39): this thread. Display-0 launch hook (framework side) and saving/restoring windows: panels thread. System button: overlay thread. Thumbstick calibration: controllers thread. VR-app hand-off (Home yields to a launched VR app and comes back; multi-client focus and visibility with Monado, specs 32-36): this thread, with the overlay thread. Casting: parked.
 
 ## Proposed rework order
 
