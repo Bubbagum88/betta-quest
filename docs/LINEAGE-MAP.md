@@ -105,9 +105,67 @@ init-started helper with its own SELinux domain that does only what
 `RootHelper.java` does today (launch on a display, inject touch, key and
 text) and only for Betta's uid. Betta's own key keeps working, nothing else
 on the headset gets root, and Betta never needs `su`. This is a device-tree
-change plus one client class in Betta.
+change plus one client class in Betta. Section 3 grows this into the root
+service Settings uses.
 
-## 3. Engineering practices: what this repo does well and what to fix
+## 3. Betta Settings as the system's settings, with root
+
+The goal (the maintainer, 2026-12-15): on Lineage, Betta's Settings is the
+settings system, it has root access, and it takes over QuestEnhancer's jobs.
+QuestEnhancer itself stays on stock firmware; on Lineage there is no Meta
+code to hook, so what is left of its jobs are plain settings.
+
+### How Settings gets root
+
+Settings needs root for things Android's APIs don't offer (LED, fan,
+boot logo, USB networking, adb port). Two ways, both keep Betta on its own
+key and updatable from GitHub releases:
+
+- **A Betta root service in the image (recommended).** Started by init as
+  root in its own SELinux domain, it answers only Betta's uid over a socket
+  and takes named actions (`led.set`, `fan.mode`, `adb.port`, `usb.net`,
+  `launch`, `touch`, and so on), each checking its arguments. This replaces
+  both the root helper (section 2.3) and `su`. The rules for what root can
+  do live in one file the device tree ships and tests can read, and nothing
+  else on the headset gets root.
+- **Magisk + `su`.** What Betta does on stock today (`core/.../Root.java`).
+  Any root command works, but Magisk has to be added to every image and
+  every app the user grants root can do anything.
+
+Either way, Betta's Settings code calls one `RootActions` interface, so the
+Settings pages don't care which one is behind it, and stock keeps `su`.
+
+Android's own Settings app stays installed: many apps open its pages by
+intent (`android.settings.WIFI_SETTINGS` and the rest). Betta can handle the
+common ones itself later by declaring the same intent filters.
+
+### QuestEnhancer's jobs on Lineage
+
+From QuestEnhancer's catalog (`app/src/main/assets/catalog/tweaks.json`) and
+its fixes list, at `3e1bbee`:
+
+| QuestEnhancer job | On Lineage | Where it goes |
+| --- | --- | --- |
+| Meta OS updates off (`os-updates`) | No Meta updater in the image | Drop. Lineage's own Updater: a switch in Betta Settings |
+| Meta app auto-updates blocked (fix 08) | No OCMS | Drop |
+| Status LED (fix 09, `questled`) | Same LED hardware (kernel) | Betta Settings, through root actions |
+| Display brightness (fix 12) | Android brightness setting | Betta Settings, `Settings.System` (no root); check the panels' range |
+| Fan control | Kernel auto control works (~1950 rpm); a user control is on the Lineage wishlist | Betta Settings, root action on the fan's `pwm1` |
+| Wireless adb on a fixed port (fix 01) | `persist.adb.tcp.port` | Already in Betta (`AdbSection`) |
+| Pair controllers (`pairing_ctl`) | Meta's tool is absent | Needs SyncBoss pairing in our input stack (section 1) |
+| Hand tracking v56 | Depends on trackingservice | Later, with the Lineage tracking work |
+| Passthrough colour (fix 10) | Needs passthrough in our compositor | Later |
+| Wired Steam Link (fix 13) | USB networking (`sys.usb.config`) | Betta Settings, root action; check Lineage's USB HAL (disabled in the test images) |
+| Boot logo (fix 05) | Lineage's boot animation | Device tree first; a user logo is a root action writing the animation file once a path is chosen |
+| Charging sound (fix 11) | AOSP charging sound | Betta Settings, root action for a custom file |
+| 90 Hz panel mod | Boot image timing | Kernel/device tree, not Betta |
+| Library tiles | Betta's own Library | Already Betta's |
+| Dock pins, accountless Library, hidden settings (QE hooks) | No Meta shell | Drop: Betta's own dock and Library |
+| Cast fix (fix 07) | No Horizon casting | Drop; casting on Lineage is open |
+| Chats crash loop (fix 02), Developer options crash (fix 03) | Stock firmware problems | Drop; check Developer options opens on Lineage |
+| Cleanup after uninstall (fix 15) | | Same rule for Betta: its data stays in its own folders; the root service is part of the image |
+
+## 4. Engineering practices: what this repo does well and what to fix
 
 Checked against the source on `main` (fb30e15).
 
@@ -148,18 +206,20 @@ To fix (each a small, separate change):
    keep Trebuchet installed at lower priority so a crash in Home still
    leaves a launcher.
 
-## 4. Order of work
+## 5. Order of work
 
 Each step is small and leaves both builds working.
 
 1. Betta: `Platform` interface + `lineage` flavor that builds and drops the
    panel services (no behaviour change on stock).
-2. Betta: release builds in CI (item 3.1), lint (3.4).
+2. Betta: release builds in CI (item 4.1), lint (4.4).
 3. Lineage thread: trackingservice up (test 23), then Monado with Quest 1
    display output. Run `xr-probe` on it.
 4. Betta: Home runs as an app on Lineage; then as HOME.
-5. Device tree: Betta as priv-app with its permission list; the input
-   helper (2.3) instead of `su`.
-6. Lineage `frameworks/base`: the 2D launch hook (2.1); Betta serves it.
-7. Quick settings on Android APIs; pairing and remapping once SyncBoss input
+5. Device tree: Betta as priv-app with its permission list; the Betta
+   root service (section 3) instead of `su`.
+6. Betta Settings: a `RootActions` interface, then QuestEnhancer's jobs
+   from section 3 one at a time (LED, fan, brightness first).
+7. Lineage `frameworks/base`: the 2D launch hook (2.1); Betta serves it.
+8. Quick settings on Android APIs; pairing and remapping once SyncBoss input
    is ours; captures once the compositor offers them.
