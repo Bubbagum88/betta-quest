@@ -19,4 +19,6 @@ android {
 dependencies {
     // Khronos's open-source OpenXR loader (Apache 2.0), as in xr-probe.
     implementation 'org.khronos.openxr:openxr_loader_for_android:1.1.65'
+    // The root helper checks Android settings against core's allowlist.
+    implementation project(':core')
 }
