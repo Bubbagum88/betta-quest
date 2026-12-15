@@ -27,6 +27,16 @@ public final class Helper {
     private Helper() {}
 
     public static String request(Context context, String line) {
+        String[] answers = requestAll(context, line);
+        return answers == null ? null : answers[0];
+    }
+
+    /**
+     * Several requests on one helper start (each start costs a root shell and
+     * a few hundred ms). One answer per line, in order; null when the helper
+     * couldn't be reached.
+     */
+    public static String[] requestAll(Context context, String... lines) {
         byte[] b = new byte[16];
         new SecureRandom().nextBytes(b);
         StringBuilder name = new StringBuilder("betta-set-");
@@ -44,9 +54,14 @@ public final class Helper {
             while (SystemClock.uptimeMillis() < until) {
                 try (LocalSocket s = new LocalSocket()) {
                     s.connect(new LocalSocketAddress(name.toString(), LocalSocketAddress.Namespace.ABSTRACT));
-                    s.getOutputStream().write((line + "\n").getBytes(StandardCharsets.UTF_8));
-                    s.getOutputStream().flush();
-                    return new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8)).readLine();
+                    BufferedReader in = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8));
+                    String[] answers = new String[lines.length];
+                    for (int i = 0; i < lines.length; i++) {
+                        s.getOutputStream().write((lines[i] + "\n").getBytes(StandardCharsets.UTF_8));
+                        s.getOutputStream().flush();
+                        answers[i] = in.readLine();
+                    }
+                    return answers;
                 } catch (java.io.IOException e) {
                     SystemClock.sleep(200);   // the helper is still starting
                 }
