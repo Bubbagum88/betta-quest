@@ -100,15 +100,17 @@ and pointing into it needs `INJECT_EVENTS`. Both are signature-only
 permissions in AOSP 10. On stock firmware Betta gets around that with a
 small root helper (`xr-home/.../RootHelper.java`) started through `su`.
 
-On Lineage there are two ways, and the choice is the maintainer's:
+On Lineage there were two ways. **Decided (the maintainer, 2026-12-15):
+keep the root helper**, because Betta must keep updating from GitHub
+release APKs.
 
-- **Keep the root helper.** Nothing changes in Betta. Lineage 17.1 ships
+- **Root helper (chosen).** Nothing changes in Betta. Lineage 17.1 ships
   no `su`, so the image needs one (Magisk or Lineage's su addon).
-- **Sign Betta with the build's platform key**, as a priv-app in the
-  device tree. Then Betta holds both permissions itself and the root
-  helper isn't needed. The catch: an APK signed with that key only
-  updates from builds signed with the same key, so GitHub release APKs
-  (signed with Betta's own key) would no longer install over it.
+- **Platform key (not taken).** Signing Betta with the build's platform
+  key would give it both permissions and drop the root helper, but an APK
+  signed with that key only updates from builds signed with the same key,
+  so GitHub release APKs (signed with Betta's own key) would no longer
+  install over it.
 
 `privapp-permissions` lists do not grant signature permissions, so
 installing Betta as a priv-app with its own key is not enough by itself.
@@ -152,7 +154,8 @@ VrShell. On Lineage there is no VrShell; the call catches
    generates that list from the APK's own requests (aapt2); reuse it.
 3. Make Betta Home the default `HOME` (or remove Trebuchet), once it can
    act as home (step 1 above).
-4. Choose root helper or platform key (above).
+4. Keep Betta signed with its own release key and include an `su` in the
+   image for the root helper (above).
 
 ## Suggested order
 
