@@ -131,22 +131,13 @@ Root pages ask Magisk for root the first time; pick "Forever".
   ```
 - **Betta Home**: open "Betta Home" from Library > Unknown sources.
 
-### Testers only: the system build
+### This branch: LineageOS
 
-`magisk/` builds a Magisk module that installs Betta as a privileged
-system app. In its **betta** mode it hides Meta's SystemUX and puts Betta
-System (`betta-systemux-r<run>-<commit>.apk`, from CI) in its place. The
-last headset test of that mode left VrShell restarting in a loop, with no
-menus and no Guardian prompt. A fix is merged but untested, so neither the
-module nor the system APK is released. If you try it, learn the rollback
-first. It needs no screen and no root:
-
-```
-adb shell touch /data/local/tmp/betta-safe
-adb reboot
-```
-
-Details are in [magisk/README.md](magisk/README.md).
+The `lineage` branch is the build for LineageOS on the Quest 1. It has no
+VrShell panel services, no `systemux` build and no Magisk module, because
+Lineage has no VrShell or SystemUX to plug into. The plan is in
+[docs/LINEAGE-PORT.md](docs/LINEAGE-PORT.md) and
+[docs/LINEAGE-MAP.md](docs/LINEAGE-MAP.md) (on `main` once merged).
 
 ## Removing it
 
