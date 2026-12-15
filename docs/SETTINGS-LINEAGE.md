@@ -69,7 +69,7 @@ the PR), **next** = Android or helper work that is ready to write, **blocked**
 | SOFTWARE_UPDATE (4) | Betta: shows the Lineage build and Betta versions; no update button | next |
 | SOUND (4) | Android: touch sounds (**done**), mic mute via `AudioManager` (next); notification sound is Betta's Notifications section | partly done |
 | SYSTEM_ABOUT (7) | Android: MAC address, build; pairing code n/a; legal links Betta | next |
-| SYSTEM_DEVELOPER (8) | Android: USB debugging (**done**), MTP via USB config (next); Guardian pause and hand-tracking overrides follow the runtime; debug UI toggles are Betta flags | partly done |
+| SYSTEM_DEVELOPER (8) | Android: USB debugging and wireless debugging (adb over Wi-Fi, port 5555, persists; **done**), MTP via USB config (next); Guardian pause and hand-tracking overrides follow the runtime; debug UI toggles are Betta flags | partly done |
 | SYSTEM_POWER (4) | Android: screen-off time and keep-awake-while-charging (**done**); idle shutdown n/a on Lineage; auto wake needs the proximity sensor path | partly done |
 | TEXT_PERSONALIZATION (2) | Android: `font_scale` (**done**) | done |
 | TEXT_TO_SPEECH (2) | Android: TalkBack as accessibility service (next) | next |
@@ -85,7 +85,7 @@ the PR), **next** = Android or helper work that is ready to write, **blocked**
 ## What this change added
 
 - Helper commands `setting get|put`, `wifi on|off`, `bluetooth on|off`,
-  `theme day|night|auto`, `get wifi|bluetooth|theme`. Only keys in core's
+  `theme day|night|auto`, `get wifi|bluetooth|theme`, `adbwifi on|off` and `get adbwifi` ("on|off IP PORT"). Only keys in core's
   `AndroidSettings` list are accepted; each has a value pattern.
 - `SettingCatalogue`: the kept items above marked done, grouped into Settings
   sections, with their stock ids from spec 24.

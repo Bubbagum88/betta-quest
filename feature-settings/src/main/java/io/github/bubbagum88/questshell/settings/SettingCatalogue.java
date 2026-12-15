@@ -101,7 +101,10 @@ final class SettingCatalogue {
         groups.add(new Group("system", "developer", "Developer",
                 new String[] {"usb", "adb", "debugging", "developer"},
                 SettingItem.androidToggle("usb_debugging_toggle", "USB debugging",
-                        "Turning this off stops adb over USB and Wi-Fi.", "global", "adb_enabled", true)));
+                        "Turning this off stops adb over USB and Wi-Fi.", "global", "adb_enabled", true),
+                SettingItem.helperToggle("", "Wireless debugging",
+                        "Plain adb over Wi-Fi on port 5555. Stays on after a restart. Switching it restarts adb, which drops a USB adb session for a few seconds.",
+                        "adbwifi")));
         return groups;
     }
 

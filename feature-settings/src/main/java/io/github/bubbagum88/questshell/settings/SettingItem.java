@@ -85,10 +85,28 @@ final class SettingItem {
                 value -> name + " " + value, SettingItem::answerWord);
     }
 
+    /** The first word after "ok" (a helper answer may carry more after it). */
     private static String answerWord(String answer) {
         if (answer == null || !answer.startsWith("ok")) return null;
         String v = answer.substring(2).trim();
-        return v.isEmpty() ? null : v;
+        return v.isEmpty() ? null : v.split(" ")[0];
+    }
+
+    /** What follows the first word of a helper answer (adb over Wi-Fi's "IP PORT"), or "". */
+    static String rest(String answer) {
+        if (answer == null || !answer.startsWith("ok")) return "";
+        String v = answer.substring(2).trim();
+        int space = v.indexOf(' ');
+        return space < 0 ? "" : v.substring(space + 1).trim();
+    }
+
+    /** The line shown under an item for this answer; "" for none. */
+    String detail(String answer) {
+        if (!readCommand.equals("get adbwifi")) return "";
+        String[] p = rest(answer).split(" ");
+        if (!isOn(answer)) return "";
+        if (p.length < 2 || p[0].equals("-")) return "On, but the headset has no Wi-Fi address yet. Join a network to connect.";
+        return "Connect with: adb connect " + p[0] + ":" + p[1];
     }
 
     /** Switch values: Android's settings use 1 and 0, the helper's own commands on and off. */

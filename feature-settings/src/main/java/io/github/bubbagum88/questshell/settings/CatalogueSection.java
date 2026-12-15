@@ -63,6 +63,8 @@ final class CatalogueSection implements SettingsSection {
                 box.addView(Ui.choice(context, item.title, item.options, item.selected(answer),
                         value -> change(context, box, item, value)));
             }
+            String detail = item.detail(answer);
+            if (!detail.isEmpty()) box.addView(Ui.text(context, detail));
             if (!item.note.isEmpty()) box.addView(Ui.text(context, item.note));
         }
     }

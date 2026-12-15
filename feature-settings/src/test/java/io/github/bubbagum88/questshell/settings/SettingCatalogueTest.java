@@ -78,4 +78,16 @@ public class SettingCatalogueTest {
         assertFalse(wifi.isOn("ok off"));
         assertEquals("wifi off", wifi.writeCommand(wifi.offValue()));
     }
+
+    @Test
+    public void wirelessDebuggingShowsWhereToConnect() {
+        SettingItem adb = SettingCatalogue.groups().stream().flatMap(g -> g.items.stream())
+                .filter(x -> x.readCommand.equals("get adbwifi")).findFirst().get();
+        assertTrue(adb.isOn("ok on 192.168.1.20 5555"));
+        assertEquals("Connect with: adb connect 192.168.1.20:5555", adb.detail("ok on 192.168.1.20 5555"));
+        assertTrue(adb.detail("ok on - 5555").startsWith("On, but"));
+        assertFalse(adb.isOn("ok off - -"));
+        assertEquals("", adb.detail("ok off - -"));
+        assertEquals("adbwifi on", adb.writeCommand("on"));
+    }
 }

@@ -45,6 +45,8 @@ import java.nio.charset.StandardCharsets;
  * setting put TABLE KEY VALUE           the same, value checked against that key's pattern
  * wifi on|off, bluetooth on|off         svc wifi / svc bluetooth enable|disable
  * theme day|night|auto                  cmd uimode night no|yes|auto
+ * adbwifi on|off                      adb over Wi-Fi: persist.adb.tcp.port and service.adb.tcp.port 5555 or empty, then restart adbd
+ * get adbwifi                           "on|off IP PORT" (IP is - when there is no Wi-Fi address)
  * get wifi|bluetooth|theme              "on" or "off"; the theme as "day", "night" or "auto"
  * </pre>
  * The last two serve Betta's Settings on LineageOS. They take no free text:
@@ -177,6 +179,19 @@ public final class RootHelper {
                     String v = new String(readAll(p), StandardCharsets.UTF_8).trim();
                     return p.waitFor() != 0 ? "err " + v : "ok " + (v.isEmpty() || v.equals("0") || v.equals("null") ? "off" : "on");
                 }
+                if (a.length == 2 && a[1].equals("adbwifi")) {
+                    Process p = new ProcessBuilder("getprop", "persist.adb.tcp.port").redirectErrorStream(true).start();
+                    String port = new String(readAll(p), StandardCharsets.UTF_8).trim();
+                    String ip = "-";
+                    java.net.NetworkInterface wlan = java.net.NetworkInterface.getByName("wlan0");
+                    if (wlan != null) {
+                        for (java.net.InetAddress addr : java.util.Collections.list(wlan.getInetAddresses())) {
+                            if (addr instanceof java.net.Inet4Address) { ip = addr.getHostAddress(); break; }
+                        }
+                    }
+                    boolean on = port.matches("[0-9]+") && !port.equals("0");
+                    return "ok " + (on ? "on" : "off") + " " + ip + " " + (on ? port : "-");
+                }
                 if (a.length == 2 && a[1].equals("theme")) {
                     Process p = new ProcessBuilder("cmd", "uimode", "night").redirectErrorStream(true).start();
                     String v = new String(readAll(p), StandardCharsets.UTF_8).trim().toLowerCase();
@@ -219,6 +234,20 @@ public final class RootHelper {
                 if (a.length != 2 || !(a[1].equals("on") || a[1].equals("off"))) return "err bad " + a[0];
                 Process p = new ProcessBuilder("svc", a[0], a[1].equals("on") ? "enable" : "disable")
                         .redirectErrorStream(true).start();
+                String text = new String(readAll(p), StandardCharsets.UTF_8).trim();
+                return (p.waitFor() == 0 ? "ok " : "err ") + text;
+            }
+            case "adbwifi": {
+                if (a.length != 2 || !(a[1].equals("on") || a[1].equals("off"))) return "err bad adbwifi";
+                String port = a[1].equals("on") ? "5555" : "";
+                // persist. survives a reboot; service. is what adbd reads now.
+                for (String key : new String[] {"persist.adb.tcp.port", "service.adb.tcp.port"}) {
+                    Process p = new ProcessBuilder("setprop", key, port).redirectErrorStream(true).start();
+                    String text = new String(readAll(p), StandardCharsets.UTF_8).trim();
+                    if (p.waitFor() != 0) return "err " + text;
+                }
+                // Restarting adbd drops a USB adb session for a few seconds.
+                Process p = new ProcessBuilder("setprop", "ctl.restart", "adbd").redirectErrorStream(true).start();
                 String text = new String(readAll(p), StandardCharsets.UTF_8).trim();
                 return (p.waitFor() == 0 ? "ok " : "err ") + text;
             }
