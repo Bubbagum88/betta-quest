@@ -40,7 +40,7 @@ import java.nio.charset.StandardCharsets;
  * led R G B                             status LED, each 0 to 255 (0 0 0 = off)
  * rootaccess on|off                     adb-shell root, the flag the image's root service reads
  * get rootaccess                        "on" or "off"
- * pair left|right                       Meta's pairing_ctl, 15 s window (Lineage: once the tool is in the image)
+ * pair left|right                       Meta's pairing_ctl, 30 s window (15 s was too short on the headset)
  * </pre>
  * The last two serve Betta's Settings on LineageOS. They take no free text:
  * each argument is checked against a fixed list before anything runs.
@@ -180,7 +180,7 @@ public final class RootHelper {
             case "pair": {
                 if (a.length != 2 || !(a[1].equals("left") || a[1].equals("right"))) return "err bad pair";
                 Process p = new ProcessBuilder("pairing_ctl", "start", a[1].equals("left") ? "-l" : "-r",
-                        "0", "-t", "15").redirectErrorStream(true).start();
+                        "0", "-t", "30").redirectErrorStream(true).start();
                 String text = new String(readAll(p), StandardCharsets.UTF_8);
                 return (p.waitFor() == 0 ? "ok " : "err ") + text.trim();
             }
