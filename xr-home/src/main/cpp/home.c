@@ -1127,6 +1127,12 @@ JNIEXPORT void JNICALL JNI(nativeRequestExit)(JNIEnv *env, jclass cls, jlong han
     ((Home *)(intptr_t)handle)->exitRequested = true;
 }
 
+JNIEXPORT void JNICALL JNI(nativeRecenter)(JNIEnv *env, jclass cls, jlong handle) {
+    (void)env; (void)cls;
+    Home *h = (Home *)(intptr_t)handle;
+    if (h) h->wantRecenter = true;  // read by the render thread at the next frame
+}
+
 JNIEXPORT void JNICALL JNI(nativeDestroy)(JNIEnv *env, jclass cls, jlong handle) {
     (void)env; (void)cls;
     Home *h = (Home *)(intptr_t)handle;
