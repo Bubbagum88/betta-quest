@@ -16,8 +16,8 @@ import java.util.List;
  * Navigator (the Quest 3 arrangement): a thin icon rail on the left to pick a
  * system surface, the open surface floating as a card with no big panel behind
  * it, toasts across the top and the bar as a small pill at the bottom. The
- * rail shows each surface's first letter in a round button, so it needs no
- * artwork; real glyphs come with the theme later.
+ * rail shows a small line glyph for each surface in a round button (SlotGlyph,
+ * drawn in code, so it takes any theme colour).
  */
 final class NavigatorLayout implements ShellLayout {
     static final String ID = "navigator";
@@ -72,18 +72,20 @@ final class NavigatorLayout implements ShellLayout {
         rail.setBackground(shape(theme.sidebar, theme.radiusPill * dp));
         rail.setPadding(pad / 2, pad / 2, pad / 2, pad / 2);
         int size = Math.round(52 * dp);
-        List<TextView> buttons = new ArrayList<>();
+        List<FrameLayout> buttons = new ArrayList<>();
+        List<SlotGlyph> glyphs = new ArrayList<>();
         Runnable[] select = new Runnable[1];
         int[] open = {0};
         for (int i = 0; i < pages.size(); i++) {
             final int index = i;
             String title = pages.get(i).title();
-            TextView b = new TextView(ui);
-            b.setText(title.isEmpty() ? "?" : title.substring(0, 1).toUpperCase());
-            b.setTextSize(theme.titleSp);
-            b.setGravity(Gravity.CENTER);
+            FrameLayout b = new FrameLayout(ui);
+            SlotGlyph glyph = new SlotGlyph(ui, pages.get(i).slot(), theme.text);
+            int inset = size / 5;
+            b.addView(glyph, new FrameLayout.LayoutParams(size - 2 * inset, size - 2 * inset, Gravity.CENTER));
             b.setContentDescription(title);
             b.setOnClickListener(x -> { open[0] = index; select[0].run(); });
+            glyphs.add(glyph);
             buttons.add(b);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
             lp.bottomMargin = pad / 2;
@@ -92,8 +94,8 @@ final class NavigatorLayout implements ShellLayout {
         select[0] = () -> {
             for (int i = 0; i < buttons.size(); i++) {
                 boolean on = i == open[0];
-                TextView b = buttons.get(i);
-                b.setTextColor(on ? theme.accentOn : theme.text);
+                FrameLayout b = buttons.get(i);
+                glyphs.get(i).setColor(on ? theme.accentOn : theme.text);
                 b.setBackground(shape(on ? theme.accent : theme.tileBg, theme.radiusPill * dp));
                 pageViews.get(i).setVisibility(on ? View.VISIBLE : View.GONE);
             }
