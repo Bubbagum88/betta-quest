@@ -1,5 +1,6 @@
 package io.github.bubbagum88.questshell.settings;
 
+import android.widget.Button;
 import android.content.Context;
 import android.widget.LinearLayout;
 
@@ -62,6 +63,49 @@ final class HelperSections {
         void fill(Context context, LinearLayout box, String state) {
             box.addView(Ui.text(context, state));
             box.addView(Ui.text(context, "\nThe kernel runs the fan by temperature. A speed setting needs a kernel change."));
+        }
+    }
+
+    /**
+     * Root access from the adb shell, off by default. Turning it on asks
+     * first. The image's root service has the final say (it only honours the
+     * flag for a build signed with the pinned key).
+     */
+    static final class RootAccess extends HelperSection {
+        @Override public String title() { return "Root access"; }
+        @Override String readCommand() { return "get rootaccess"; }
+
+        @Override
+        void fill(Context context, LinearLayout box, String state) {
+            boolean on = "on".equals(state);
+            box.addView(Ui.text(context, on
+                    ? "On: the adb shell can run as root."
+                    : "Off: the adb shell runs as a normal user."));
+            if (on) {
+                Button off = new Button(context);
+                off.setText("Turn off");
+                off.setOnClickListener(v -> send("rootaccess off"));
+                box.addView(off);
+                return;
+            }
+            // Settings opens in a panel, where dialogs can't be seen, so the
+            // question is asked in place.
+            Button ask = new Button(context);
+            ask.setText("Turn on...");
+            ask.setOnClickListener(v -> {
+                box.removeAllViews();
+                box.addView(Ui.text(context, "Allow root from adb?\n\nAnyone who can reach this headset's adb "
+                        + "can then run commands as root. Turn it off again when you are done."));
+                Button allow = new Button(context);
+                allow.setText("Allow");
+                allow.setOnClickListener(w -> send("rootaccess on"));
+                box.addView(allow);
+                Button cancel = new Button(context);
+                cancel.setText("Cancel");
+                cancel.setOnClickListener(w -> send("get rootaccess"));
+                box.addView(cancel);
+            });
+            box.addView(ask);
         }
     }
 }
