@@ -41,6 +41,7 @@ public final class DockFeature implements ShellFeature {
     private TextView empty;
     private List<AppEntry> apps = new ArrayList<>();
 
+    @Override public io.github.bubbagum88.questshell.core.Slot slot() { return io.github.bubbagum88.questshell.core.Slot.BAR; }
     @Override public String title() { return "Dock"; }
 
     @Override public boolean fillsSpace() { return false; }

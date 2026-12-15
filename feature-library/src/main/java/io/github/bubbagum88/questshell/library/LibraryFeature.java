@@ -68,6 +68,7 @@ public final class LibraryFeature implements ShellFeature {
     private BaseAdapter adapter;
     private TextView empty;
 
+    @Override public io.github.bubbagum88.questshell.core.Slot slot() { return io.github.bubbagum88.questshell.core.Slot.LIBRARY; }
     @Override public String title() { return "Library"; }
 
     @Override public boolean fillsSpace() { return true; }

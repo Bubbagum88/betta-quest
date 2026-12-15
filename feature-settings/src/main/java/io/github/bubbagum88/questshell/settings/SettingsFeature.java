@@ -40,6 +40,7 @@ public final class SettingsFeature implements ShellFeature {
             .add("display", "brightness", "Brightness (test)", new BrightnessSection(), "screen", "brightness")
             .add("display", "backlight", "Backlight", new BacklightSection(), "persistence", "screen")
             .add("display", "stereo", "3D", new StereoSection(), "3d", "stereo", "depth")
+            .add("display", "appearance", "Appearance", new AppearanceSection(), "theme", "layout", "colour", "color", "skin")
             .add("apps", "android", "Android settings", new AndroidPagesSection(),
                     "apps", "permissions", "developer", "android")
             .add("apps", "names", "Hide and rename apps", new AppNamesSection(),
@@ -82,6 +83,7 @@ public final class SettingsFeature implements ShellFeature {
         pendingPath = startPath;
     }
 
+    @Override public io.github.bubbagum88.questshell.core.Slot slot() { return io.github.bubbagum88.questshell.core.Slot.SETTINGS; }
     @Override public String title() { return "Settings"; }
 
     @Override public boolean fillsSpace() { return true; }
