@@ -54,7 +54,7 @@ public final class QuickSettingsFeature implements ShellFeature {
     private SeekBar volume;
     private boolean userDragging;
     private boolean listening;
-    private LinearLayout toggles;
+    private ViewGroup toggles;
     private final Handler main = new Handler(Looper.getMainLooper());
 
     private final BroadcastReceiver changes = new BroadcastReceiver() {
@@ -87,20 +87,27 @@ public final class QuickSettingsFeature implements ShellFeature {
         float density = context.getResources().getDisplayMetrics().density;
         int gap = Math.round(16 * density);
 
-        LinearLayout row = new LinearLayout(context);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-
+        // Three short rows (status, volume, shortcuts) then a grid of toggle tiles, so
+        // the surface fits a panel without sideways scrolling.
+        LinearLayout status = new LinearLayout(context);
+        status.setOrientation(LinearLayout.HORIZONTAL);
+        status.setGravity(Gravity.CENTER_VERTICAL);
         TextClock clock = new TextClock(context);
         clock.setFormat12Hour("h:mm a");
         clock.setFormat24Hour("HH:mm");
         style(clock);
-        row.addView(clock);
+        status.addView(clock);
+        battery = label(status, gap);
+        wifi = label(status, gap);
+        bluetooth = label(status, gap);
 
-        battery = label(row, gap);
-
-        TextView volumeLabel = label(row, gap);
+        LinearLayout volumeRow = new LinearLayout(context);
+        volumeRow.setOrientation(LinearLayout.HORIZONTAL);
+        volumeRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView volumeLabel = new TextView(context);
         volumeLabel.setText("Volume");
+        style(volumeLabel);
+        volumeRow.addView(volumeLabel);
         volume = new SeekBar(context);
         volume.setMax(100);
         volume.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -114,21 +121,20 @@ public final class QuickSettingsFeature implements ShellFeature {
             @Override public void onStartTrackingTouch(SeekBar bar) { userDragging = true; }
             @Override public void onStopTrackingTouch(SeekBar bar) { userDragging = false; showVolume(); }
         });
-        row.addView(volume, new LinearLayout.LayoutParams(Math.round(200 * density),
-                ViewGroup.LayoutParams.WRAP_CONTENT));
+        volumeRow.addView(volume, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        wifi = label(row, gap);
-        row.addView(shortcut("Wi-Fi settings", Settings.ACTION_WIFI_SETTINGS));
-        bluetooth = label(row, gap);
-        row.addView(shortcut("Bluetooth settings", Settings.ACTION_BLUETOOTH_SETTINGS));
-        HorizontalScrollView scroll = new HorizontalScrollView(context);
-        scroll.addView(row);
-        toggles = new LinearLayout(context);
-        toggles.setOrientation(LinearLayout.HORIZONTAL);
-        toggles.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout shortcuts = new LinearLayout(context);
+        shortcuts.setOrientation(LinearLayout.HORIZONTAL);
+        shortcuts.addView(shortcut("Wi-Fi settings", Settings.ACTION_WIFI_SETTINGS));
+        shortcuts.addView(shortcut("Bluetooth settings", Settings.ACTION_BLUETOOTH_SETTINGS));
+
+        toggles = new android.widget.GridLayout(context);
+        ((android.widget.GridLayout) toggles).setColumnCount(3);
         LinearLayout column = new LinearLayout(context);
         column.setOrientation(LinearLayout.VERTICAL);
-        column.addView(scroll);
+        column.addView(status);
+        column.addView(volumeRow);
+        column.addView(shortcuts);
         column.addView(toggles);
         return column;
     }
@@ -165,26 +171,42 @@ public final class QuickSettingsFeature implements ShellFeature {
             view.setChecked(on != null && on);
             view.setEnabled(problem == null && on != null);
             view.setOnCheckedChangeListener((b, checked) -> setToggle(t, checked));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.rightMargin = Math.round(16 * density);
-            toggles.addView(view, lp);
+            toggles.addView(tile(view, density));
         }
 
         Button resetBtn = VrButtons.make(context, "Reset view", VrButtons.Style.PILL, v -> {
             if (host != null) host.resetView();
         });
-        LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        btnLp.rightMargin = Math.round(16 * density);
-        toggles.addView(resetBtn, btnLp);
+        toggles.addView(tile(resetBtn, density));
 
         if (problem != null) {
             TextView why = new TextView(context);
             why.setText(problem);
             style(why);
-            toggles.addView(why);
+            android.widget.GridLayout.LayoutParams span = new android.widget.GridLayout.LayoutParams(
+                    android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 3),
+                    android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED));
+            toggles.addView(why, span);
         }
+    }
+
+    /** A rounded raised tile around one control, coloured by the selected theme. */
+    private View tile(View control, float density) {
+        io.github.bubbagum88.questshell.core.Theme theme = io.github.bubbagum88.questshell.core.Themes.current(context);
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(theme.tileBg);
+        bg.setCornerRadius(theme.radiusTile * density);
+        LinearLayout box = new LinearLayout(context);
+        box.setGravity(Gravity.CENTER);
+        box.setBackground(bg);
+        int pad = Math.round(12 * density);
+        box.setPadding(pad, pad, pad, pad);
+        box.addView(control);
+        android.widget.GridLayout.LayoutParams lp = new android.widget.GridLayout.LayoutParams();
+        int m = Math.round(6 * density);
+        lp.setMargins(m, m, m, m);
+        box.setLayoutParams(lp);
+        return box;
     }
 
     private void setToggle(MetaToggles.Toggle toggle, boolean on) {
