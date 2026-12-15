@@ -1,0 +1,126 @@
+package io.github.bubbagum88.questshell.core;
+
+import android.content.Context;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Navigator (the Quest 3 arrangement): a thin icon rail on the left to pick a
+ * system surface, the open surface floating as a card with no big panel behind
+ * it, toasts across the top and the bar as a small pill at the bottom. The
+ * rail shows each surface's first letter in a round button, so it needs no
+ * artwork; real glyphs come with the theme later.
+ */
+final class NavigatorLayout implements ShellLayout {
+    static final String ID = "navigator";
+
+    @Override public String id() { return ID; }
+
+    @Override public String name() { return "Navigator"; }
+
+    private static GradientDrawable shape(int color, float radius) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(radius);
+        return d;
+    }
+
+    @Override
+    public View build(Context ui, Theme theme, List<ShellFeature> features, ShellHost host) {
+        float dp = ui.getResources().getDisplayMetrics().density;
+        int pad = Math.round(theme.padding * dp);
+        LinearLayout root = new LinearLayout(ui);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(theme.bg);
+        root.setPadding(pad, pad, pad, pad);
+
+        List<ShellFeature> pages = new ArrayList<>();
+        List<View> pageViews = new ArrayList<>();
+        View toast = null, bar = null;
+        FrameLayout card = new FrameLayout(ui);
+        card.setBackground(shape(theme.surface, theme.radiusPanel * dp));
+        card.setPadding(pad / 2, pad / 2, pad / 2, pad / 2);
+        for (ShellFeature feature : features) {
+            View v = feature.createView(host, card);
+            Slot slot = feature.slot();
+            if (slot == Slot.TOAST) toast = v;
+            else if (slot == Slot.BAR) bar = v;
+            else {
+                pages.add(feature);
+                pageViews.add(v);
+                v.setVisibility(View.GONE);
+                card.addView(v, new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            }
+        }
+        if (toast != null) root.addView(toast, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        LinearLayout middle = new LinearLayout(ui);
+        middle.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout rail = new LinearLayout(ui);
+        rail.setOrientation(LinearLayout.VERTICAL);
+        rail.setGravity(Gravity.CENTER_HORIZONTAL);
+        rail.setBackground(shape(theme.sidebar, theme.radiusPill * dp));
+        rail.setPadding(pad / 2, pad / 2, pad / 2, pad / 2);
+        int size = Math.round(52 * dp);
+        List<TextView> buttons = new ArrayList<>();
+        Runnable[] select = new Runnable[1];
+        int[] open = {0};
+        for (int i = 0; i < pages.size(); i++) {
+            final int index = i;
+            String title = pages.get(i).title();
+            TextView b = new TextView(ui);
+            b.setText(title.isEmpty() ? "?" : title.substring(0, 1).toUpperCase());
+            b.setTextSize(theme.titleSp);
+            b.setGravity(Gravity.CENTER);
+            b.setContentDescription(title);
+            b.setOnClickListener(x -> { open[0] = index; select[0].run(); });
+            buttons.add(b);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
+            lp.bottomMargin = pad / 2;
+            rail.addView(b, lp);
+        }
+        select[0] = () -> {
+            for (int i = 0; i < buttons.size(); i++) {
+                boolean on = i == open[0];
+                TextView b = buttons.get(i);
+                b.setTextColor(on ? theme.accentOn : theme.text);
+                b.setBackground(shape(on ? theme.accent : theme.tileBg, theme.radiusPill * dp));
+                pageViews.get(i).setVisibility(on ? View.VISIBLE : View.GONE);
+            }
+        };
+        select[0].run();
+        LinearLayout.LayoutParams railParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        railParams.gravity = Gravity.CENTER_VERTICAL;
+        railParams.rightMargin = pad;
+        middle.addView(rail, railParams);
+        middle.addView(card, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+        mp.topMargin = pad / 2;
+        root.addView(middle, mp);
+
+        if (bar != null) {
+            FrameLayout pill = new FrameLayout(ui);
+            pill.setBackground(shape(theme.dockBg, theme.radiusPill * dp));
+            pill.setPadding(pad, pad / 2, pad, pad / 2);
+            pill.addView(bar);
+            LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            pp.gravity = Gravity.CENTER_HORIZONTAL;
+            pp.topMargin = pad;
+            root.addView(pill, pp);
+        }
+        ThemeApply.apply(root, theme);
+        return root;
+    }
+}

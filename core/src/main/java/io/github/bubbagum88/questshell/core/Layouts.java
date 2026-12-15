@@ -13,7 +13,7 @@ public final class Layouts {
     private static final String KEY = "layout_id";
 
     private static final List<ShellLayout> ALL = Collections.unmodifiableList(Arrays.<ShellLayout>asList(
-            new StackedLayout(), new ClassicLayout()));
+            new StackedLayout(), new ClassicLayout(), new NavigatorLayout()));
 
     private Layouts() {}
 
