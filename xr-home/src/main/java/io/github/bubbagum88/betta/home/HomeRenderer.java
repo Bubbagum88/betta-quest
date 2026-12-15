@@ -85,6 +85,8 @@ public final class HomeRenderer extends Thread {
         String app;                       // app windows: the component shown
         int displayId = -1;               // app windows: the display they run on
         boolean framework;                // opened for the framework, which launches the app
+        int[] limits;                     // app windows: resize limits {minW, maxW, minH, maxH}
+        boolean canResize = true;
         int taskId;
         // Where the window sits: yaw (radians) and distance in the plane, height of its centre.
         float yaw, dist, y, widthM;
@@ -162,6 +164,38 @@ public final class HomeRenderer extends Thread {
      * A new app window with its display and control bar, placed by the
      * side-by-side rule. Render thread. Null: no free panel.
      */
+    private static final String PLACES = "betta_home_windows";
+
+    /**
+     * The app's own say on resizing (spec 47 section 3): meta-data
+     * supports_free_resizing (default true) and free_resizing_limits.
+     */
+    private void readResizeRules(Panel p, String component) {
+        String limits = null;
+        try {
+            android.content.ComponentName cn = android.content.ComponentName.unflattenFromString(component);
+            if (cn != null) {
+                android.os.Bundle md = activity.getPackageManager().getActivityInfo(cn,
+                        android.content.pm.PackageManager.GET_META_DATA).metaData;
+                if (md != null) {
+                    p.canResize = md.getBoolean("com.oculus.vrshell.supports_free_resizing", true);
+                    limits = md.getString("com.oculus.vrshell.free_resizing_limits");
+                }
+            }
+        } catch (android.content.pm.PackageManager.NameNotFoundException | RuntimeException e) {
+            Log.w(TAG, "no manifest data for " + component + ": " + e);
+        }
+        p.limits = PanelGeometry.resizeLimits(limits);
+    }
+
+    private void savePlace(Panel w) {
+        if (w.app == null) return;
+        activity.getSharedPreferences(PLACES, 0).edit()
+                .putFloat(w.app + ":yaw", w.yaw).putFloat(w.app + ":y", w.y)
+                .putFloat(w.app + ":widthM", w.widthM)
+                .putInt(w.app + ":w", w.width).putInt(w.app + ":h", w.height).apply();
+    }
+
     private Panel newAppPanel(String component) {
             // App windows go outwards from Betta's screen, side by side with a
             // gap: right, left, further right... (spec 47 section 2). The edge
@@ -177,12 +211,24 @@ public final class HomeRenderer extends Thread {
             edgeDeg[s] = centreDeg + widthDeg / 2f;
             float yaw = side * (float) Math.toRadians(centreDeg);
             float r = APP_DIST;
-            Panel p = addPanel(APP_W, APP_H, widthM(APP_W, r), (float) (-Math.sin(yaw) * r), 1.4f,
+            int w = APP_W, h = APP_H;
+            float wm = widthM(APP_W, r), py = 1.4f;
+            // Where the user last left this app's window (saved on every move or resize).
+            android.content.SharedPreferences saved = activity.getSharedPreferences(PLACES, 0);
+            if (saved.contains(component + ":yaw")) {
+                yaw = saved.getFloat(component + ":yaw", yaw);
+                py = saved.getFloat(component + ":y", py);
+                wm = saved.getFloat(component + ":widthM", wm);
+                w = saved.getInt(component + ":w", w);
+                h = saved.getInt(component + ":h", h);
+            }
+            Panel p = addPanel(w, h, wm, (float) (-Math.sin(yaw) * r), py,
                     (float) (-Math.cos(yaw) * r), yaw);
             if (p == null) return null;
             p.app = component;
+            readResizeRules(p, component);
             DisplayManager dm = activity.getSystemService(DisplayManager.class);
-            p.display = dm.createVirtualDisplay("BettaHomeApp" + p.index, APP_W, APP_H, DPI,
+            p.display = dm.createVirtualDisplay("BettaHomeApp" + p.index, w, h, DPI,
                     p.surface, FLAG_DESTROY_CONTENT_ON_REMOVAL);
             p.displayId = p.display.getDisplay().getDisplayId();
             addBar(p, component.contains("/") ? component.substring(0, component.indexOf('/')) : component, true);
@@ -380,9 +426,10 @@ public final class HomeRenderer extends Thread {
         d.window = w;
         d.bar = bar;
         d.resize = xPx > bar.width - ControlBar.GRIP_W;
+        if (d.resize && !w.canResize) return false;   // the app opts out of free resizing
         d.w0 = w.width;
         d.h0 = w.height;
-        int[] lim = PanelGeometry.resizeLimits(null);
+        int[] lim = w.limits != null ? w.limits : PanelGeometry.resizeLimits(null);
         float lo = Math.max(lim[0] / (float) d.w0, lim[2] / (float) d.h0);
         float hi = Math.min(lim[1] / (float) d.w0, lim[3] / (float) d.h0);
         nativeBeginDrag(handle, w.index, bar.index, d.resize, lo, hi, PanelGeometry.degrees(d.w0, PPD));
@@ -401,7 +448,7 @@ public final class HomeRenderer extends Thread {
         w.yaw = r[0];
         w.y = r[1];
         w.widthM = r[2];
-        if (!d.resize || Math.abs(r[3] - 1f) < 0.01f) { placeBar(w); return; }
+        if (!d.resize || Math.abs(r[3] - 1f) < 0.01f) { placeBar(w); savePlace(w); return; }
         int nw = Math.round(d.w0 * r[3]), nh = Math.round(d.h0 * r[3]);
         if (!nativeResizePanel(handle, w.index, nw, nh, w.widthM)) { placeBar(w); return; }
         w.width = nw;
@@ -416,6 +463,7 @@ public final class HomeRenderer extends Thread {
             if (b.display != null) b.display.resize(nw, ControlBar.H, DPI);
         }
         placeBar(w);
+        savePlace(w);
         Log.i(TAG, "window " + w.index + " resized to " + nw + "x" + nh + " px");
     }
 
