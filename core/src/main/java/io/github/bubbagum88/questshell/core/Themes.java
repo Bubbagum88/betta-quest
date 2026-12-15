@@ -27,7 +27,20 @@ public final class Themes {
             .shape(28, 22)
             .build();
 
-    private static final List<Theme> ALL = Collections.unmodifiableList(Arrays.asList(DAYLIGHT, HARBOR));
+    /** Harbor's colours with squarer corners: the Quest 1 flavour of Classic. */
+    public static final Theme HARBOR_SQUARE = Theme.builder("harbor-square", "Harbor Square")
+            .colors(0xFF181E2A, 0xFF242C3C, 0xFF303A4E, 0xFF1E2534)
+            .text(0xFFECF0F6, 0xFF96A2B8)
+            .accent(0xFFF2AA42, 0xFF181E2A)
+            .danger(0xFFEC6E78)
+            .dock(0xE61E2534, 0x1FFFFFFF)
+            .tile(0xFF303A4E)
+            .focus(0xFF5EC8B8)
+            .shape(8, 6)
+            .build();
+
+    private static final List<Theme> ALL = Collections.unmodifiableList(
+            Arrays.asList(DAYLIGHT, HARBOR, HARBOR_SQUARE));
 
     private Themes() {}
 

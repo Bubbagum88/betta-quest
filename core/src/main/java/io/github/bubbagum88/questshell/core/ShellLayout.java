@@ -15,6 +15,9 @@ public interface ShellLayout {
 
     String name();
 
+    /** True if the layout follows the Theme (Stacked keeps the stock palette). */
+    default boolean themed() { return true; }
+
     /**
      * Builds the screen. For each feature call
      * {@code feature.createView(host, parent)} exactly once.

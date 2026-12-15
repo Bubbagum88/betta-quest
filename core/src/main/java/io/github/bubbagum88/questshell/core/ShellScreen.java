@@ -250,6 +250,10 @@ public final class ShellScreen implements ShellHost {
     @Override
     public void refresh() {
         for (ShellFeature feature : features) feature.onAppsChanged(apps);
+        if (view != null && Layouts.current(ui).themed()) {
+            Theme theme = Themes.current(ui);
+            main.post(() -> { if (view != null && !destroyed) ThemeApply.apply(view, theme); });
+        }
     }
 
     public void onCommand(String command) {

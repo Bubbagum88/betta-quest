@@ -16,6 +16,8 @@ final class StackedLayout implements ShellLayout {
 
     @Override public String name() { return "Stacked"; }
 
+    @Override public boolean themed() { return false; }
+
     @Override
     public View build(Context ui, Theme theme, List<ShellFeature> features, ShellHost host) {
         float density = ui.getResources().getDisplayMetrics().density;

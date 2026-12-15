@@ -114,6 +114,7 @@ final class ClassicLayout implements ShellLayout {
             stripParams.topMargin = pad;
             root.addView(strip, stripParams);
         }
+        ThemeApply.apply(root, theme);
         return root;
     }
 }
