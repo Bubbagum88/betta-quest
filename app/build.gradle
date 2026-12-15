@@ -36,6 +36,7 @@ android {
     buildTypes {
         release { signingConfig signingConfigs.debug }
     }
+    buildFeatures { aidl true }
     lint {
         disable 'ExpiredTargetSdkVersion'
     }
