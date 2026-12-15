@@ -321,13 +321,9 @@ public final class QuickSettingsFeature implements ShellFeature {
         Button button = new Button(context);
         button.setText(text);
         button.setAllCaps(false);
-        button.setOnClickListener(v -> {
-            try {
-                context.startActivity(new Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            } catch (ActivityNotFoundException e) {
-                Toast.makeText(context, "No settings page for this here", Toast.LENGTH_LONG).show();
-            }
-        });
+        // Through the host, so Home opens the page in a window inside Home
+        // instead of leaving it for Android's flat screen.
+        button.setOnClickListener(v -> host.startSystemActivity(new Intent(action)));
         return button;
     }
 }
