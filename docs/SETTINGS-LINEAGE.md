@@ -60,7 +60,7 @@ the PR), **next** = Android or helper work that is ready to write, **blocked**
 | LIBRARY_FILTER_PERSONALIZATION (5) | Betta: Library sort and filter defaults | next |
 | MOBILITY (7) | Runtime: height boost, lying down. Haptics and swap hand: Controller row. Voice controller n/a | blocked |
 | PERMISSIONS_PER_GROUP (2) | n/a | n/a |
-| PHONE_NOTIFS (2) | n/a | n/a |
+| PHONE_NOTIFS (2) | n/a (phone notifications). Per-app notification and default-app choices: Android's own pages from Android settings (**done**) | n/a |
 | PRIVACY_AUDIENCE (5), PRIVACY_SOCIAL (3) | n/a | n/a |
 | PRIVACY_DATA_AND_ANALYTICS (4) | n/a: no Meta telemetry in the image; the Telemetry page says so | n/a |
 | PRIVACY_DEVICE_PERMISSIONS (8) | hand tracking row follows HANDS; spatial data n/a (no cloud); eye and face n/a | blocked |
