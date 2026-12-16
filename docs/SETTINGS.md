@@ -1,0 +1,96 @@
+# Betta Settings: how the code is laid out
+
+Written 2026-12-16. Covers `feature-settings`, the settings-related allowlists in `core`, the
+settings commands in `xr-home`'s `RootHelper`, and the quick-settings switches. Status per stock
+item (what is done, blocked or not applicable) is in [SETTINGS-LINEAGE.md](SETTINGS-LINEAGE.md);
+this page is about the code. Nothing here was checked on a headset unless a PR says so.
+
+Behaviour comes from quest1-DECOMP specs 05, 06, 08 and 24 to 28 (Settings), 14 (quick settings).
+See also [PANEL-API.md](PANEL-API.md). Betta runs on LineageOS 17.1 (Android 10), where Meta's `oculuspreferences` does not exist, so each
+stock item is done with an Android setting, a root-helper command, or a Betta preference.
+
+## Modules
+
+| Where | What it holds |
+| --- | --- |
+| `feature-settings` | The Settings screen: pages, sections, the catalogue. Depends on `core` only |
+| `feature-quicksettings` | The quick-settings strip (clock, battery, volume) and the switch row (`Radios`) |
+| `core` | Pure-Java allowlists and parsers: `AndroidSettings`, `SystemProps`, `Locales`, `TimeZones`, `AppCommands`, and `Helper` (the client that talks to the root helper) |
+| `xr-home` | `RootHelper`, the process that runs the fixed commands as root |
+
+## Pages and sections
+
+`SettingsPages` defines the pages (`HOME`) and an index of entries for search. A section is a
+`SettingsSection` (title plus a view). `SettingsFeature` builds every section and registers it with
+`.add(pageId, id, title, section, keywords...)`; the keywords feed search. A section can take the
+`ShellHost` (`createView(context, host)`) when it must open something: Android pages go through
+`host.startSystemActivity`, so in Betta Home they appear as a window inside Home instead of leaving
+for Android's flat screen (see `LaunchContext` in `xr-home`).
+
+### The catalogue (`SettingCatalogue`)
+
+Most Lineage-backed items are data, not code. A `Group` is one section (page, id, title, keywords,
+items). An item is built with one of four factories in `SettingItem`:
+
+- `androidToggle` / `androidChoice`: an Android setting (`TABLE KEY`) with its on/off or choice values.
+- `helperToggle` / `helperChoice`: a switch the helper has its own word for (`wifi`, `theme`, `adbwifi`, `timezone`, `locale`).
+
+`CatalogueSection` draws a group: it reads every item in one helper start (`Helper.requestAll`),
+draws a toggle or a choice for each, writes the changed one and re-reads. Item ids are the stock ids
+from spec 24, so deep links stay the same. Current groups: Wi-Fi, Bluetooth, Theme and text, Night
+light, Colour correction, Audio, Do not disturb, Screen and charging, Language, Date and time,
+Developer (USB and Wireless debugging).
+
+To add an item: add it to a group in `SettingCatalogue`; if it is an Android setting, add its key and
+value pattern to `AndroidSettings` first (the helper refuses anything not listed); add a line to
+`SETTINGS-LINEAGE.md`; extend `SettingCatalogueTest`.
+
+### Hand-written sections
+
+Some pages need more than a switch: `AppsSection` (Manage apps: version, size, open, force stop,
+clear data, uninstall, nine runtime permissions), `StorageSection` (free space, biggest apps, "Clear
+all app caches"), `AboutSection` / `AboutText` (software versions, legal line, Wi-Fi MAC address),
+`AndroidPagesSection` (buttons that open Android's own pages: Developer options, Apps, Date & time,
+App notifications, Default apps), and the older Betta sections (backlight, LED, pins, app names,
+appearance, pairing, tweaks, telemetry switches).
+
+## The root helper
+
+`Helper.request` / `requestAll` start `RootHelper` through `su` and send one line per command over an
+abstract socket. The helper accepts only fixed commands, and every argument is checked against a
+pure allowlist in `core` before anything runs, so no free text ever reaches a shell. The full command
+list is the class comment of `RootHelper`. The commands Settings uses: `setting get|put`, `wifi`,
+`bluetooth`, `theme`, `adbwifi`, `get adbwifi`, `app stop|clear|uninstall`, `perm grant|revoke`,
+`storage trim`, `timezone`, `locale`, `prop`, `get mac`.
+
+Allowlist classes (all unit tested without Android): `AndroidSettings` (keys and value patterns,
+including `font_scale`, `screen_off_timeout`, `zen_mode`, night-light and daltonizer keys),
+`SystemProps` (read-only properties for About), `Locales` (16 tags), `TimeZones` (28 ids),
+`AppCommands` (package pattern, protected prefixes such as `android.`, `com.android.`, `com.oculus.`,
+and Betta's own, plus the nine permissions).
+
+To add a helper command: add the allowlist in `core` with a test, add the `case` in `RootHelper`,
+document the line in its class comment, then use it from `SettingItem` or a section.
+
+## Quick settings
+
+`Radios` lists the switches in the row under the strip: Wi-Fi, Bluetooth, Wireless debugging (all
+helper words), Do not disturb and Night light (Android settings via `Radio.android`). `readCommands`
+reads them all in one helper start. Mic mute is separate: `QuickSettingsFeature.addMicSwitch` calls
+`AudioManager.setMicrophoneMute` directly (normal permission `MODIFY_AUDIO_SETTINGS`, no root).
+The Wi-Fi and Bluetooth shortcut buttons open Android's pages through the host. Hand tracking is not
+there yet: it waits on the runtime.
+
+## Wireless debugging
+
+The switch sets `persist.adb.tcp.port` and `service.adb.tcp.port` to 5555 (empty for off) and restarts
+`adbd`; `get adbwifi` returns the state plus the IP and port so the UI can show them. The property
+change and adbd restart were tried live on the headset; a connection over Wi-Fi and persistence
+across a reboot have not been tested.
+
+## Tests
+
+Pure rules run with plain `javac` and JUnit, no Android SDK: `AndroidSettingsTest`,
+`SystemPropsTest`, `LocalesTest`, `TimeZonesTest`, `AppCommandsTest` (core), `SettingCatalogueTest`,
+`AboutTextTest`, `SettingsTextTest` (feature-settings), `RadiosTest` (quick settings). The Android
+view code is only compiled in CI; none of it has run on a headset.
