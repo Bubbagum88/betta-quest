@@ -73,6 +73,7 @@ typedef struct {
     bool hidden;             // minimised: not drawn, not hit
     float rTop, rBottom;     // corner radius in image pixels, top and bottom edges (0: square)
     float handleZone;        // resize corners: zone in image pixels (0: not resizable, none drawn)
+    float pitch;             // tilt about the panel's own x axis, radians (negative: face turned up)
     float curU, curV, curOn; // the cursor as last drawn
 } Panel;
 
@@ -757,6 +758,14 @@ static void poll_events(Home *h) {
             const XrEventDataMainSessionVisibilityChangedEXTX *v = (const void *)&ev;
             h->mainVisible = v->visible;
             LOGI("main session visible: %d", (int)v->visible);
+        } else if (ev.type == XR_TYPE_EVENT_DATA_REFERENCE_SPACE_CHANGE_PENDING) {
+            // The runtime moved its origin (Monado's own recenter, the held Oculus button).
+            // Home's space is LOCAL plus the head offset taken at the last recenter, so the
+            // old offset would now land on top of the runtime's new one and the panels end
+            // up off to one side. Take the head pose again against the moved LOCAL.
+            const XrEventDataReferenceSpaceChangePending *c = (const void *)&ev;
+            LOGI("runtime recentered (space type %d): recentering Home to the head", (int)c->referenceSpaceType);
+            h->wantRecenter = true;
         } else if (ev.type == XR_TYPE_EVENT_DATA_INTERACTION_PROFILE_CHANGED) {
             log_profiles(h, "changed");
         } else if (ev.type == XR_TYPE_EVENT_DATA_INSTANCE_LOSS_PENDING) {
@@ -767,6 +776,12 @@ static void poll_events(Home *h) {
 }
 
 static XrQuaternionf qconj(XrQuaternionf q) { return (XrQuaternionf){-q.x, -q.y, -q.z, q.w}; }
+
+// A panel's orientation: yaw about up, then its own pitch about its x axis (yaw * pitch).
+static XrQuaternionf panel_orientation(float yaw, float pitch) {
+    float cy = cosf(yaw / 2), sy = sinf(yaw / 2), cp = cosf(pitch / 2), sp = sinf(pitch / 2);
+    return (XrQuaternionf){cy * sp, sy * cp, -sy * sp, cy * cp};
+}
 
 // Ray from a hand's aim pose against every panel; the nearest hit wins.
 // Each panel faces +z in its own frame. Returns the panel's index or -1.
@@ -815,7 +830,7 @@ static int panel_add(Home *h, uint32_t wPx, uint32_t hPx, float widthM, XrVector
         // has its origin at the head, so drop them by a guessed eye height.
         if (!h->stage) pos.y -= 1.6f;
         p->pose.position = pos;
-        p->pose.orientation = (XrQuaternionf){0, sinf(yaw / 2), 0, cosf(yaw / 2)};
+        p->pose.orientation = panel_orientation(yaw, 0.0f);
         p->used = true;
         p->drawn = false;
         p->rTop = p->rBottom = 20.0f;   // stock's "all 20" until the panel says otherwise
@@ -853,7 +868,7 @@ static float wrap_angle(float a) {
 // Puts a panel at yaw/distance/height (standing-user metres, as panel_add takes them).
 static void panel_place(Home *h, Panel *p, float yaw, float dist, float y) {
     p->pose.position = (XrVector3f){-sinf(yaw) * dist, y - (h->stage ? 0.0f : 1.6f), -cosf(yaw) * dist};
-    p->pose.orientation = (XrQuaternionf){0, sinf(yaw / 2), 0, cosf(yaw / 2)};
+    p->pose.orientation = panel_orientation(yaw, p->pitch);
 }
 
 // Where the ray meets a panel's plane, anywhere on it. False if it points away.
@@ -1583,7 +1598,18 @@ JNIEXPORT void JNICALL JNI(nativeSetPanelPose)(JNIEnv *env, jclass cls, jlong ha
     p->heightM = widthM * (float)p->chain.height / (float)p->chain.width;
     if (!h->stage) y -= 1.6f;
     p->pose.position = (XrVector3f){x, y, z};
-    p->pose.orientation = (XrQuaternionf){0, sinf(yaw / 2), 0, cosf(yaw / 2)};
+    p->pose.orientation = panel_orientation(yaw, p->pitch);
+}
+
+// Tilts a panel about its own x axis (render thread), radians; negative turns its face up
+// toward a user above it. Kept through later moves (nativeSetPanelPose, drags).
+JNIEXPORT void JNICALL JNI(nativeSetPanelPitch)(JNIEnv *env, jclass cls, jlong handle, jint index,
+                                                jfloat pitch, jfloat yaw) {
+    (void)env; (void)cls;
+    Home *h = (Home *)(intptr_t)handle;
+    if (index < 0 || index >= MAX_PANELS || !h->panels[index].used) return;
+    h->panels[index].pitch = pitch;
+    h->panels[index].pose.orientation = panel_orientation(yaw, pitch);
 }
 
 // Corner radii in image pixels for the top and bottom edges (render thread); 0 is square.

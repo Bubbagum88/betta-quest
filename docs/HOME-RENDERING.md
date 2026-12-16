@@ -85,25 +85,30 @@ saving `controller-test.txt` under the app's external files directory.
 
 ## Stock arrangement: Library, dock and screens on separate panels
 
-With the default (Stacked) layout Home shows what stock Betta shows under
-VrShell, built from the same feature classes as `main`:
+Home always shows this arrangement (the old one-panel launcher, every feature
+stacked on one screen as the Classic and Navigator layouts drew it, was removed
+from Home; those layouts remain for the flat app), built from the same feature
+classes as `main`:
 
 - main panel: the Library (`LibraryFeature`, restored from `main`) with its
   search, filter, sort and "Meta's Library" switch, 800 x 500 px like stock's
   `#main` (spec 17 capture: "resizes #main to 800x500"; `setMainSize`), with
   "Library" on its control bar (`setMainTitle`);
-- dock panel (`HomeRenderer.setDock`): main's `DockBar` alone on its own bar
-  panel, 799 x 68 px like stock's bar (68 px tall per the spec 17 capture,
-  about 50 degrees wide), at the same pixels per degree as the main panel,
-  0.05 m under the main panel's control bar, no padding, the bar's own
-  rounded fill. It stays a separate panel (not part of the Library);
+- universal bar panel (`HomeRenderer.setDock`): main's `DockBar` alone on its own
+  799 x 68 px panel, placed as VrShell places its taskbar: right in front of the
+  user, 0.7 m out and 0.42 m below the eyes, tilted 21.8 degrees to face up at them
+  (`BAR_DIST`, `BAR_BELOW_EYES`, `BAR_PITCH_DEG`; constants of libshell's taskbar
+  placement, which is which inferred from their values). Same pixels per degree
+  as the Library, so it is smaller in metres. Never part of the Library panel;
 - Settings, Quick settings, Notifications and Profile: each its own panel in
   front of the main one, opened from the dock (`HomeRenderer.toggleScreen`),
   closed by its control bar or by pressing the same dock button again.
 
-`HomeScreens` (app module) wires the features and the link router. The other
-layouts (Classic, Navigator) keep everything on the one main panel because
-they draw their own dock. Tested: compiled by CI only; not seen on a headset.
+`HomeScreens` (app module) wires the features and the link router.
+
+Recenter: Home recenters its space to the head when the session gains focus,
+on Reset view, and when the runtime reports a reference-space change (Monado's
+own recenter), so the Library and bar end up straight in front of the head. Tested: compiled by CI only; not seen on a headset.
 
 ### Stock look details (PR after 159)
 
