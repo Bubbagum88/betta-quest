@@ -63,6 +63,11 @@ public final class AndroidSettings {
         allow("global", "adb_enabled", BOOL);
     }
 
+    /** Every allowed key, in table order. */
+    public static java.util.List<Key> all() {
+        return java.util.Collections.unmodifiableList(new java.util.ArrayList<>(KEYS.values()));
+    }
+
     /** The allowed key, or null. */
     public static Key find(String table, String name) {
         return KEYS.get(table + "/" + name);
