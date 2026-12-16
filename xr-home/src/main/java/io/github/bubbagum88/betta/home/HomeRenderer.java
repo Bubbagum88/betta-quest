@@ -90,6 +90,7 @@ public final class HomeRenderer extends Thread {
                                           float z, float yaw);
     static native void nativeSetPanelHidden(long handle, int index, boolean hidden);
     static native void nativeSetPanelCorners(long handle, int index, float top, float bottom);
+    static native void nativeSetPanelHandles(long handle, int index, float zone);
 
     /** Stock's corner radius in panel pixels (spec 17 capture: layerSurfaceGeometryBorderRadius 20). */
     static final float CORNER = 20f;
@@ -751,6 +752,11 @@ public final class HomeRenderer extends Thread {
         // A window and its bar read as one rounded card: the window's top corners, the bar's bottom.
         nativeSetPanelCorners(handle, w.index, CORNER * w.scale, 0f);
         nativeSetPanelCorners(handle, b.index, 0f, CORNER);
+        // An app window that can be resized shows its corner handle when the pointer is
+        // in a corner zone (the same zone startCornerResize uses).
+        if (w.app != null && w.canResize) {
+            nativeSetPanelHandles(handle, w.index, PanelGeometry.RESIZE_EDGE_DP * w.scale);
+        }
         placeBar(w);
         DisplayManager dm = activity.getSystemService(DisplayManager.class);
         b.display = dm.createVirtualDisplay("BettaHomeBar" + b.index, w.width / w.scale, ControlBar.H, DPI, b.surface, 0);
