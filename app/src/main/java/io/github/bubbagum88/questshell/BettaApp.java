@@ -3,6 +3,7 @@ package io.github.bubbagum88.questshell;
 import android.app.Application;
 
 import io.github.bubbagum88.questshell.core.AppLock;
+import io.github.bubbagum88.questshell.service.alerts.AlertService;
 import io.github.bubbagum88.questshell.service.settingsstore.SettingsStoreService;
 
 public final class BettaApp extends Application {
@@ -13,6 +14,7 @@ public final class BettaApp extends Application {
         // System services run once, in the main process only (docs/PROCESSES.md:
         // the flat screen may get a process of its own).
         if (getPackageName().equals(Application.getProcessName())) {
+            AlertService.start(this);
             SettingsStoreService.start(this);
         }
     }

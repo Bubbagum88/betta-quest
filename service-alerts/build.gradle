@@ -1,0 +1,13 @@
+plugins { id 'com.android.library' }
+
+// System alerts backend (stream 5): overheat, fan and controller-heat warnings.
+// No drawing here; it hands each alert to core.services.Alerts (docs/SERVICE-ALERTS.md).
+android {
+    namespace 'io.github.bubbagum88.questshell.service.alerts'
+    compileSdk 34
+    defaultConfig { minSdk 29 }
+}
+dependencies {
+    implementation project(':core')
+    testImplementation 'junit:junit:4.13.2'
+}
