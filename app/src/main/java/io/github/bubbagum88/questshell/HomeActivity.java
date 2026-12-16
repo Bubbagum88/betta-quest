@@ -62,6 +62,19 @@ public class HomeActivity extends Activity {
         // Not ready yet: the extra stays in getIntent() and the panel reads it when it is made.
     }
 
+    /** Another app came in front: stop the app windows drawing until Home is back. */
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (renderer != null) renderer.setWindowsPaused(true);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (renderer != null) renderer.setWindowsPaused(false);
+    }
+
     /**
      * Home is the HOME app: BACK must not finish it, or the system falls
      * through to the next home (Trebuchet on Lineage) and Home's OpenXR

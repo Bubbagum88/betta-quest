@@ -185,11 +185,36 @@ public final class HomeRenderer extends Thread {
             p.display = dm.createVirtualDisplay("BettaHomeApp" + p.index, APP_W, APP_H, DPI,
                     p.surface, FLAG_DESTROY_CONTENT_ON_REMOVAL);
             p.displayId = p.display.getDisplay().getDisplayId();
+            if (windowsPaused) p.display.setSurface(null);
             addBar(p, component.contains("/") ? component.substring(0, component.indexOf('/')) : component, true);
             return p;
     }
 
     // ---- Windows the framework asks for (docs/PANEL-API.md) ----------------
+
+    private volatile boolean windowsPaused;
+
+    /**
+     * Pauses or resumes every app window (not Betta's own screen, the bars or
+     * the keyboard). Pause detaches the window's surface, which turns its
+     * virtual display off, the contract spec 43 section 3 names for a panel
+     * in the background; resume attaches it again. Home calls it with its own
+     * pause and resume, so apps stop drawing while a VR app is in front.
+     * Whether the framework also pauses the activity on a display with no
+     * surface is not confirmed on a headset (see docs/APP-COMPAT.md).
+     */
+    public void setWindowsPaused(boolean paused) {
+        windowsPaused = paused;
+        main.post(() -> {
+            Panel[] all = panels;
+            if (all == null) return;
+            for (Panel p : all.clone()) {
+                if (p == null || p.app == null || p.display == null) continue;
+                p.display.setSurface(paused ? null : p.surface);
+                Log.i(TAG, (paused ? "paused " : "resumed ") + p.app + " on display " + p.displayId);
+            }
+        });
+    }
 
     /** Told when a window opened for the framework closes (control bar, or Home leaving). */
     public interface PanelClosedListener { void onPanelClosed(int displayId); }
