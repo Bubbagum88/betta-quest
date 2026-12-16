@@ -53,7 +53,8 @@ are placed from the pose read in the same frame, so a fast hand stays attached. 
 and a resize makes a new swapchain, resizes the surface buffer and the virtual display.
 
 Minimise hides the window and bar natively (not drawn, not hit) and detaches the display's surface so the app
-stops drawing. There is no shelf to restore from yet: open the app again.
+stops drawing. A slim **tray** panel appears under the dock while any window is minimised, one chip per window;
+tapping a chip restores it (opening the app again also restores it). The tray closes when nothing is minimised.
 
 ## Pause (spec 43, section 3)
 
@@ -87,6 +88,6 @@ clamps a screen to the main panel's width, so a future wider screen cannot reach
 
 ## Known gaps
 
-Neighbours do not move aside or close gaps; no cylinder layout; no restore shelf; panel apps
+Neighbours do not move aside or close gaps; no cylinder layout; no shelf in the dock itself (the tray is its own panel); panel apps
 (`panel_activity`) open as plain windows; the framework hook is not in any image yet; and everything above awaits
 a headset check. The ranked list is in `/mnt/project-files/betta/gap-list-2026-12-16.md`.

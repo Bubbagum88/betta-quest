@@ -137,6 +137,8 @@ public final class HomeRenderer extends Thread {
     /** Render thread only: app windows opened so far, and each side's outer edge in degrees. */
     private int appCount;
     private final float[] edgeDeg = new float[2];
+    private Panel tray;                       // lists minimised windows; render thread
+    private volatile android.widget.LinearLayout trayRow;   // its chips; main thread
 
     public HomeRenderer(Activity activity, PanelContent.Factory content) {
         super("BettaHomeRender");
@@ -350,6 +352,63 @@ public final class HomeRenderer extends Thread {
         });
     }
 
+    static final int TRAY_W = 640, TRAY_H = 64;
+
+    /**
+     * The tray: a slim panel under the dock listing the minimised windows, one
+     * chip each; tapping a chip restores that window. It exists only while some
+     * window is minimised. Spec 20 puts "minimise" on the window's strip, and
+     * stock keeps minimised apps in its bar; Betta's own arrangement is this
+     * tray. Render thread.
+     */
+    private void refreshTray() {
+        java.util.List<String[]> items = new java.util.ArrayList<>();   // {component, label}
+        for (Panel q : panels) {
+            if (q == null || q.app == null || !q.minimized) continue;
+            android.content.pm.ActivityInfo info = activityInfo(q.app);
+            String label = info != null ? String.valueOf(info.loadLabel(activity.getPackageManager())) : q.app;
+            items.add(new String[]{q.app, label});
+        }
+        if (items.isEmpty()) {
+            if (tray != null) closePanel(tray);
+            return;
+        }
+        if (tray == null) {
+            Panel dock = null;
+            for (Panel q : panels) if (q != null && "dock".equals(q.key)) dock = q;
+            Panel m = panels[0];
+            float wM = widthM(TRAY_W, MAIN_DIST);
+            float edgeY = dock != null ? dock.y - dock.widthM * dock.height / dock.width / 2f
+                                       : m.y - m.widthM * m.height / m.width / 2f;
+            Panel t = addPanel(TRAY_W, TRAY_H, wM, 0, edgeY - 0.04f - wM * TRAY_H / TRAY_W / 2f, -MAIN_DIST, 0);
+            if (t == null) { Log.w(TAG, "no free panel for the tray"); return; }
+            t.key = "tray";
+            tray = t;
+            showSimple(t, (ui, act) -> {
+                android.widget.LinearLayout row = new android.widget.LinearLayout(ui);
+                row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                row.setBackgroundColor(android.graphics.Color.argb(200, 30, 36, 54));
+                trayRow = row;
+                return new PanelContent() { @Override public android.view.View view() { return row; } };
+            });
+        }
+        main.post(() -> {
+            android.widget.LinearLayout row = trayRow;
+            if (row == null) return;
+            row.removeAllViews();
+            for (String[] it : items) {
+                android.widget.TextView chip = new android.widget.TextView(row.getContext());
+                chip.setText("▢ " + it[1]);
+                chip.setTextSize(18);
+                chip.setTextColor(android.graphics.Color.WHITE);
+                chip.setPadding(24, 8, 24, 8);
+                chip.setOnClickListener(v -> glTasks.add(() -> restoreMinimized(it[0], -1)));
+                row.addView(chip);
+            }
+        });
+    }
+
     /**
      * Minimises or restores an app window (render thread): hidden, with its
      * control bar, and its display's surface detached so the app stops drawing
@@ -371,6 +430,7 @@ public final class HomeRenderer extends Thread {
             if (display != null) display.setSurface(minimized || windowsPaused ? null : w.surface);
         });
         Log.i(TAG, (minimized ? "minimised " : "restored ") + w.app + " on display " + w.displayId);
+        refreshTray();
     }
 
     /** The app window showing this package (opened by Home or by the framework), or null. Render thread. */
@@ -725,6 +785,8 @@ public final class HomeRenderer extends Thread {
             drag = null;
         }
         panels[p.index] = null;
+        if (p == tray) { tray = null; trayRow = null; }
+        if (p.app != null && p.minimized) refreshTray();
         if (p.app != null && p.auto) closeGap(p);
         if (lastApp == p) lastApp = null;
         nativeRemovePanel(handle, p.index);
