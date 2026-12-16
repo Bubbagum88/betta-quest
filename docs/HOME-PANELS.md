@@ -54,8 +54,11 @@ A window's place, size and limits are saved per component (`betta_home_windows` 
 
 The bar is its own panel under the window, same yaw and width, 48 px tall. Its layout follows the v50 system's
 control bar (SystemUX's layout resource): borderless buttons at the left, close, minimise, back, then the window's
-name centred across the strip. The system also has pin, cast and a "more" menu (not built yet) and resizes from
-corner handles; Betta has a resize grip at the right end instead. Back sends the Back key to the app on its window's
+name centred across the strip. The system also has pin, cast and a "more" menu (not built yet).
+**Resizing** works as on the system (spec 47 section 3): grab any of an app window's four corners, within 24 dp
+(`PanelGeometry.RESIZE_EDGE_DP`) of both sides, and drag outward to grow it or inward to shrink it; the window
+scales about its centre within its resize limits. Betta also keeps a resize grip at the right end of the strip.
+The corners are not drawn yet (the system draws corner icons; Betta's come once the corner shader settles). Back sends the Back key to the app on its window's
 display (spec 20 makes back an action the window handles). Zones by x position: the three button slots (left 144 px)
 are touches sent to the bar's view; the grip (right 64 px) resizes; anything else moves. Move and resize start a **native drag**: while it is active the pointer is captured by the bar plane and the window and bar
 are placed from the pose read in the same frame, so a fast hand stays attached. A drag ends on release; the new place is saved,

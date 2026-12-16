@@ -86,4 +86,19 @@ public class PanelGeometryTest {
     @Test public void packingNothingGivesNothing() {
         assertEquals(0, PanelGeometry.packOutward(40f, new float[0], 4f).length);
     }
+
+    @Test public void cornersAreWhereTwoEdgeZonesMeet() {
+        assertEquals(-1, PanelGeometry.resizeCorner(10, 10, 800, 500, 24));
+        assertEquals(1, PanelGeometry.resizeCorner(790, 490, 800, 500, 24));
+        assertEquals(-1, PanelGeometry.resizeCorner(24, 476, 800, 500, 24));
+        assertEquals(1, PanelGeometry.resizeCorner(776, 0, 800, 500, 24));
+    }
+
+    @Test public void edgesAwayFromACornerAndTheMiddleAreNotHandles() {
+        assertEquals(0, PanelGeometry.resizeCorner(10, 250, 800, 500, 24));   // left edge, middle
+        assertEquals(0, PanelGeometry.resizeCorner(400, 5, 800, 500, 24));    // top edge, middle
+        assertEquals(0, PanelGeometry.resizeCorner(400, 250, 800, 500, 24));
+        assertEquals(0, PanelGeometry.resizeCorner(25, 25, 800, 500, 24));
+        assertEquals(0, PanelGeometry.resizeCorner(-1, 10, 800, 500, 24));   // off the window
+    }
 }
