@@ -85,6 +85,24 @@ public final class HomeRenderer extends Thread {
     static native void nativeRequestExit(long handle);
     static native void nativeRecenter(long handle);
     static native void nativeDestroy(long handle);
+    /** 1: the runtime bound a controller profile to a hand; 0: none; -1: Home not focused (can't tell). */
+    static native int nativeControllersBound(long handle);
+
+    /**
+     * Late controllers. Monado on the Quest 1 binds the controllers only to a
+     * session made after its controller driver is up: a Home that started
+     * first never gets them (isaac 12-16: none on r617 until Home was
+     * restarted, then they were there). So while Home is focused with no
+     * controller profile bound, it starts itself over: after 10 s, then 20,
+     * 40, 80, 120 s, at most {@link #MAX_CONTROLLER_RESTARTS} times per process.
+     * The count lives across those restarts (same process), so a headset with
+     * its controllers off doesn't blink forever.
+     */
+    static final int MAX_CONTROLLER_RESTARTS = 5;
+    private static int controllerRestarts;
+    private boolean controllersSeen;
+    private long unboundSince;
+    private boolean restartForControllers;
 
     /** One panel: a surface the native side copies into a quad layer. */
     private static final class Panel {
@@ -796,6 +814,7 @@ public final class HomeRenderer extends Thread {
                         profNative / 1e6 / profFrames, profNativeMax / 1e6));
                 profSince = t2;
                 profFrames = 0; profTex = profNative = profTexMax = profNativeMax = 0;
+                checkControllers(t2);
             }
             if (!alive) break;
 
@@ -837,10 +856,39 @@ public final class HomeRenderer extends Thread {
         }
         for (Panel p : panels) if (p != null) closePanel(p);
         root.close();
-        main.post(activity::finish);
+        // Started over for late controllers: the activity is made again, so a new
+        // HomeRenderer makes a new OpenXR instance and session.
+        main.post(restartForControllers ? activity::recreate : activity::finish);
         current = null;
         nativeDestroy(handle);
         handle = 0;
+    }
+
+    /** Render thread, once a second: see {@link #MAX_CONTROLLER_RESTARTS}. */
+    private void checkControllers(long now) {
+        if (controllersSeen || restartForControllers || stopping) return;
+        int bound = nativeControllersBound(handle);
+        if (bound == 1) {
+            controllersSeen = true;
+            Log.i(TAG, "controllers: bound" + (controllerRestarts > 0
+                    ? " after " + controllerRestarts + " restart(s) of Home" : ""));
+            controllerRestarts = 0;
+            return;
+        }
+        if (bound < 0) { unboundSince = 0; return; }  // not focused: a VR app is in front, or starting
+        if (unboundSince == 0) {
+            unboundSince = now;
+            Log.i(TAG, "controllers: none bound yet (restart " + controllerRestarts + " of " + MAX_CONTROLLER_RESTARTS + ")");
+            return;
+        }
+        if (controllerRestarts >= MAX_CONTROLLER_RESTARTS) return;
+        long waitNs = Math.min(10_000_000_000L << controllerRestarts, 120_000_000_000L);
+        if (now - unboundSince < waitNs) return;
+        controllerRestarts++;
+        restartForControllers = true;
+        Log.i(TAG, "controllers: none bound after " + waitNs / 1_000_000_000L
+                + " s; starting Home over so the runtime binds them (restart " + controllerRestarts + ")");
+        nativeRequestExit(handle);
     }
 
     private void touch(Panel p, int action, float x, float y, long downTime) {

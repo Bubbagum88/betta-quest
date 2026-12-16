@@ -1451,6 +1451,21 @@ JNIEXPORT jboolean JNICALL JNI(nativeFrame)(JNIEnv *env, jclass cls, jlong handl
     return h->quit ? JNI_FALSE : JNI_TRUE;
 }
 
+// 1 when the runtime bound an interaction profile to either hand, 0 when to
+// neither, -1 when Home isn't focused (the profile isn't meaningful then).
+JNIEXPORT jint JNICALL JNI(nativeControllersBound)(JNIEnv *env, jclass cls, jlong handle) {
+    (void)env; (void)cls;
+    Home *h = (Home *)(intptr_t)handle;
+    if (!h || !h->running || h->state != XR_SESSION_STATE_FOCUSED) return -1;
+    for (int hand = 0; hand < HANDS; hand++) {
+        XrInteractionProfileState ps = {XR_TYPE_INTERACTION_PROFILE_STATE};
+        if (XR_SUCCEEDED(xrGetCurrentInteractionProfile(h->session, h->handPath[hand], &ps)) &&
+            ps.interactionProfile != XR_NULL_PATH)
+            return 1;
+    }
+    return 0;
+}
+
 JNIEXPORT void JNICALL JNI(nativeRequestExit)(JNIEnv *env, jclass cls, jlong handle) {
     (void)env; (void)cls;
     ((Home *)(intptr_t)handle)->exitRequested = true;
