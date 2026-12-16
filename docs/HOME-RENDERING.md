@@ -1,0 +1,78 @@
+# Betta Home: how a frame is built
+
+For anyone changing `xr-home`. Written from the code on `lineage`. The numbers
+quoted are from one headset run (r511, Monado drop15): Home ran at 29 to 36 fps
+with 14 to 17 ms of CPU work per frame and about 25 ms of GPU time, against a
+13.9 ms budget at 72 fps. **The cause is not yet found**; the switches and
+timing below exist to find it.
+
+## Two threads, two languages
+- **Java render thread** (`HomeRenderer`): owns the GL context (made in native
+  code), each panel's `SurfaceTexture`, the virtual displays that Betta's views
+  and app windows draw on, and touch delivery. Every loop it latches new
+  surface frames (`updateTexImage`, noting which panels changed by timestamp),
+  then calls `nativeFrame`, then turns the returned pointer state into touches.
+- **Native** (`home.c`, `env.c`): the OpenXR session and everything drawn.
+  Written from the OpenXR spec and Khronos headers only; the only extensions
+  required are `KHR_android_create_instance` and `KHR_opengl_es_enable`.
+
+## One frame in `frame()`
+1. `xrWaitFrame` (pacing), `xrBeginFrame`.
+2. Input: `xrSyncActions`, per hand the trigger, aim pose and grip pose. A hand
+   with no controller points with hand tracking if offered; with neither, head
+   gaze with a 1.5 s dwell click. The pointer picks the nearest panel its ray
+   meets (`ray_panels`).
+3. The room: one projection layer drawn per eye into `eye[i]` (dome from
+   `env.c`, or a grid when no dome). It is a plain RGBA8 image, cleared each
+   frame.
+4. The panels: one quad layer each (`MAX_PANELS` 16). A panel is copied from its
+   OES texture into its swapchain image **only when its surface has a new
+   frame, the cursor on it moved, or the swapchain is new or resized**;
+   otherwise the last released image is submitted again.
+5. The overlay: a second projection layer, submitted **after** the quads, holds
+   only the lasers and controller outlines, so a panel never hides them. It has
+   its own swapchains, cleared to transparent, premultiplied alpha.
+6. `xrEndFrame` with the layers in that order: room, quads, overlay.
+
+Home can also run as an overlay session over a running app (`XR_EXTX_overlay`):
+then there is no room layer and the clear colour is transparent.
+
+## Space and pointers
+`LOCAL` reference space with a fixed 1.6 m eye height (Monado's STAGE has no
+floor); `recenter()` moves the origin to the head's position and yaw when the
+session becomes focused and on "Reset view". Input is ignored unless the session
+is FOCUSED: when another client has the focus Home's session goes to SYNCHRONIZED
+(kept, not drawn) and returns when that client ends. Home ends its session only
+when its activity is destroyed.
+
+## Panel size
+A window of W pixels covers W / PPD degrees whatever the distance; PPD is
+`ro.ovr.displaydensity`, else 16 (`PanelGeometry`). Betta's own screen can be
+supersampled: `persist.betta.home.ss` 1 to 3 gives it that many times the pixels
+and density at the same angular size (windows and the keyboard are not scaled).
+
+## Switches (read at start; `adb shell setprop <name> <value>`, then restart Home)
+| property | effect |
+| --- | --- |
+| `persist.betta.home.ss` | supersample of Betta's screen, 1 to 3 |
+| `persist.betta.home.env` 0 | no dome, the plain grid |
+| `persist.betta.home.overlay` 0 | lasers and controllers drawn in the room layer, no second layer |
+| `persist.betta.home.eyescale` N | room and overlay images at N percent, 25 to 100 |
+| `persist.betta.home.overlayscale` N | overlay image at N percent of that |
+
+The native ones are logged once as `switches:`.
+
+## Measuring
+- Native, once a second, tag `BettaHome` (grep `prof`): `prof N frames: wait,
+  input, locate, room, panels, overlay, end, acquire, work` as average/worst ms.
+  `wait` is pacing, `acquire` is waiting for a swapchain image (a GPU or
+  compositor stall shows there), `work` is `xrBeginFrame` to the end of
+  `xrEndFrame`.
+- Java: `prof java`: the texture latch and the whole `nativeFrame`.
+- Monado's own stats: `/dev/q1track/frametimes` (present fps, app and
+  compositor CPU/GPU ms), also shown in the controller test panel.
+
+## Controller test
+`ControllerTestContent` reads `/dev/q1track/poses` (seqlock file, layout in
+`TrackState`) and walks through each control, showing raw button bits and
+saving `controller-test.txt` under the app's external files directory.

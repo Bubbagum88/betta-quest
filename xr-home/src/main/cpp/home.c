@@ -1,15 +1,19 @@
-// Betta Home, native side: the OpenXR session, a room, a pointer and one
-// panel. Written from the OpenXR 1.0 specification and the Khronos headers
-// only; no Meta code or headers. Every extension used here is a Khronos
-// registry one, optional and checked first, so Home runs on any conformant
-// runtime (Meta's today, Monado later). Hands: XR_EXT_hand_tracking plus
-// XR_FB_hand_tracking_aim (the system's pointing ray and pinch for a hand,
-// spec 39's hand pointer), used only when both are offered.
+// Betta Home, native side: the OpenXR session, a room, pointers and panels.
+// Written from the OpenXR 1.0 specification and the Khronos headers only; no
+// Meta code or headers. Every extension used beyond the two required ones
+// (KHR_android_create_instance, KHR_opengl_es_enable) is a Khronos registry
+// one, optional and checked first, so Home runs on any conformant runtime
+// (Monado on Lineage). Hands: XR_EXT_hand_tracking plus
+// XR_FB_hand_tracking_aim (a hand's pointing ray and pinch, spec 39), used
+// only when both are offered.
 //
-// The panel: Java draws Betta's views on a VirtualDisplay whose Surface feeds
-// a SurfaceTexture (an OES texture made here). Each frame we copy that texture
-// into a quad layer's swapchain and draw the cursor on it. The compositor
-// shows the quad as its own layer, so text stays sharp.
+// A frame, in layer order (see docs/HOME-RENDERING.md): the room as one
+// projection layer; one quad layer per panel, where Java draws Betta's views
+// on a VirtualDisplay whose Surface feeds a SurfaceTexture (an OES texture
+// made here) and the texture is copied into the quad's swapchain only when the
+// surface has a new frame or the cursor moved; then a second projection layer
+// holding only the lasers and controller outlines, so panels never hide them.
+// "prof" lines in the log say where each frame's time goes.
 #include <jni.h>
 #include <math.h>
 #include <stdbool.h>
