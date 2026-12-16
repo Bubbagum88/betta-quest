@@ -1258,8 +1258,9 @@ static void frame(Home *h, const float *stMatrices) {
             glUniform2f(glGetUniformLocation(h->panelProgram, "size"), (float)p->chain.width,
                         (float)p->chain.height);
             {
-                // Corner radius: 2.5 % of the width, at most half the height (a strip is a pill).
-                float rw = 0.025f * (float)p->chain.width, rh = 0.5f * (float)p->chain.height;
+                // Corner radius: v50's panel corner, 12 dp on a 552 dp panel (docs/STYLE-VALUES.md),
+                // scaled to the width; at most half the height (a strip is a pill).
+                float rw = 12.0f / 552.0f * (float)p->chain.width, rh = 0.5f * (float)p->chain.height;
                 glUniform1f(glGetUniformLocation(h->panelProgram, "radius"), rw < rh ? rw : rh);
             }
             glUniform3f(glGetUniformLocation(h->panelProgram, "cursor"), h->u, h->v,

@@ -104,7 +104,7 @@ they draw their own dock. Tested: compiled by CI only; not seen on a headset.
   button opens the keyboard for the app window last pointed into.
 - The dock bar has no "Dock" heading and takes only its own height under the Library.
 - Every panel quad has rounded corners: the copy shader makes the image transparent
-  outside a rounded rectangle (radius 2.5 % of the width, at most half the height, so a
+  outside a rounded rectangle (radius 12/552 of the width, v50's 12 dp corner on a 552 dp panel, at most half the height, so a
   strip is a pill) and the quad is submitted with source alpha.
 - The app menu card is the ContextMenuFeature card with no popup shadow.
 - The controller test opens only with the intent extra
