@@ -27,11 +27,24 @@ final class LaunchContext extends ContextWrapper {
     @Override public void startActivity(Intent intent) {
         Intent window = asWindow(intent);
         if (window != null && windows.open(window)) return;
+        escape(intent, window == null ? "not a plain app or settings launch" : "no window available");
         activity.startActivity(intent);
     }
 
     @Override public void startActivity(Intent intent, Bundle options) {
+        // Options (animations, display) say nothing a window needs; treat it as the plain start.
+        Intent window = asWindow(intent);
+        if (window != null && windows.open(window)) return;
+        escape(intent, window == null ? "not a plain app or settings launch (with options)" : "no window available");
         activity.startActivity(intent, options);
+    }
+
+    /**
+     * Every launch that leaves Home for the flat Android screen goes through
+     * here, so one log line names it: {@code adb logcat -d -s BettaHome | findstr escape}.
+     */
+    private static void escape(Intent intent, String why) {
+        android.util.Log.w(HomeRenderer.TAG, "escape to the flat screen: " + why + ": " + intent);
     }
 
     /**

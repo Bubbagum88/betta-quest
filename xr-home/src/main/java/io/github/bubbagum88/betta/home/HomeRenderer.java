@@ -159,12 +159,17 @@ public final class HomeRenderer extends Thread {
     boolean openAppWindow(Intent intent) {
         if (intent.getComponent() == null || handle == 0) return false;
         if (isVrApp(intent.getComponent().getPackageName())) return false;  // it takes the view itself
-        if (!root.ensureStarted()) return false;
+        if (!root.ensureStarted()) {
+            Log.w(TAG, "escape: no root helper, so " + intent.getComponent().flattenToShortString()
+                    + " cannot open in a window");
+            return false;
+        }
         String component = intent.getComponent().flattenToShortString();
         glTasks.add(() -> {
             if (restoreMinimized(component, -1)) return;   // opened again: bring the window back
             Panel p = newAppPanel(component);
             if (p == null) {
+                Log.w(TAG, "escape: no free panel for " + component);
                 main.post(() -> activity.startActivity(intent));
                 return;
             }
@@ -172,7 +177,7 @@ public final class HomeRenderer extends Thread {
             Log.i(TAG, "app window " + p.index + " on display " + displayId + ": " + component);
             root.launch(displayId, component, ok -> {
                 if (!ok) {
-                    Log.w(TAG, "root launch failed; opening as a VrShell window instead");
+                    Log.w(TAG, "escape: root launch failed for " + component + "; opening it on the flat screen");
                     glTasks.add(() -> closePanel(p));
                     main.post(() -> activity.startActivity(intent));
                 }
