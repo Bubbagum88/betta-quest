@@ -3,7 +3,6 @@ package io.github.bubbagum88.questshell;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.net.Uri;
 import android.util.Log;
 
 import io.github.bubbagum88.questshell.core.MetaShell;
@@ -16,70 +15,35 @@ import io.github.bubbagum88.questshell.core.SystemDialog;
  * The Android executor side of routing: turns a {@link ShellNav} call (made by
  * {@link io.github.bubbagum88.questshell.core.ShellDispatcher} from a routing
  * decision) into something that happens on the headset. The routing decision
- * itself is pure and lives in {@code core}; this is the thin Android glue that
- * a host wires up with its own contexts:
+ * itself is pure and lives in {@code core}; this is the thin Android glue.
  *
- * <pre>
- *   new ShellDispatcher(new ShellNavHost(ui, launcher, panelTargets)).dispatch(link);
- * </pre>
+ * <p>Two contexts, as elsewhere in Betta: {@code ui} is where a view or
+ * dialog would live, {@code launcher} starts activities.
  *
- * <p>Two contexts, as elsewhere in Betta ({@link ShellScreen}): {@code ui} is
- * where a view or dialog would live, {@code launcher} starts activities so
- * apps open on the headset's main display, not inside a panel's private one.
- *
- * <p>Opening a Betta screen is flavour-specific — in the SystemUX flavour each
- * screen is its own VrShell panel service, in a plain app they are features on
- * one screen — so the host supplies a {@link PanelTargets} that names the
- * panel for a screen (or returns null when this host shows it another way).
+ * <p>On Lineage there is no VrShell to open a panel for a Betta screen, so a
+ * host that shows screens itself (Betta Home) intercepts {@link #openScreen}
+ * before it gets here; anything that reaches this class goes to Meta's shell
+ * if one is installed.
  */
 public final class ShellNavHost implements ShellNav {
     private static final String TAG = "Betta/ShellNav";
 
-    /**
-     * Resolves a Betta screen to the panel service that shows it, for this
-     * host's flavour. Returns null when the host has no panel for the screen
-     * (then the route falls back to Meta's shell).
-     */
-    public interface PanelTargets {
-        /** Fully-qualified panel service class name for this screen, or null. */
-        String panelService(ShellDestination destination);
-    }
-
     private final Context ui;
     private final Context launcher;
-    private final PanelTargets panels;
 
-    /**
-     * @param panels may be null — then no screen is opened as a panel and
-     *               every {@link #openScreen} falls back to {@link #handToMeta}.
-     */
-    public ShellNavHost(Context ui, Context launcher, PanelTargets panels) {
+    public ShellNavHost(Context ui, Context launcher) {
         this.ui = ui;
         this.launcher = launcher;
-        this.panels = panels;
+    }
+
+    /** A router for {@code ShellScreen.setRouter}: {@code ui} shows, {@code launcher} starts. */
+    public static java.util.function.Consumer<String> router(Context ui, Context launcher) {
+        return new io.github.bubbagum88.questshell.core.ShellDispatcher(new ShellNavHost(ui, launcher))::dispatch;
     }
 
     @Override
     public void openScreen(ShellDestination destination, Route route) {
-        String cls = panels != null ? panels.panelService(destination) : null;
-        if (cls == null) {
-            // This host doesn't show this screen as a panel; let Meta take it.
-            handToMeta(route);
-            return;
-        }
-        // Ask VrShell to open our own panel service — the LAUNCH broadcast
-        // VrShell accepts by hand (spec 17/44): PKG/CLS as the data URI, to
-        // ShellControlBroadcastReceiver. Our package provides the panel, so
-        // the package is ours (com.oculus.systemux in the SystemUX flavour).
-        Intent launch = new Intent(PanelActivity.VRSHELL_LAUNCH)
-                .setComponent(new ComponentName(PanelActivity.VRSHELL, PanelActivity.VRSHELL_RECEIVER))
-                .setData(Uri.parse(launcher.getPackageName() + "/" + cls));
-        Log.i(TAG, "open " + destination + " -> " + launch.getData());
-        try {
-            launcher.sendBroadcast(launch);
-        } catch (RuntimeException e) {
-            Log.w(TAG, "couldn't ask VrShell to open " + destination, e);
-        }
+        handToMeta(route);
     }
 
     @Override

@@ -199,7 +199,7 @@ APK, the xr-probe APK and the Magisk module zip.
 | `xr-home` | Betta Home: the OpenXR room, pointers and panels (native code). |
 | `xr-probe` | A developer tool: what Meta's OpenXR runtime offers a non-Meta app. |
 | `magisk` | The Magisk module, its rollbacks and its PC tests. |
-| `app` | The window, the VrShell panel service, Betta Home's activity and the two builds (`betta`, `systemux`). The window's features are listed in `Features.java`, each panel's in `PanelFeatures.java`. |
+| `app` | Betta Home's activity and its panels (`HomeScreens`), the flat fallback window and the shell launch receiver. The fallback window's features are listed in `Features.java`. |
 
 Rules:
 

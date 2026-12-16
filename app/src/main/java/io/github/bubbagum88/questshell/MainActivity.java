@@ -7,8 +7,8 @@ import io.github.bubbagum88.questshell.core.ShellScreen;
 
 /**
  * The shell window: Betta's screen ({@link ShellScreen}, the features from
- * {@link Features}) in an activity. On stock Quest firmware it opens as a 2D
- * panel.
+ * {@link Features}) in an activity: Betta Home's fallback when OpenXR can't
+ * start, so the headset is never left without a way to open apps.
  */
 public class MainActivity extends Activity {
     private ShellScreen screen;
@@ -17,7 +17,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         screen = new ShellScreen(this, this, Features.create());
-        screen.setRouter(BettaPanels.router(this, this));
+        screen.setRouter(ShellNavHost.router(this, this));
         setContentView(screen.view());
     }
 

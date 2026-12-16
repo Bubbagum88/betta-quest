@@ -5,28 +5,15 @@ import android.os.Bundle;
 
 import io.github.bubbagum88.betta.home.HomeRenderer;
 import io.github.bubbagum88.betta.home.PanelContent;
-import io.github.bubbagum88.questshell.core.ShellScreen;
 
 /**
- * Betta Home (VrShell rewrite, step 2): Betta's screen on a panel in Betta's
- * own OpenXR room, instead of in VrShell's. An ordinary VR activity, so
- * Meta's home is untouched: Exit or the Oculus button goes back to it.
- * Experimental.
+ * Betta Home: the shell on Lineage. Betta's own OpenXR room with the stock
+ * shell's panels (Library, bar, screens; HomeScreens), in Android's HOME slot.
  */
 public class HomeActivity extends Activity {
     private HomeRenderer renderer;
     private volatile HomeContent home;
     private HomeScreens screens;
-
-    /** The default layout is stock Betta's: Library, dock and screens on separate panels. */
-    private static boolean split(android.content.Context ui) {
-        return io.github.bubbagum88.questshell.core.Layouts.DEFAULT_ID.equals(
-                io.github.bubbagum88.questshell.core.Layouts.current(ui).id());
-    }
-
-    private void router(java.util.function.Consumer<String> router) {
-        ShellLinks.setRouter(router);   // the shell launch broadcast lands here
-    }
 
     private HomeContent homeContent(android.content.Context ui, Activity activity, PanelContent betta) {
         HomeContent content = new HomeContent(ui, activity, betta);
@@ -38,46 +25,18 @@ public class HomeActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // The stock shell's arrangement (decomp-vs-lineage section 3): the Library is an
+        // 800 x 500 panel named on its control bar, the bar (dock) its own panel below it,
+        // and every other screen on a panel of its own (HomeScreens). This is the only
+        // arrangement: the old one-panel launcher (every feature on one ShellScreen) is gone.
         renderer = new HomeRenderer(this, (ui, activity) -> {
-            if (split(ui)) {
-                // Stock Betta's arrangement: the Library here, the dock and the
-                // other screens on panels of their own (HomeScreens).
-                router(screens.router());
-                return homeContent(ui, activity, screens.library(ui));
-            }
-            // ui as the launcher too: its startActivity opens apps in
-            // windows inside Home when it can (see LaunchContext).
-            ShellScreen screen = new ShellScreen(ui, ui, Features.create());
-            java.util.function.Consumer<String> router = BettaPanels.router(ui, ui);
-            screen.setRouter(router);
-            ShellLinks.setRouter(router);   // the shell launch broadcast lands here
-            // Every surface is on this one screen: the dock gear's settings link selects Settings here.
-            screen.setOpensInPlace(true);
-            // Reset view: there is no VrShell here to send the command to, so Home recenters itself.
-            screen.setCommandSender(commands -> {
-                for (String command : commands) {
-                    if ("resetShellCenter".equals(command) && renderer != null) renderer.recenter();
-                }
-            });
-            PanelContent betta = new PanelContent() {
-                @Override public android.view.View view() { return screen.view(); }
-                @Override public void onShow() { screen.onShow(); }
-                @Override public void onHide() { screen.onHide(); }
-                @Override public void destroy() { screen.destroy(); }
-            };
-            HomeContent content = new HomeContent(ui, activity, betta);
-            home = content;
-            if (getIntent().getBooleanExtra(ControllerTestContent.EXTRA, false)) content.showTest(true);
-            return content;
+            ShellLinks.setRouter(screens.router());   // the shell launch broadcast lands here
+            return homeContent(ui, activity, screens.library(ui));
         });
         screens = new HomeScreens(this, this, renderer);
-        if (split(this)) {
-            // Stock's arrangement (decomp-vs-lineage section 3): the Library is an
-            // 800 x 500 panel named on its control bar, the dock its own bar below.
-            renderer.setMainSize(800, 500);
-            renderer.setMainTitle("Library");
-            renderer.setDock((ui, activity) -> screens.dock(ui));
-        }
+        renderer.setMainSize(800, 500);
+        renderer.setMainTitle("Library");
+        renderer.setDock((ui, activity) -> screens.dock(ui));
         // No OpenXR runtime (or no panel): open Betta's flat screen, so
         // Home as the HOME app never leaves the headset without a launcher.
         renderer.setOnSetupFailed(() -> startActivity(

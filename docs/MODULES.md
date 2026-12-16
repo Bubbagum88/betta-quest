@@ -8,7 +8,7 @@ tested on a headset unless another doc says so.
 **The rule that holds it together:** a `feature-*` module uses only `core`, never
 another feature, so any feature can be left out of a build. Anything specific to
 Meta's firmware sits in `core` behind a marked adapter (`MetaShell`,
-`MetaPreferences`, `PanelLink`, `PanelSocket`); the rest works on any Android.
+`MetaPreferences`); the rest works on any Android.
 
 ## core
 
@@ -30,9 +30,8 @@ parts. Groups of classes:
   (pure), `ShellDispatcher` carries it out on a `ShellNav`, `ShellDestination`
   names the screens, `LaunchTarget` reads shell launch broadcasts (specs 29, 46).
 - **Panels (specs 11, 17, 47):** `PanelGeometry` (window size in pixels per
-  degree), `PanelEnvironment`, `PanelInput`, `PanelSurfaceDrawer`; `PanelLink`
-  and `PanelSocket` are the stock VrShell panel contract, unused on Lineage and
-  kept for merges from `main`.
+  degree), `PanelEnvironment`, `PanelInput`. The stock VrShell panel client
+  (`PanelLink`, `PanelSocket`, `PanelSurfaceDrawer`) is removed on Lineage.
 - **Root and settings plumbing:** `Root` (`su -c`), `Helper` (talks to Betta's
   root helper in xr-home), `AndroidSettings`, `AppCommands`, `Locales`,
   `TimeZones`, `SystemProps`, `MetaPreferences`, `HomeEnvironments`. Commands
@@ -124,7 +123,7 @@ flat fallback), `DockBar` (the universal bar, spec 51), `HomeContent` (the panel
 body with the controller test), `ControllerTestContent`, the panel host service
 and display-resolver service (framework launches, see
 [PANEL-API.md](PANEL-API.md)), `ShellLaunchReceiver`, `Features.java` (the
-window's feature list) and `PanelFeatures.java` (each panel's).
+fallback window's feature list).
 
 ## xr-home
 Betta Home: the OpenXR client and its Java side. See
