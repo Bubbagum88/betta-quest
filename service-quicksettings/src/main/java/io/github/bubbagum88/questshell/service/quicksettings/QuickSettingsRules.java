@@ -54,6 +54,35 @@ final class QuickSettingsRules {
         return micMutedSetting || asleep;
     }
 
+    // Android's interruption filters (NotificationManager.INTERRUPTION_FILTER_*).
+    static final int FILTER_UNKNOWN = 0;
+    static final int FILTER_ALL = 1;
+    static final int FILTER_PRIORITY = 2;
+
+    /**
+     * Ours, not stock's: Betta mirrors do_not_disturb into Android's own do not
+     * disturb so Android's apps and Betta's toast rules follow the same switch.
+     * On means Android's priority-only mode (what Android's own tile turns on).
+     */
+    static int androidFilterFor(boolean doNotDisturb) {
+        return doNotDisturb ? FILTER_PRIORITY : FILTER_ALL;
+    }
+
+    /** Android's filter as do_not_disturb: anything but "all" is on; unknown says nothing. */
+    static Boolean doNotDisturbFrom(int filter) {
+        if (filter == FILTER_UNKNOWN) return null;
+        return filter != FILTER_ALL;
+    }
+
+    /**
+     * Whether Android must be changed to match. A stricter Android mode
+     * (alarms only, total silence) already counts as on and is left alone.
+     */
+    static boolean androidNeedsChange(boolean doNotDisturb, int filter) {
+        Boolean now = doNotDisturbFrom(filter);
+        return now == null || now != doNotDisturb;
+    }
+
     static boolean controllerBatteryShown(boolean connected, boolean handTracking) {
         return connected && !handTracking;
     }
