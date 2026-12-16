@@ -32,6 +32,14 @@ final class ClassicLayout implements ShellLayout {
         return d;
     }
 
+    /** The active row: accent, a little lighter at the top (same top-lit rule as the Library tiles). */
+    private static GradientDrawable activeRow(int accent, float radius) {
+        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[] {Shade.shift(accent, 0.18f), accent});
+        d.setCornerRadius(radius);
+        return d;
+    }
+
     @Override
     public View build(Context ui, Theme theme, List<ShellFeature> features, ShellHost host) {
         float dp = ui.getResources().getDisplayMetrics().density;
@@ -103,7 +111,7 @@ final class ClassicLayout implements ShellLayout {
                 int ink = on ? theme.accentOn : theme.text;
                 labels.get(i).setTextColor(ink);
                 glyphs.get(i).setColor(ink);
-                buttons.get(i).setBackground(on ? rounded(theme.accent, theme.radiusPill * dp) : null);
+                buttons.get(i).setBackground(on ? activeRow(theme.accent, theme.radiusPill * dp) : null);
                 pageViews.get(i).setVisibility(on ? View.VISIBLE : View.GONE);
                 if (on) title.setText(pages.get(i).title());
             }
