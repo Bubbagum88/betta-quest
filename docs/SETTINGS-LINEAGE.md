@@ -29,7 +29,7 @@ the PR), **next** = Android or helper work that is ready to write, **blocked**
 | Section (items) | Lineage | Status |
 | --- | --- | --- |
 | AIRLINK (1) | n/a: PC Link needs Meta's PC app | n/a |
-| ALL_PERMISSIONS (3) | Android: grant/revoke runtime permissions (helper `pm grant`/`revoke`); overlay position and move-notification are Betta | next |
+| ALL_PERMISSIONS (3) | Android: grant/revoke nine runtime permissions per app (helper `perm`, **done** in Manage apps); overlay position and move-notification are Betta | partly done |
 | APP_LOCKS (1) | Betta: locked-app list, checked by Betta's launcher; PIN from the lock screen section | next |
 | ASSISTANT_VOICE_STORAGE (3) | n/a | n/a |
 | BACKUP (3) | n/a (page stays; says so) | n/a |
@@ -54,7 +54,7 @@ the PR), **next** = Android or helper work that is ready to write, **blocked**
 | HANDS (9) | Runtime: hand tracking is not on Lineage yet | blocked on tracking |
 | HEADSET_TRACKING (2) | Runtime: tracking on/off, line-frequency | blocked on tracking |
 | HEARING (4) | Android: `master_mono`, `master_balance` (**done**); captions n/a | done |
-| INSTALLED_APPS (1) | Betta: existing Apps pages | done (earlier) |
+| INSTALLED_APPS (1) | Betta: Manage apps (version, size, open, force stop, clear data, uninstall; **done**) beside Hide and rename | done |
 | KEYBOARD (6) | Betta: autocorrect flag for Home's keyboard; federated learning n/a | next |
 | LANGUAGE_AND_REGION (7) | Android: 24-hour clock, automatic time and zone (**done**); language (**done**: helper `locale TAG` calls the activity manager's persistent configuration, as Android's Settings does, from a 16-language list); time zone (**done**: helper `timezone ID`, `cmd alarm set-timezone`, 28 zones); temperature unit is Betta | partly done |
 | LIBRARY_FILTER_PERSONALIZATION (5) | Betta: Library sort and filter defaults | next |

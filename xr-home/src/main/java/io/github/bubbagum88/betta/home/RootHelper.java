@@ -47,6 +47,8 @@ import java.nio.charset.StandardCharsets;
  * theme day|night|auto                  cmd uimode night no|yes|auto
  * adbwifi on|off                      adb over Wi-Fi: persist.adb.tcp.port and service.adb.tcp.port 5555 or empty, then restart adbd
  * get adbwifi                           "on|off IP PORT" (IP is - when there is no Wi-Fi address)
+ * app stop|clear|uninstall PKG          force stop, clear data, uninstall; never a system or Betta package (core's AppCommands)
+ * perm grant|revoke PKG PERMISSION      a runtime permission from AppCommands' list
  * timezone ID                          the time zone, an id from core's TimeZones list (cmd alarm set-timezone)
  * get timezone                          the saved zone id (persist.sys.timezone), or "-"
  * locale TAG                           the system language, a tag from core's Locales list
@@ -267,6 +269,27 @@ public final class RootHelper {
                 Process p = new ProcessBuilder("setprop", "ctl.restart", "adbd").redirectErrorStream(true).start();
                 String text = new String(readAll(p), StandardCharsets.UTF_8).trim();
                 return (p.waitFor() == 0 ? "ok " : "err ") + text;
+            }
+            case "app": {
+                if (a.length != 3 || !(a[1].equals("stop") || a[1].equals("clear") || a[1].equals("uninstall"))) return "err bad app";
+                String why = io.github.bubbagum88.questshell.core.AppCommands.check(a[2]);
+                if (why != null) return "err " + a[2] + ": " + why;
+                ProcessBuilder pb = a[1].equals("stop") ? new ProcessBuilder("am", "force-stop", a[2])
+                        : a[1].equals("clear") ? new ProcessBuilder("pm", "clear", a[2])
+                        : new ProcessBuilder("pm", "uninstall", a[2]);
+                Process p = pb.redirectErrorStream(true).start();
+                String text = new String(readAll(p), StandardCharsets.UTF_8).trim();
+                boolean failed = p.waitFor() != 0 || text.contains("Failure") || text.contains("Exception");
+                return (failed ? "err " : "ok ") + text;
+            }
+            case "perm": {
+                if (a.length != 4 || !(a[1].equals("grant") || a[1].equals("revoke"))) return "err bad perm";
+                String why = io.github.bubbagum88.questshell.core.AppCommands.check(a[2]);
+                if (why != null) return "err " + a[2] + ": " + why;
+                if (!io.github.bubbagum88.questshell.core.AppCommands.permissionAllowed(a[3])) return "err permission not allowed";
+                Process p = new ProcessBuilder("pm", a[1], a[2], a[3]).redirectErrorStream(true).start();
+                String text = new String(readAll(p), StandardCharsets.UTF_8).trim();
+                return (p.waitFor() == 0 && !text.contains("Exception") ? "ok " : "err ") + text;
             }
             case "timezone": {
                 if (a.length != 2 || !io.github.bubbagum88.questshell.core.TimeZones.allowed(a[1])) return "err bad timezone";

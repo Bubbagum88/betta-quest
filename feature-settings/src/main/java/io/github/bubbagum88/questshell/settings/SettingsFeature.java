@@ -43,6 +43,8 @@ public final class SettingsFeature implements ShellFeature {
             .add("display", "appearance", "Appearance", new AppearanceSection(), "theme", "layout", "colour", "color", "skin")
             .add("apps", "android", "Android settings", new AndroidPagesSection(),
                     "apps", "permissions", "developer", "android")
+            .add("apps", "manage", "Manage apps", new AppsSection(),
+                    "app info", "permissions", "force stop", "clear data", "uninstall", "remove", "version", "size")
             .add("apps", "names", "Hide and rename apps", new AppNamesSection(),
                     "hide", "hidden", "rename", "name", "label")
             .add("sound", "notifications", "Notifications", new NotificationsSection(),
