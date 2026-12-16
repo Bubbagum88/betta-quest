@@ -94,6 +94,13 @@ applied to Android's microphone, and media volume uses stock's 0-255 scale. It i
 published as `core.services.QuickSettings` and started after the store. See
 [SERVICE-QUICKSETTINGS.md](SERVICE-QUICKSETTINGS.md).
 
+## service-ime (system services, stream 5)
+Betta's Android input method (spec 30). It draws nothing: it asks a
+`core.services.Keyboard` sink (Home's keyboard panel) to open a keyboard, and
+types what that keyboard submits, with stock's backspace, action-key and next
+rules. Declared in its manifest; Android binds it once it is enabled and chosen.
+See [SERVICE-IME.md](SERVICE-IME.md).
+
 ## service-library (system services, stream 5)
 Headless: the app library. Installed, launchable apps from Android's package
 manager, rebuilt when packages change, with stock's library column names. It is
