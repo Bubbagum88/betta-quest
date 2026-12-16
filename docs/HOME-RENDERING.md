@@ -83,10 +83,14 @@ With the default (Stacked) layout Home shows what stock Betta shows under
 VrShell, built from the same feature classes as `main`:
 
 - main panel: the Library (`LibraryFeature`, restored from `main`) with its
-  search, filter, sort and "Meta's Library" switch;
+  search, filter, sort and "Meta's Library" switch, 800 x 500 px like stock's
+  `#main` (spec 17 capture: "resizes #main to 800x500"; `setMainSize`), with
+  "Library" on its control bar (`setMainTitle`);
 - dock panel (`HomeRenderer.setDock`): main's `DockBar` alone on its own bar
-  panel, 1329 x 88 px like VrShell's bar layer (spec 17 capture), under the
-  main panel's control bar, no padding, the bar's own rounded fill;
+  panel, 799 x 68 px like stock's bar (68 px tall per the spec 17 capture,
+  about 50 degrees wide), at the same pixels per degree as the main panel,
+  0.05 m under the main panel's control bar, no padding, the bar's own
+  rounded fill. It stays a separate panel (not part of the Library);
 - Settings, Quick settings, Notifications and Profile: each its own panel in
   front of the main one, opened from the dock (`HomeRenderer.toggleScreen`),
   closed by its control bar or by pressing the same dock button again.
@@ -98,14 +102,21 @@ they draw their own dock. Tested: compiled by CI only; not seen on a headset.
 ### Stock look details (PR after 159)
 
 - The main panel has no top bar of its own; Betta's screen fills it.
-- Every control strip uses stock Betta's colours (light E2E8F0 strip, slate text, round
-  minimise, red close) with the resize grip at the right end. Betta's own screen has no
+- Every control strip (ControlBar, laid out as v50's bar, spec 20) is joined under
+  its window with no gap (the window's bottom corners square, the strip's bottom
+  corners 20 px) in stock's dark colours: 2D2D2D strip, F0F0F0 glyphs, 60 % white
+  name, 3B3B3B behind a pressed button (docs/STYLE-VALUES.md,
+  decomp-vs-lineage-2026-12-16 section 3). The strip stays 48 dp (v50's layout
+  resource); the capture's 40 px for stock's Library bar is not applied yet. Betta's own screen has no
   close (Home is the HOME app; leaving it drops to Lineage's flat launcher); its round
   button opens the keyboard for the app window last pointed into.
 - The dock bar has no "Dock" heading.
-- Every panel quad has rounded corners: the copy shader makes the image transparent
-  outside a rounded rectangle (radius 12/552 of the width, v50's 12 dp corner on a 552 dp panel, at most half the height, so a
-  strip is a pill) and the quad is submitted with source alpha.
+- Every panel quad has rounded corners set per edge (`nativeSetPanelCorners`,
+  top and bottom radius in image pixels, default 20, at most half the height):
+  stock sends window top 20, its bar bottom 20, others all 20 (spec 17 capture).
+  The copy shader writes premultiplied alpha, transparent outside the rounded
+  rectangle, and each quad is submitted with
+  `XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT`.
 - The app menu card is the ContextMenuFeature card with no popup shadow.
 - The controller test opens only with the intent extra
   (`adb shell am start -n io.github.bubbagum88.betta/io.github.bubbagum88.questshell.HomeActivity --ez controller_test true`);
