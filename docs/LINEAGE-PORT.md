@@ -48,7 +48,7 @@ it has been tried on Lineage yet.
 | `feature-sharing` | ~0.2k | Needs a new backend | Asks Meta's Horizon media service (`com.oculus.horizon`) to take photos and videos (`Captures.java`). On Lineage the compositor has to offer capture. |
 | `feature-profile` | ~0.2k | Carries over | Account-free already. |
 | `feature-destination` | ~0.1k | Drop or rewrite | Meta's destination UI. |
-| `app/` | ~2.4k | Partly | `MainActivity` (2D window) and `HomeActivity` carry over. `PanelService`, `PanelActivity`, `ContextMenuPanelService`, `DockBar`, `BettaPanels`, `TooltipLayer` are VrShell panels. |
+| `app/` | ~2.4k | Partly | `MainActivity` (2D window) and `HomeActivity` carry over. `PanelService`, `PanelActivity`, `ContextMenuPanelService`, `DockBar`, `TooltipLayer` are VrShell panels. |
 | `app/src/systemux/` | | Leave out | The `com.oculus.systemux` flavor: stub panel services with Meta's class names so VrShell accepts Betta in SystemUX's place. |
 | `magisk/` | | Leave out | Puts Betta in `/system/priv-app` on stock firmware. On Lineage Betta goes into the image from the device tree instead (below). |
 | `xr-home/` | ~1.9k | **Port first** | Our OpenXR home. See next section. |
