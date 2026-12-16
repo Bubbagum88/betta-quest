@@ -53,14 +53,10 @@ final class HomeScreens {
         this.router = new ShellDispatcher(new Nav())::dispatch;
     }
 
-    /**
-     * The main panel, one surface as stock Betta shows it: the Library above and
-     * main's dock bar (DockBar) along its bottom, in the same ShellScreen.
-     */
+    /** The main panel: the Library (and the toast slot). The dock is its own bar panel. */
     PanelContent library(Context ui) {
         libraryUi = ui;
-        PanelContent c = content(ui, Arrays.asList(new ToastFeature(), new LibraryFeature(),
-                new Untitled(new DockBar(), false)), "");
+        PanelContent c = content(ui, Arrays.asList(new ToastFeature(), new LibraryFeature()), "");
         libraryRoot = c.view();
         return c;
     }
@@ -70,7 +66,12 @@ final class HomeScreens {
      * panel has none) on the stock panel background.
      */
     PanelContent dock(Context ui) {
-        return content(ui, Collections.singletonList(new Untitled(new DockFeature(), true)), "");
+        // Main's DockBar, as the systemux flavor shows on VrShell's bar layer: the bar is the
+        // whole panel (no padding, no panel background; the bar draws its own rounded fill).
+        PanelContent c = content(ui, Collections.singletonList(new Untitled(new DockBar(), true)), "");
+        c.view().setPadding(0, 0, 0, 0);
+        c.view().setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        return c;
     }
 
     /** A feature shown without the Stacked layout's heading. */

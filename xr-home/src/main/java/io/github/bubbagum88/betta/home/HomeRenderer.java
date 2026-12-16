@@ -588,13 +588,15 @@ public final class HomeRenderer extends Thread {
      */
     public void setDock(PanelContent.Factory dock) { this.dock = dock; }
 
-    static final int DOCK_W = 1280, DOCK_H = 100;
+    /** VrShell's bar layer size on the Quest 1 (spec 17 capture): a separate bar, wider than the panel. */
+    static final int DOCK_W = 1329, DOCK_H = 88;
 
-    /** Render thread: the dock panel, centred under the main panel's control bar. */
+    /** Render thread: the dock panel, its own bar centred under the main panel's control bar. */
     private void addDock(Panel mainPanel, PanelContent.Factory factory) {
-        float wM = mainPanel.widthM;
-        float mainH = wM * MAIN_H / MAIN_W;
-        float barH = wM * ControlBar.H / MAIN_W;
+        float mainW = mainPanel.widthM;
+        float mainH = mainW * MAIN_H / MAIN_W;
+        float barH = mainW * ControlBar.H / MAIN_W;
+        float wM = widthM(DOCK_W, MAIN_DIST);   // same pixels per degree as the main panel
         float dockH = wM * DOCK_H / DOCK_W;
         float y = mainPanel.y - mainH / 2f - barH - 0.05f - dockH / 2f;
         Panel d = addPanel(DOCK_W, DOCK_H, wM, 0, y, -MAIN_DIST, 0);
