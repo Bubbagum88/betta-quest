@@ -510,16 +510,16 @@ public final class HomeRenderer extends Thread {
      * panel in front of the main one, with a control bar to close it; asking
      * again for the same {@code key} closes it. Any thread.
      */
-    public void toggleScreen(String key, String title, int w, int h, PanelContent.Factory factory) {
+    public void toggleScreen(String key, String title, int widthPx, int h, PanelContent.Factory factory) {
+        // A window of W pixels covers W / ppd degrees at any distance (spec 47), so a screen no
+        // wider than the main panel stays inside its span and never reaches the app windows beside it.
+        final int w = Math.min(widthPx, MAIN_W);
         glTasks.add(() -> {
             if (handle == 0) return;
             for (Panel q : panels) {
                 if (q != null && key.equals(q.key)) { closePanel(q); return; }
             }
             Panel m = panels[0];
-            // A window of W pixels covers W / ppd degrees at any distance (spec 47), so a screen no
-            // wider than the main panel stays inside its span and never reaches the app windows beside it.
-            w = Math.min(w, MAIN_W);
             float dist = MAIN_DIST - 0.3f;
             float wm = widthM(w, dist);
             Panel p = addPanel(w, h, wm, 0, m.y, -dist, 0);
