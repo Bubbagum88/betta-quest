@@ -61,8 +61,18 @@ After each send the panel reads `get playspace` and resends once if the
 change didn't take. Home reads the controllers in STAGE through
 `HomeRenderer.stageGrip` (PR 186), while drawing stays in LOCAL.
 
-Not done yet: drawing the boundary in the room, and a warning when you walk
-near the edge.
+## Drawing the boundary
+
+Home draws the boundary Monado reports as a cyan line on the floor and a
+fainter one 1 m up (`home.c`, the overlay part of the line pass, so it also
+shows over a game). The points are in STAGE, and each frame Home locates
+STAGE in its drawing space and moves them there. Home loads the boundary
+once at start (`get playspace`, Lineage only) and again after the setup
+panel confirms one.
+
+Not done yet: the boundary is always shown. The guardian-boundary spec
+fades the wall in near the edge (radii 0.2/0.22/0.4/0.45 m). That comes
+once the line has been seen on a headset.
 
 ## Headset check (Lineage, root, Monado drop17 or later)
 ```

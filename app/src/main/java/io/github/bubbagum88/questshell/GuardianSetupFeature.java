@@ -31,8 +31,8 @@ import java.util.function.IntFunction;
  * can be lost in between).
  *
  * <p>Laid out like the system dialog panel (centred bold title, body text,
- * one row of 40 dp buttons), our own words. The boundary isn't drawn in the
- * room yet; the panel says how big the traced area is instead.
+ * one row of 40 dp buttons), our own words. Once Monado has the boundary,
+ * Home draws it from the status read back here.
  */
 final class GuardianSetupFeature implements ShellFeature {
     private static final int LEFT = 0, RIGHT = 1;
@@ -40,6 +40,8 @@ final class GuardianSetupFeature implements ShellFeature {
 
     /** The grip of a hand (0 left, 1 right) in STAGE, or null: HomeRenderer.stageGrip. */
     private final IntFunction<float[]> grip;
+    /** Monado's status after a change took: Home draws the boundary from it. */
+    private final java.util.function.Consumer<Playspace.Status> applied;
     private final GuardianSetup setup = new GuardianSetup();
     private final Handler main = new Handler(Looper.getMainLooper());
     private Context context;
@@ -47,7 +49,10 @@ final class GuardianSetupFeature implements ShellFeature {
     private LinearLayout buttons;
     private boolean busy;
 
-    GuardianSetupFeature(IntFunction<float[]> grip) { this.grip = grip; }
+    GuardianSetupFeature(IntFunction<float[]> grip, java.util.function.Consumer<Playspace.Status> applied) {
+        this.grip = grip;
+        this.applied = applied;
+    }
 
     @Override public String title() { return "Play area"; }
     @Override public boolean fillsSpace() { return false; }
@@ -149,21 +154,26 @@ final class GuardianSetupFeature implements ShellFeature {
         Context app = context.getApplicationContext();
         new Thread(() -> {
             String error = null;
+            Playspace.Status took = null;
             for (int attempt = 0; attempt < 2; attempt++) {
                 String[] a = Helper.requestAll(app, "playspace " + line);
                 if (a == null || a[0] == null) { error = "Couldn't reach Betta's root helper."; break; }
                 if (!a[0].startsWith("ok")) { error = a[0].substring(Math.min(4, a[0].length())); break; }
                 android.os.SystemClock.sleep(400);   // Monado applies within ~250 ms
                 String status = Helper.request(app, "get playspace");
-                if (status != null && status.startsWith("ok ")
-                        && setup.applied(Playspace.parse(status.substring(3).replace('|', '\n')))) {
+                Playspace.Status st = status != null && status.startsWith("ok ")
+                        ? Playspace.parse(status.substring(3).replace('|', '\n')) : null;
+                if (setup.applied(st)) {
                     error = null;
+                    took = st;
                     break;
                 }
                 error = "Monado didn't take it.";
             }
             String failed = error;
+            Playspace.Status tookStatus = took;
             main.post(() -> {
+                if (tookStatus != null) applied.accept(tookStatus);
                 busy = false;
                 if (failed != null) {
                     // Back a step so the user can retry.

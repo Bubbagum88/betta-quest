@@ -53,6 +53,7 @@ final class HomeScreens {
         this.activity = activity;
         this.renderer = renderer;
         this.router = new ShellDispatcher(new Nav())::dispatch;
+        loadBoundary();
     }
 
     /** The main panel: the Library (and the toast slot). The dock is its own bar panel. */
@@ -240,6 +241,26 @@ final class HomeScreens {
     /** The system dialog's 384 dp width plus room for the longer step texts. */
     private static final int GUARDIAN_W = 480, GUARDIAN_H = 300;
 
+    /** Draw the boundary Monado reports (or clear it when there is none). */
+    private void drawBoundary(io.github.bubbagum88.questshell.core.Playspace.Status s) {
+        if (s == null) return;
+        renderer.setBoundary(s.boundaryX, s.boundaryZ);
+    }
+
+    /**
+     * Lineage only (no Meta Guardian): draw the boundary Monado already
+     * keeps from this boot, read once when Home starts. Off the main thread.
+     */
+    private void loadBoundary() {
+        if (installed(META_GUARDIAN)) return;
+        Context app = ui.getApplicationContext();
+        new Thread(() -> {
+            String status = io.github.bubbagum88.questshell.core.Helper.request(app, "get playspace");
+            if (status == null || !status.startsWith("ok ")) return;   // no Monado playspace on this image
+            drawBoundary(io.github.bubbagum88.questshell.core.Playspace.parse(status.substring(3).replace('|', '\n')));
+        }, "betta-boundary").start();
+    }
+
     private boolean installed(String pkg) {
         try {
             ui.getPackageManager().getPackageInfo(pkg, 0);
@@ -281,7 +302,7 @@ final class HomeScreens {
             // (Monado keeps the floor and boundary, docs/PLAYSPACE-LINEAGE.md).
             if (route.kind() == Route.Kind.GUARDIAN && !installed(META_GUARDIAN)) {
                 renderer.toggleScreen("guardian", "Play area", GUARDIAN_W, GUARDIAN_H,
-                        (panelUi, act) -> screen(panelUi, new GuardianSetupFeature(renderer::stageGrip), route.raw()));
+                        (panelUi, act) -> screen(panelUi, new GuardianSetupFeature(renderer::stageGrip, HomeScreens.this::drawBoundary), route.raw()));
                 return;
             }
             base.handToMeta(route);
