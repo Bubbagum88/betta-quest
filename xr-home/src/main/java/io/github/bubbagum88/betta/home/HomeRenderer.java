@@ -101,6 +101,18 @@ public final class HomeRenderer extends Thread {
     static native boolean nativeFrame(long handle, float[] stMatrices, float[] out, int dirty);
     static native void nativeRequestExit(long handle);
     static native void nativeRecenter(long handle);
+    static native void nativeSetBoundary(long handle, float[] xz);
+
+    /**
+     * The play-area boundary to draw, as Monado reports it (STAGE floor
+     * points, docs/PLAYSPACE-LINEAGE.md); empty arrays clear it. Any thread.
+     */
+    public void setBoundary(float[] xs, float[] zs) {
+        int n = Math.min(xs.length, zs.length);
+        float[] xz = new float[2 * n];
+        for (int i = 0; i < n; i++) { xz[2 * i] = xs[i]; xz[2 * i + 1] = zs[i]; }
+        glTasks.add(() -> { if (handle != 0) nativeSetBoundary(handle, xz); });
+    }
     static native void nativeDestroy(long handle);
 
     /** Each controller's grip in STAGE (x, y, z, 1 if valid), left (0) then right (1), copied each frame. */

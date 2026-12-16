@@ -54,6 +54,7 @@
 #define MAX_PANELS 16
 
 enum { HAND_LEFT, HAND_RIGHT, HANDS };
+#define MAX_BOUNDARY 64      // Monado keeps at most 64 boundary points (core Playspace.MAX_POINTS)
 
 typedef struct {
     XrSwapchain handle;
@@ -85,6 +86,12 @@ typedef struct {
     XrSpace view;           // the head
     XrSpace stageSpace;     // STAGE, only to report the controllers where Monado's floor and boundary live
     float stageGrip[HANDS][4];  // each grip's x, y, z in STAGE and 1 when valid (Guardian setup)
+    // The play-area boundary Monado keeps (docs/PLAYSPACE-LINEAGE.md), x/z
+    // pairs on the STAGE floor, set from Java on the render thread.
+    float boundary[2 * MAX_BOUNDARY];
+    int boundaryN;
+    XrPosef stageInSpace;    // STAGE in the drawing space, this frame
+    bool stageInSpaceValid;
     uint32_t dirtyMask;              // panels whose surface has a new frame (bit per slot)
     volatile bool wantRecenter;      // set when the session gains focus
     bool stage;
@@ -946,6 +953,23 @@ static int build_lines(Home *h, Vertex *out, int max, int *roomCount, const XrPo
         out[n++] = (Vertex){5, floorY, k, 0.3f, 0.5f, 0.9f, a};
     }
     *roomCount = n;
+    // The play-area boundary, in the overlay part so it shows over a game too:
+    // a line on the floor and a fainter one 1 m up, in cyan. Always shown for
+    // now; fading it in only near the edge (guardian-boundary spec's wall
+    // radii) comes once it has been seen on a headset.
+    if (h->boundaryN >= 3 && h->stageInSpaceValid && n + 4 * h->boundaryN <= max) {
+        for (int i = 0; i < h->boundaryN; i++) {
+            int j = (i + 1) % h->boundaryN;
+            for (int level = 0; level < 2; level++) {
+                float y = level ? 1.0f : 0.0f, a = level ? 0.35f : 0.8f;
+                XrVector3f pa = qrot(h->stageInSpace.orientation, (XrVector3f){h->boundary[2 * i], y, h->boundary[2 * i + 1]});
+                XrVector3f pb = qrot(h->stageInSpace.orientation, (XrVector3f){h->boundary[2 * j], y, h->boundary[2 * j + 1]});
+                XrVector3f o = h->stageInSpace.position;
+                out[n++] = (Vertex){o.x + pa.x, o.y + pa.y, o.z + pa.z, 0.2f, 0.9f, 1.0f, a};
+                out[n++] = (Vertex){o.x + pb.x, o.y + pb.y, o.z + pb.z, 0.2f, 0.9f, 1.0f, a};
+            }
+        }
+    }
     // The laser from each tracked hand; the active one is brighter and stops at the panel.
     for (int hand = 0; hand < HANDS && n + 2 <= max; hand++) {
         if (!aimValid[hand]) continue;
@@ -1092,6 +1116,17 @@ static void frame(Home *h, const float *stMatrices) {
             grip[hand] = gl.pose;
             gripValid[hand] = true;
         }
+        if (hand == 0) {
+            h->stageInSpaceValid = false;
+            XrSpaceLocation st = {XR_TYPE_SPACE_LOCATION};
+            if (h->stageSpace != XR_NULL_HANDLE &&
+                XR_SUCCEEDED(xrLocateSpace(h->stageSpace, h->space, fs.predictedDisplayTime, &st)) &&
+                (st.locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT) &&
+                (st.locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT)) {
+                h->stageInSpace = st.pose;
+                h->stageInSpaceValid = true;
+            }
+        }
         h->stageGrip[hand][3] = 0;
         if (h->stageSpace != XR_NULL_HANDLE) {
             XrSpaceLocation sl = {XR_TYPE_SPACE_LOCATION};
@@ -1216,9 +1251,9 @@ static void frame(Home *h, const float *stMatrices) {
         tRoom = now_ms();
         prof_add(P_LOCATE, tRoom - tRender);
 
-        Vertex lines[400];
+        Vertex lines[700];   // grid 84, boundary up to 256, lasers 4, controllers 108
         int roomCount = 0;
-        int lineCount = build_lines(h, lines, 400, &roomCount, aim, aimValid, hitPoint, grip, gripValid);
+        int lineCount = build_lines(h, lines, 700, &roomCount, aim, aimValid, hitPoint, grip, gripValid);
         bool useOverlay = h->overlay[0].handle && (h->viewCount < 2 || h->overlay[1].handle);
         glBindBuffer(GL_ARRAY_BUFFER, h->vbo);
         glBufferData(GL_ARRAY_BUFFER, lineCount * (GLsizeiptr)sizeof(Vertex), lines, GL_STREAM_DRAW);
@@ -1571,6 +1606,19 @@ JNIEXPORT jboolean JNICALL JNI(nativeFrame)(JNIEnv *env, jclass cls, jlong handl
     h->back = false;
     (*env)->SetFloatArrayRegion(env, out, 0, 16, o);
     return h->quit ? JNI_FALSE : JNI_TRUE;
+}
+
+// The play-area boundary, x/z pairs in STAGE; an empty array clears it. Render thread.
+JNIEXPORT void JNICALL JNI(nativeSetBoundary)(JNIEnv *env, jclass cls, jlong handle, jfloatArray xz) {
+    (void)cls;
+    Home *h = (Home *)(intptr_t)handle;
+    if (!h) return;
+    jsize len = xz ? (*env)->GetArrayLength(env, xz) : 0;
+    int n = len / 2;
+    if (n > MAX_BOUNDARY) n = MAX_BOUNDARY;
+    if (n > 0) (*env)->GetFloatArrayRegion(env, xz, 0, 2 * n, h->boundary);
+    h->boundaryN = n >= 3 ? n : 0;
+    LOGI("boundary: %d points", h->boundaryN);
 }
 
 JNIEXPORT void JNICALL JNI(nativeRequestExit)(JNIEnv *env, jclass cls, jlong handle) {
