@@ -101,6 +101,12 @@ types what that keyboard submits, with stock's backspace, action-key and next
 rules. Declared in its manifest; Android binds it once it is enabled and chosen.
 See [SERVICE-IME.md](SERVICE-IME.md).
 
+## service-applock (system services, stream 5)
+Headless: app lock state (spec 57). The locked list, master switch and
+launching app under stock's key names in the settings store, published as
+`core.services.AppLocks`. core's `AppLock` asks for the device lock and uses it
+for the list. See [SERVICE-APPLOCK.md](SERVICE-APPLOCK.md).
+
 ## feature-dialogs, feature-destination, feature-contextmenu
 System-dialog host (spec 18), pause/prelaunch screen (spec 19), floating app
 menu (spec 23). Partial: see the parity table.
