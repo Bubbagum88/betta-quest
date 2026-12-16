@@ -178,13 +178,27 @@ public final class HomeRenderer extends Thread {
             return false;
         }
         String component = target.flattenToShortString();
-        // A plain launcher start (no data or extras) reopens the app's existing window; anything
-        // carrying data is a new request and gets its own window.
+        // A plain launcher start (no data or extras) needs nothing more once the app has a window;
+        // a start carrying data is delivered to that window.
         boolean plain = intent.getComponent() != null && intent.getData() == null
                 && (intent.getExtras() == null || intent.getExtras().isEmpty())
                 && Intent.ACTION_MAIN.equals(intent.getAction());
+        String pkg = target.getPackageName();
         glTasks.add(() -> {
-            if (plain && restoreMinimized(component, -1)) return;   // opened again: bring the window back
+            // One window per app. Android keeps an app's task on the display it started on, so a
+            // second display for the same app stays black (the start just brings the task forward
+            // on the first one), and both windows open at the app's one saved place, on top of each
+            // other, so X hits whichever is found first. An app that already has a window gets it
+            // back instead: restored if minimised, and a start with data is delivered there.
+            Panel open = windowFor(pkg);
+            if (open != null) {
+                setMinimized(open, false);
+                Log.i(TAG, "app window " + open.index + " already shows " + pkg + ": using it");
+                if (!plain) root.launchIntent(open.displayId, intent, ok -> {
+                    if (!ok) Log.w(TAG, "escape: could not deliver " + intent + " to its window");
+                });
+                return;
+            }
             Panel p = newAppPanel(component);
             if (p == null) {
                 Log.w(TAG, "escape: no free panel for " + component);
@@ -357,6 +371,14 @@ public final class HomeRenderer extends Thread {
             if (display != null) display.setSurface(minimized || windowsPaused ? null : w.surface);
         });
         Log.i(TAG, (minimized ? "minimised " : "restored ") + w.app + " on display " + w.displayId);
+    }
+
+    /** The app window showing this package (opened by Home or by the framework), or null. Render thread. */
+    private Panel windowFor(String pkg) {
+        for (Panel q : panels) {
+            if (q != null && q.app != null && q.app.startsWith(pkg + "/")) return q;
+        }
+        return null;
     }
 
     /** Restores a minimised window by component, or by display id. Render thread. */
