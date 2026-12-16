@@ -84,8 +84,9 @@ VrShell, built from the same feature classes as `main`:
 
 - main panel: the Library (`LibraryFeature`, restored from `main`) with its
   search, filter, sort and "Meta's Library" switch;
-- dock panel (`HomeRenderer.setDock`): `DockFeature` alone on its own panel,
-  under the main panel's control bar, on a clear background;
+- the dock: main's `DockBar` along the bottom of the main panel, in the same
+  ShellScreen as the Library (one surface, as stock Betta shows it; isaac
+  2026-12-16). `HomeRenderer.setDock` (a separate dock panel) is no longer used;
 - Settings, Quick settings, Notifications and Profile: each its own panel in
   front of the main one, opened from the dock (`HomeRenderer.toggleScreen`),
   closed by its control bar or by pressing the same dock button again.
@@ -101,7 +102,10 @@ they draw their own dock. Tested: compiled by CI only; not seen on a headset.
   minimise, red close) with the resize grip at the right end. Betta's own screen has no
   close (Home is the HOME app; leaving it drops to Lineage's flat launcher); its round
   button opens the keyboard for the app window last pointed into.
-- The dock panel shows the dock bar without a "Dock" heading.
+- The dock bar has no "Dock" heading and takes only its own height under the Library.
+- Every panel quad has rounded corners: the copy shader makes the image transparent
+  outside a rounded rectangle (radius 2.5 % of the width, at most half the height, so a
+  strip is a pill) and the quad is submitted with source alpha.
 - The app menu card is the ContextMenuFeature card with no popup shadow.
 - The controller test opens only with the intent extra
   (`adb shell am start -n io.github.bubbagum88.betta/io.github.bubbagum88.questshell.HomeActivity --ez controller_test true`);

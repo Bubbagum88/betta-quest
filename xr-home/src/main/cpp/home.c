@@ -233,7 +233,11 @@ static const char *kLineFs =
     "precision mediump float;\n"
     "in vec4 c; out vec4 o;\n"
     "void main(){ o = c; }\n";
-// Full-screen copy of the OES texture, plus a round cursor.
+// Full-screen copy of the OES texture, plus a round cursor, with the corners
+// rounded: outside a rounded rectangle of radius "radius" pixels the image is
+// transparent (premultiplied alpha, a 1 px soft edge), and the quad layer is
+// submitted with source alpha, so every panel reads as a rounded card as on
+// stock Betta (where VrShell rounds the panel surface).
 static const char *kPanelVs =
     "#version 300 es\n"
     "out vec2 uv;\n"
@@ -249,6 +253,7 @@ static const char *kPanelFs =
     "uniform mat4 stMatrix;\n"
     "uniform vec3 cursor;\n"  // u, v (top-left origin), visible
     "uniform vec2 size;\n"    // the panel in pixels
+    "uniform float radius;\n" // corner radius in pixels
     "in vec2 uv; out vec4 o;\n"
     "void main(){\n"
     "  vec2 t = (stMatrix * vec4(uv, 0.0, 1.0)).xy;\n"
@@ -256,7 +261,10 @@ static const char *kPanelFs =
     "  vec2 d = (vec2(uv.x, 1.0 - uv.y) - cursor.xy) * size;\n"
     "  float r = length(d);\n"
     "  if (cursor.z > 0.5 && r < 9.0) c = (r < 6.0) ? vec4(1.0) : vec4(0.1, 0.4, 1.0, 1.0);\n"
-    "  o = vec4(c.rgb, 1.0);\n"
+    "  vec2 q = abs(uv * size - size * 0.5) - (size * 0.5 - vec2(radius));\n"
+    "  float dist = length(max(q, 0.0)) - radius;\n"
+    "  float a = clamp(0.5 - dist, 0.0, 1.0);\n"
+    "  o = vec4(c.rgb * a, a);\n"
     "}\n";
 
 static bool gl_setup(Home *h) {
@@ -1249,6 +1257,11 @@ static void frame(Home *h, const float *stMatrices) {
                                stMatrices + 16 * i);
             glUniform2f(glGetUniformLocation(h->panelProgram, "size"), (float)p->chain.width,
                         (float)p->chain.height);
+            {
+                // Corner radius: 2.5 % of the width, at most half the height (a strip is a pill).
+                float rw = 0.025f * (float)p->chain.width, rh = 0.5f * (float)p->chain.height;
+                glUniform1f(glGetUniformLocation(h->panelProgram, "radius"), rw < rh ? rw : rh);
+            }
             glUniform3f(glGetUniformLocation(h->panelProgram, "cursor"), h->u, h->v,
                         h->hitPanel == i ? 1.0f : 0.0f);
             glDrawArrays(GL_TRIANGLES, 0, 3);
@@ -1259,6 +1272,7 @@ static void frame(Home *h, const float *stMatrices) {
             q->space = h->space;
             q->eyeVisibility = XR_EYE_VISIBILITY_BOTH;
             q->subImage.swapchain = p->chain.handle;
+            q->layerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT;  // rounded corners
             q->subImage.imageRect.extent.width = (int32_t)p->chain.width;
             q->subImage.imageRect.extent.height = (int32_t)p->chain.height;
             q->pose = p->pose;

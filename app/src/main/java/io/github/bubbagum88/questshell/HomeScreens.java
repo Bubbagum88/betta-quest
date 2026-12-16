@@ -53,10 +53,14 @@ final class HomeScreens {
         this.router = new ShellDispatcher(new Nav())::dispatch;
     }
 
-    /** The main panel: the Library (and the toast slot), nothing else. */
+    /**
+     * The main panel, one surface as stock Betta shows it: the Library above and
+     * main's dock bar (DockBar) along its bottom, in the same ShellScreen.
+     */
     PanelContent library(Context ui) {
         libraryUi = ui;
-        PanelContent c = content(ui, Arrays.asList(new ToastFeature(), new LibraryFeature()), "");
+        PanelContent c = content(ui, Arrays.asList(new ToastFeature(), new LibraryFeature(),
+                new Untitled(new DockBar(), false)), "");
         libraryRoot = c.view();
         return c;
     }
@@ -66,16 +70,18 @@ final class HomeScreens {
      * panel has none) on the stock panel background.
      */
     PanelContent dock(Context ui) {
-        return content(ui, Collections.singletonList(new Untitled(new DockFeature())), "");
+        return content(ui, Collections.singletonList(new Untitled(new DockFeature(), true)), "");
     }
 
     /** A feature shown without the Stacked layout's heading. */
     private static final class Untitled implements ShellFeature {
         private final ShellFeature f;
-        Untitled(ShellFeature f) { this.f = f; }
+        private final boolean fills;
+        /** @param fills whether it takes the leftover height (false: its own height, as the bar) */
+        Untitled(ShellFeature f, boolean fills) { this.f = f; this.fills = fills; }
         @Override public String title() { return ""; }
         @Override public io.github.bubbagum88.questshell.core.Slot slot() { return f.slot(); }
-        @Override public boolean fillsSpace() { return f.fillsSpace(); }
+        @Override public boolean fillsSpace() { return fills; }
         @Override public View createView(io.github.bubbagum88.questshell.core.ShellHost host,
                                          android.view.ViewGroup parent) { return f.createView(host, parent); }
         @Override public void onAppsChanged(List<io.github.bubbagum88.questshell.core.AppEntry> apps) { f.onAppsChanged(apps); }

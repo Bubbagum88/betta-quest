@@ -71,7 +71,8 @@ public class HomeActivity extends Activity {
             return content;
         });
         screens = new HomeScreens(this, this, renderer);
-        if (split(this)) renderer.setDock((ui, activity) -> screens.dock(ui));
+        // The dock is part of the main panel (HomeScreens.library), as on stock Betta;
+        // HomeRenderer.setDock (a separate dock panel) is no longer used here.
         // No OpenXR runtime (or no panel): open Betta's flat screen, so
         // Home as the HOME app never leaves the headset without a launcher.
         renderer.setOnSetupFailed(() -> startActivity(
