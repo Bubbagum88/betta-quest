@@ -14,9 +14,9 @@ import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * App lock (spec 52): an app marked locked starts only after the device lock
+ * App lock (spec 57): an app marked locked starts only after the device lock
  * is entered, and locking or unlocking asks for it too. The list lives in
- * Betta's own preferences (spec 52 leaves open whether a non-Meta caller may
+ * Betta's own preferences (spec 57 leaves open whether a non-Meta caller may
  * write VrShell's own keys, so Betta enforces it at its own launch step).
  * Asking for the device lock is the platform's job, supplied by the app
  * through {@link #setPrompt}; with none, nothing can be locked or unlocked.

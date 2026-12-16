@@ -9,7 +9,7 @@ import android.os.Looper;
 
 /**
  * A see-through screen that shows Android's credential check and reports back
- * (spec 52). The action waits in {@link #pending} and runs only on success.
+ * (spec 57). The action waits in {@link #pending} and runs only on success.
  */
 public final class UnlockActivity extends Activity {
     static final String EXTRA_TITLE = "title";

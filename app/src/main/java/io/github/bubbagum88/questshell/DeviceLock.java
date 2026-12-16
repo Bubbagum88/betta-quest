@@ -6,7 +6,7 @@ import android.content.Intent;
 
 import io.github.bubbagum88.questshell.core.AppLock;
 
-/** Asks for the device lock through Android's own credential screen (spec 52). */
+/** Asks for the device lock through Android's own credential screen (spec 57). */
 final class DeviceLock implements AppLock.Prompt {
     @Override
     public boolean deviceLockSet(Context context) {

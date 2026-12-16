@@ -169,7 +169,7 @@ public final class ShellScreen implements ShellHost {
 
     @Override
     public void launch(AppEntry app) {
-        // Spec 52: a locked app starts only after the device lock is entered.
+        // Spec 57: a locked app starts only after the device lock is entered.
         new AppLock(ui).gate(app, () -> launchNow(app));
     }
 
