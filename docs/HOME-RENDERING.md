@@ -104,9 +104,9 @@ they draw their own dock. Tested: compiled by CI only; not seen on a headset.
 - The main panel has no top bar of its own; Betta's screen fills it.
 - Every control strip (ControlBar, laid out as v50's bar, spec 20) is joined under
   its window with no gap (the window's bottom corners square, the strip's bottom
-  corners 20 px) in stock's dark colours: 2D2D2D strip, F0F0F0 glyphs, 60 % white
-  name, 3B3B3B behind a pressed button (docs/STYLE-VALUES.md,
-  decomp-vs-lineage-2026-12-16 section 3). The strip stays 48 dp (v50's layout
+  corners 20 px) in the newer v50 dark set a stock Quest 1 shows (quest1-DECOMP spec 58):
+  0E161B strip, F1F4F7 glyphs, 60 % white name, white 10 % behind a pressed
+  button. The default theme, Betta Dark, uses the same set (panel 1C2B33). The strip stays 48 dp (v50's layout
   resource); the capture's 40 px for stock's Library bar is not applied yet. Betta's own screen has no
   close (Home is the HOME app; leaving it drops to Lineage's flat launcher); its round
   button opens the keyboard for the app window last pointed into.

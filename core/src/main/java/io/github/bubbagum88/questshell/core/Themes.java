@@ -21,21 +21,23 @@ public final class Themes {
     public static final Theme DAYLIGHT = Theme.builder("daylight", "Betta Classic").build();
 
     /**
-     * The v50 shell's own colour roles (docs/STYLE-VALUES.md "Colour", read from the decomp): panel
-     * gray 80, cards gray 70, menus gray 60, side panel gray 90, primary text gray 10, secondary
-     * white 60 %, primary/selected blue 70, selected outline blue 50, danger red 70, scrim black
-     * 60 %; panel corner 20 dp, tile corner 8 dp. Betta's default on Lineage (isaac 12-16: match
-     * the decomp first). Colours only: the art stays Betta's own.
+     * The v50 shell's newer dark set, the one a stock Quest 1 on v50 actually shows (quest1-DECOMP
+     * spec 58 section 1: every saved boot of the maintainer's headset chose it). Colours from spec 58
+     * section 2: panel 1C2B33, dialog 283943, card white 10 % (flattened onto the panel, 334047),
+     * card on media 344854, side nav black 15 % (flattened, 18252B), primary text F1F4F7, secondary
+     * white 60 %, primary button 0064E0, accent / selected outline 0082FB, negative fill B92328,
+     * divider white 15 %. Corners from section 3: panel 20 dp, app tile 12 dp. Betta's default on
+     * Lineage (isaac 12-16: match the decomp first). Colours only: the art stays Betta's own.
      */
     public static final Theme STOCK_DARK = Theme.builder("stock-dark", "Betta Dark")
-            .colors(0xFF2D2D2D, 0xFF3B3B3B, 0xFF515151, 0xFF232323)
-            .text(0xFFF0F0F0, 0x99FFFFFF)
-            .accent(0xFF024ABE, 0xFFFFFFFF)
-            .danger(0xFFB01717)
-            .dock(0xFF2D2D2D, 0x19FFFFFF)
-            .tile(0xFF3B3B3B)
-            .focus(0xFF317CF2)
-            .shape(20, 8)
+            .colors(0xFF1C2B33, 0xFF283943, 0xFF344854, 0xFF18252B)
+            .text(0xFFF1F4F7, 0x99FFFFFF)
+            .accent(0xFF0064E0, 0xFFFFFFFF)
+            .danger(0xFFB92328)
+            .dock(0xFF1C2B33, 0x26FFFFFF)
+            .tile(0xFF334047)
+            .focus(0xFF0082FB)
+            .shape(20, 12)
             .build();
 
     /** Deep slate with a warm amber accent and teal secondary. */
