@@ -23,6 +23,10 @@ outline.
   fixed in the room, and a recenter moves STAGE.
 - `xrGetReferenceSpaceBoundsRect(STAGE)` returns the centred rectangle inside
   the boundary's bounding box.
+- Monado reads the command file and then truncates it, so a line appended
+  between those two steps is lost. The helper writes each line in one
+  `write()` call. The setup flow must read the status file afterwards
+  (`floor_set`, boundary point count) and resend anything that didn't take.
 - Both reset when trackingservice restarts, because there is no saved room
   map yet.
 
