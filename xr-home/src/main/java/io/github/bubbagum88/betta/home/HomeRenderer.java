@@ -737,11 +737,13 @@ public final class HomeRenderer extends Thread {
         float[] r = new float[4];
         nativeEndDrag(handle, r);
         Panel w = d.window;
-        w.auto = false;   // the user put it here: the layout leaves it alone
+        // A move puts the window where the user wants it: the layout leaves it alone.
+        // A resize keeps it in the layout, which then makes room (spec 47 section 2).
+        if (!d.resize) w.auto = false;
         w.yaw = r[0];
         w.y = r[1];
         w.widthM = r[2];
-        if (!d.resize || Math.abs(r[3] - 1f) < 0.01f) { placeBar(w); savePlace(w); return; }
+        if (!d.resize || Math.abs(r[3] - 1f) < 0.01f) { placeBar(w); if (!w.auto) savePlace(w); return; }
         int nw = Math.round(d.w0 * r[3]), nh = Math.round(d.h0 * r[3]);
         if (!nativeResizePanel(handle, w.index, nw, nh, w.widthM)) { placeBar(w); return; }
         w.width = nw;
@@ -756,28 +758,48 @@ public final class HomeRenderer extends Thread {
             if (b.display != null) b.display.resize(nw, ControlBar.H, DPI);
         }
         placeBar(w);
-        savePlace(w);
+        if (w.auto) relayout(); else savePlace(w);
         Log.i(TAG, "window " + w.index + " resized to " + nw + "x" + nh + " px");
     }
 
     /**
-     * An auto-placed window closed: the auto-placed windows further out on its
-     * side move in to fill the gap, and that side's edge moves with them (so the
-     * next window opens next to the last one). Windows the user moved stay put.
+     * VrShell's side-by-side layout (spec 47 section 2, read from libshell's
+     * layout code): whenever a window's size changes or one closes, the
+     * windows are laid edge to edge again with a fixed gap, so a window that
+     * grows pushes its outer neighbours out and a closed one leaves no hole.
+     * VrShell keeps the window being resized still and moves the rest, the
+     * centre slot included. Betta keeps its own screen still instead (it is
+     * Home's centre), and packs each side outward from its edge. Only
+     * auto-placed windows take part; a window the user moved stays put.
+     * Minimised windows keep their slot, so they come back where they were.
      */
-    private void closeGap(Panel closed) {
-        for (Panel q : panels) {
-            if (q == null || q.app == null || !q.auto) continue;
-            float yaw = PanelGeometry.closeGapYaw(q.yaw, closed.yaw, closed.widthDeg, GAP_DEG);
-            if (yaw == q.yaw) continue;
-            q.yaw = yaw;
-            place(q);
-            placeBar(q);
+    private void relayout() {
+        float half = PanelGeometry.degrees(MAIN_W, PPD) / 2f;
+        for (int s = 0; s < 2; s++) {
+            final boolean right = s == 0;   // newAppPanel: side -1 (yaw < 0) is slot 0
+            java.util.List<Panel> row = new java.util.ArrayList<>();
+            for (Panel q : panels) {
+                if (q == null || q.app == null || !q.auto || q.yaw == 0f) continue;
+                if ((q.yaw < 0f) == right) row.add(q);
+            }
+            row.sort((a, b) -> Float.compare(Math.abs(a.yaw), Math.abs(b.yaw)));
+            float[] widths = new float[row.size()];
+            for (int i = 0; i < widths.length; i++) {
+                widths[i] = PanelGeometry.degrees(row.get(i).width, PPD);
+            }
+            float[] centres = PanelGeometry.packOutward(half, widths, GAP_DEG);
+            for (int i = 0; i < centres.length; i++) {
+                Panel q = row.get(i);
+                q.widthDeg = widths[i];
+                float yaw = (right ? -1f : 1f) * (float) Math.toRadians(centres[i]);
+                if (yaw == q.yaw) continue;
+                q.yaw = yaw;
+                place(q);
+                placeBar(q);
+            }
+            edgeDeg[s] = centres.length == 0 ? half
+                    : centres[centres.length - 1] + widths[widths.length - 1] / 2f;
         }
-        int s = closed.yaw < 0 ? 0 : 1;
-        edgeDeg[s] = Math.max(PanelGeometry.degrees(MAIN_W, PPD) / 2f,
-                edgeDeg[s] - (closed.widthDeg + GAP_DEG));
-        Log.i(TAG, "closed the gap left by " + closed.app);
     }
 
     private void closePanel(Panel p) {
@@ -795,7 +817,7 @@ public final class HomeRenderer extends Thread {
         panels[p.index] = null;
         if (p == tray) { tray = null; trayRow = null; }
         if (p.app != null && p.minimized) refreshTray();
-        if (p.app != null && p.auto) closeGap(p);
+        if (p.app != null && p.auto) { Log.i(TAG, "closed " + p.app + ": windows close up"); relayout(); }
         if (lastApp == p) lastApp = null;
         nativeRemovePanel(handle, p.index);
         VirtualDisplay display = p.display;

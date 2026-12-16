@@ -40,7 +40,13 @@ Two doors, same result: a panel plus a virtual display the app is launched on.
    with the display id, and the framework launches the app there. Home answers within about 3.5 s or the answer is
    the default display. One window per task; a repeat launch gets the same display back (and restores it if minimised).
 
-Placement: windows go side by side outward from Betta's screen, separated by `GAP_DEG`. The first size is what
+Placement: windows go side by side outward from Betta's screen, separated by `GAP_DEG`, with VrShell's
+side-by-side rule (spec 47 section 2, read from libshell's layout code): whenever a window is resized or closed,
+the windows on each side are packed edge to edge again (`relayout`, `PanelGeometry.packOutward`), so a window that
+grows pushes its outer neighbours out and a closed one leaves no hole. VrShell keeps the resized window still and
+moves the others, the centre slot included; Betta keeps its own screen still. A window the user moved stays out of
+the layout; a minimised one keeps its slot. VrShell's gap is a dp value scaled by layout scale; the number itself
+was not read, so `GAP_DEG` (4 degrees, 64 px at 16 ppd) is Betta's. The first size is what
 the app asks for (its layout default), else 800x500, clamped by `PanelGeometry.resizeLimits`.
 A window's place, size and limits are saved per component (`betta_home_windows` preferences) and used next time.
 
@@ -88,6 +94,6 @@ clamps a screen to the main panel's width, so a future wider screen cannot reach
 
 ## Known gaps
 
-Neighbours do not move aside or close gaps; no cylinder layout; no shelf in the dock itself (the tray is its own panel); panel apps
+No cylinder layout; no shelf in the dock itself (the tray is its own panel); panel apps
 (`panel_activity`) open as plain windows; the framework hook is not in any image yet; and everything above awaits
 a headset check. The ranked list is in `/mnt/project-files/betta/gap-list-2026-12-16.md`.
