@@ -82,6 +82,8 @@ typedef struct {
     XrSpace space;          // LOCAL, moved to the head by recenter(); STAGE only if LOCAL fails
     XrSpace base;           // LOCAL as the runtime made it, the reference recenter() offsets
     XrSpace view;           // the head
+    XrSpace stageSpace;     // STAGE, only to report the controllers where Monado's floor and boundary live
+    float stageGrip[HANDS][4];  // each grip's x, y, z in STAGE and 1 when valid (Guardian setup)
     uint32_t dirtyMask;              // panels whose surface has a new frame (bit per slot)
     volatile bool wantRecenter;      // set when the session gains focus
     bool stage;
@@ -550,6 +552,11 @@ static Home *home_create(JNIEnv *env, jobject activity, bool overlay) {
     LOGI("reference space %s", h->stage ? "STAGE" : "LOCAL");
     rs.referenceSpaceType = XR_REFERENCE_SPACE_TYPE_VIEW;
     if (XR_FAILED(xrCreateReferenceSpace(h->session, &rs, &h->view))) h->view = XR_NULL_HANDLE;
+    // STAGE beside the drawing space: Monado keeps the floor and boundary
+    // Betta sets in STAGE coordinates (docs/PLAYSPACE-LINEAGE.md), so the
+    // Guardian setup reads the controllers there. Drawing stays in LOCAL.
+    rs.referenceSpaceType = XR_REFERENCE_SPACE_TYPE_STAGE;
+    if (XR_FAILED(xrCreateReferenceSpace(h->session, &rs, &h->stageSpace))) h->stageSpace = XR_NULL_HANDLE;
 
     if (!actions_setup(h)) { LOGE("actions"); goto fail; }
     hands_setup(h);
@@ -1070,6 +1077,17 @@ static void frame(Home *h, const float *stMatrices) {
             grip[hand] = gl.pose;
             gripValid[hand] = true;
         }
+        h->stageGrip[hand][3] = 0;
+        if (h->stageSpace != XR_NULL_HANDLE) {
+            XrSpaceLocation sl = {XR_TYPE_SPACE_LOCATION};
+            if (XR_SUCCEEDED(xrLocateSpace(h->grip[hand], h->stageSpace, fs.predictedDisplayTime, &sl)) &&
+                (sl.locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT)) {
+                h->stageGrip[hand][0] = sl.pose.position.x;
+                h->stageGrip[hand][1] = sl.pose.position.y;
+                h->stageGrip[hand][2] = sl.pose.position.z;
+                h->stageGrip[hand][3] = 1;
+            }
+        }
     }
     {
         XrActionStateGetInfo gi = {XR_TYPE_ACTION_STATE_GET_INFO};
@@ -1518,10 +1536,13 @@ JNIEXPORT jboolean JNICALL JNI(nativeFrame)(JNIEnv *env, jclass cls, jlong handl
     // Another client may hold the focus (multi-client runtime, e.g. a VR app
     // in front of Home): Home keeps drawing but must not click or go back.
     bool focused = h->state == XR_SESSION_STATE_FOCUSED;
-    float o[8] = {(float)h->hitPanel, h->u, h->v, focused && h->pressed ? 1.0f : 0.0f,
-                  focused && h->back ? 1.0f : 0.0f, h->hitPoint.x, h->hitPoint.y, h->hitPoint.z};
+    // 0-7: pointer; 8-15: each hand's grip in STAGE (x, y, z, valid), hand 0 first.
+    float o[16] = {(float)h->hitPanel, h->u, h->v, focused && h->pressed ? 1.0f : 0.0f,
+                   focused && h->back ? 1.0f : 0.0f, h->hitPoint.x, h->hitPoint.y, h->hitPoint.z};
+    for (int hand = 0; hand < HANDS && hand < 2; hand++)
+        for (int k = 0; k < 4; k++) o[8 + 4 * hand + k] = h->stageGrip[hand][k];
     h->back = false;
-    (*env)->SetFloatArrayRegion(env, out, 0, 8, o);
+    (*env)->SetFloatArrayRegion(env, out, 0, 16, o);
     return h->quit ? JNI_FALSE : JNI_TRUE;
 }
 
