@@ -87,6 +87,13 @@ Headless: Betta's settings store with stock's preferences-service rules
 as `core.services.Preferences`. Started from `BettaApp` in the main process. See
 [SERVICE-SETTINGSSTORE.md](SERVICE-SETTINGSSTORE.md).
 
+## service-quicksettings (system services, stream 5)
+Headless: the quick-settings state (spec 14). Mic mute, do not disturb and hand
+tracking are kept under stock's key names in the settings store, mic mute is
+applied to Android's microphone, and media volume uses stock's 0-255 scale. It is
+published as `core.services.QuickSettings` and started after the store. See
+[SERVICE-QUICKSETTINGS.md](SERVICE-QUICKSETTINGS.md).
+
 ## feature-dialogs, feature-destination, feature-contextmenu
 System-dialog host (spec 18), pause/prelaunch screen (spec 19), floating app
 menu (spec 23). Partial: see the parity table.

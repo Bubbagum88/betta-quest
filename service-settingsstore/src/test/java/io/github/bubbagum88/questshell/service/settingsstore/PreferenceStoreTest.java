@@ -144,4 +144,10 @@ public class PreferenceStoreTest {
         assertArrayEquals(new Object[] {"dnd", "name", "ratio", "volume"},
                 again.declared().stream().map(k -> k.key).toArray());
     }
+
+    @Test public void declareFromText() {
+        assertEquals(1, store.declare("{\"schemas\":[{\"packageName\":\"p\",\"contents\":[{\"key\":\"k\",\"type\":\"boolean\",\"default\":\"false\"}]}]}"));
+        assertEquals("false", store.read("k", Type.BOOLEAN, 0));
+        assertEquals(0, store.declare("not json"));
+    }
 }
