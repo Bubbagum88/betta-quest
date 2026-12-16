@@ -102,6 +102,13 @@ public final class QuickSettingsFeature implements ShellFeature {
 
         battery = label(row, gap);
 
+        // Betta's own settings: reachable from here, never only from the bar's dev tab.
+        Button betta = new Button(context);
+        betta.setText("Settings");
+        betta.setAllCaps(false);
+        betta.setOnClickListener(v -> { if (host != null) host.open("systemux://settings"); });
+        row.addView(betta);
+
         TextView volumeLabel = label(row, gap);
         volumeLabel.setText("Volume");
         volume = new SeekBar(context);

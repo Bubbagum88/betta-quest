@@ -154,8 +154,8 @@ final class DockBar implements ShellFeature {
 
     /**
      * The debug tab (spec 51 section 3): drawn behind the bar's right end and
-     * shifted 18 dp over its edge, with three round buttons (Betta's settings,
-     * the bug-report form, dock customisation) and a two-line readout of
+     * shifted 18 dp over its edge, with three round buttons (developer settings,
+     * the bug-report form, debug details; Betta's own settings are in Quick settings) and a two-line readout of
      * this process's CPU and memory. Tapping the readout opens the fuller view.
      */
     private void addDebugTab(View root) {
@@ -178,8 +178,12 @@ final class DockBar implements ShellFeature {
         LinearLayout buttons = new LinearLayout(context);
         buttons.setOrientation(LinearLayout.VERTICAL);
         LinearLayout top = new LinearLayout(context);
-        top.addView(debugButton(context, BarGlyph.Kind.GEAR, ink, "Betta settings",
-                v -> host.open("systemux://settings")));
+        top.addView(debugButton(context, BarGlyph.Kind.GEAR, ink, "Developer settings", v -> {
+            try {
+                host.startSystemActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS));
+            } catch (RuntimeException ignored) {
+            }
+        }));
         top.addView(debugButton(context, BarGlyph.Kind.BUG, ink, "Report a bug", v -> {
             try {
                 host.startSystemActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(
@@ -188,8 +192,8 @@ final class DockBar implements ShellFeature {
             }
         }));
         buttons.addView(top);
-        buttons.addView(debugButton(context, BarGlyph.Kind.BONE, ink, "Dock settings",
-                v -> host.open("systemux://settings")));
+        buttons.addView(debugButton(context, BarGlyph.Kind.BONE, ink, "Debug details",
+                v -> showDebugDetails(context)));
         tab.addView(buttons);
 
         debugReadout = new TextView(context);
