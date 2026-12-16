@@ -40,4 +40,9 @@ final class SettingsText {
         if (total <= 0) return 0;
         return (int) Math.round(Math.max(0, Math.min(part, total)) * 100.0 / total);
     }
+
+    /** Bytes freed between two free-space readings; never negative. */
+    static long freedBytes(long before, long after) {
+        return Math.max(0, after - before);
+    }
 }

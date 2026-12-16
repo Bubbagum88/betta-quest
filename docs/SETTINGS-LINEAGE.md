@@ -43,7 +43,7 @@ the PR), **next** = Android or helper work that is ready to write, **blocked**
 | CONTROLLER (9) | Betta/Runtime: remap, swap hands, haptics strength, calibration are read by the controller input path (Monado); pairing exists (Controllers page) | blocked on controller input |
 | DEVICE_ACCOUNTS (4) | n/a | n/a |
 | DEVICE_SECURITY (9) | Android: lock-screen credential via Android's own lock settings activity; Betta shows state | next |
-| DEVICE_STORAGE (1) | Betta: existing Storage section | done (earlier) |
+| DEVICE_STORAGE (1) | Betta: Storage section, plus "Clear all app caches" via helper `storage trim` (`pm trim-caches`) | done |
 | DISPLAY (8) | Helper: backlight (existing). Night shift: Android `night_display_*` (**done**). 120 Hz and fit adjustment: n/a on Quest 1 | partly done |
 | DISPLAY_THEME (2) | Android: helper `theme` = `cmd uimode night` (**done**) | done |
 | DO_NOT_DISTURB (3) | Android: `zen_mode` (**done**); the immersive twin is Betta's own flag | partly done |

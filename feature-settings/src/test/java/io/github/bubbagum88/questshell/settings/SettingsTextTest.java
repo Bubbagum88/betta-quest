@@ -38,4 +38,9 @@ public class SettingsTextTest {
         assertEquals(0, SettingsText.percentOf(5, 0));
         assertEquals(100, SettingsText.percentOf(9, 4));
     }
+
+    @Test public void freedBytes() {
+        assertEquals(50, SettingsText.freedBytes(100, 150));
+        assertEquals(0, SettingsText.freedBytes(150, 100));
+    }
 }
