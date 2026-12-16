@@ -9,6 +9,12 @@ android {
         targetSdk 29          // the Quest 1 is Android 10
         versionCode 38
         versionName '0.38'
+        // Process isolation, off by default (docs/PROCESSES.md): with
+        // -PbettaIsolateFlat=true (or in gradle.properties) the flat fallback screen
+        // (MainActivity) runs in its own process. Off, the placeholder is the app's own
+        // process name, which is what Android uses anyway, so nothing changes.
+        manifestPlaceholders = [flatProcess: project.hasProperty('bettaIsolateFlat') && project.property('bettaIsolateFlat') == 'true'
+                ? 'io.github.bubbagum88.betta:flat' : 'io.github.bubbagum88.betta']
     }
     // A fixed key, so each CI build installs over the last one (the runner's
     // own debug key is new every run) and the system-app module can update
