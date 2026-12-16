@@ -33,7 +33,21 @@ skyboxes; the dome is the only room that ships.
 
 ## Not done yet
 
-- Betta Home does not load a chosen `scene.zip` yet (glTF + ASTC KTX, spec 48 sections 3 to 4). Until then it
-  draws the dome for any choice; Meta's renderer draws the chosen home where it is still running.
-- Passthrough as a home, furniture (`.clay`), and a downloadable catalogue are not built.
+- Animations, the ambient sound and furniture are not loaded (see "Loading a home's scene").
+- Passthrough as a home and a downloadable catalogue are not built.
 - Nothing here has been seen on a headset.
+
+## Loading a home's scene (spec 48)
+
+| Part | Where | Job |
+| --- | --- | --- |
+| Scene reader | `xr-home/cpp/scene.c` | Plain C, no GL. Opens `scene.zip`, then `_WORLD_MODEL.gltf.ovrscene`, reads the one `.gltf` and its `.bin`, bakes each node's transform into the vertices, and keeps position, UV, indices, base colour and the `.ktx` picture each mesh uses. Reads KTX 1 headers. Triangles only; float POSITION/TEXCOORD_0; index types 8, 16 and 32 bits. |
+| Upload and draw | `xr-home/cpp/env.c` (`env_set_scene`) | Uploads meshes and the ASTC pictures with their mip chains (needs `GL_KHR_texture_compression_astc_ldr`, else a dark stand-in), draws with one small textured shader. No lights: spec 48 says the light is baked. |
+| Finding the chosen home | `HomeEnvironmentLoader` | Reads `environment_selected`/`environment_default` as root, copies that package's `assets/scene.zip` into Betta's cache, then the render thread loads it. Any failure leaves the dome. |
+| Test | `xr-home/test/run.sh` | Builds a small home with Python (a node moved and scaled, a textured quad, a plain triangle, a KTX file), loads it with `scene.c` under ASan/UBSan, and checks the numbers worked out by hand. Run in CI. |
+
+Read once at start (Home reads the choice when it opens, so a change in Settings shows the next time Home opens).
+
+Unknown until a headset: where the model's origin sits against the floor (Betta puts it on the floor), the model's
+facing, and whether the stock Dome's 30 MB loads in time. Not read: animations (the Dome's falling stars), the
+ambient sound loop, materials beyond base colour, Clay `.scene` files.

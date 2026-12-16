@@ -1383,6 +1383,21 @@ JNIEXPORT void JNICALL JNI(nativeRemovePanel)(JNIEnv *env, jclass cls, jlong han
     panel_remove((Home *)(intptr_t)handle, index);
 }
 
+// Draws the home in the scene file at path, or the dome again for a null path.
+// Render thread only (it owns the GL context). True when the scene is drawn.
+JNIEXPORT jboolean JNICALL JNI(nativeSetEnvironment)(JNIEnv *env, jclass cls, jlong handle, jstring path) {
+    (void)cls;
+    Home *h = (Home *)(intptr_t)handle;
+    if (!h || !h->env) return JNI_FALSE;
+    const char *p = path ? (*env)->GetStringUTFChars(env, path, NULL) : NULL;
+    char err[160] = "";
+    bool ok = env_set_scene(h->env, p, err, sizeof err);
+    if (p) (*env)->ReleaseStringUTFChars(env, path, p);
+    if (p && !ok) LOGE("home scene not loaded: %s", err[0] ? err : "no triangles");
+    else if (p) LOGI("home scene loaded");
+    return ok ? JNI_TRUE : JNI_FALSE;
+}
+
 JNIEXPORT jint JNICALL JNI(nativeMaxPanels)(JNIEnv *env, jclass cls) {
     (void)env; (void)cls;
     return MAX_PANELS;

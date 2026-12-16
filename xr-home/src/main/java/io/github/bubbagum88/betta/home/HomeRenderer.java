@@ -78,6 +78,7 @@ public final class HomeRenderer extends Thread {
                                           float z, float yaw);
     static native boolean nativeResizePanel(long handle, int index, int widthPx, int heightPx,
                                             float widthM);
+    static native boolean nativeSetEnvironment(long handle, String scenePath);
     static native int nativeMaxPanels();
     static native boolean nativeFrame(long handle, float[] stMatrices, float[] out, int dirty);
     static native void nativeRequestExit(long handle);
@@ -608,6 +609,12 @@ public final class HomeRenderer extends Thread {
                     });
             home.presentation.show();
         });
+
+        // The chosen home (spec 50): read and copied off this thread, drawn from here.
+        new Thread(() -> {
+            String scene = HomeEnvironmentLoader.chosenScene(activity);
+            if (scene != null) glTasks.add(() -> { if (handle != 0) nativeSetEnvironment(handle, scene); });
+        }, "betta-home-scene").start();
 
         float[] st = new float[16 * max];
         float[] identity = new float[16];

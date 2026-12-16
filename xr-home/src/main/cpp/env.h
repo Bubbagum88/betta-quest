@@ -16,6 +16,13 @@ Env *env_create(void);
  * rotation only (the sky never gets nearer); worldMvp is the full view.
  */
 void env_draw(Env *e, const float *skyMvp, const float *worldMvp, float floorY);
+/**
+ * Draws the home in the scene file at path (spec 48) in place of the dome.
+ * Needs the GL context. A null path, or a file that cannot be read, goes
+ * back to the dome; err (when not null) gets the reason. True when the
+ * scene is now the one drawn.
+ */
+bool env_set_scene(Env *e, const char *path, char *err, unsigned errSize);
 void env_destroy(Env *e);
 
 #endif
