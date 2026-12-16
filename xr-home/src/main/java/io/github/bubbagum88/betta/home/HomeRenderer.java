@@ -92,6 +92,8 @@ public final class HomeRenderer extends Thread {
     static native void nativeSetPanelCorners(long handle, int index, float top, float bottom);
     static native void nativeSetPanelHandles(long handle, int index, float zone);
     static native void nativeSetPanelPitch(long handle, int index, float pitch, float yaw);
+    static native void nativeSetBarGap(long handle, int index, float gap);
+    static native void nativeSetRecenterRing(long handle, float hold, boolean done);
 
     /** Stock's corner radius in panel pixels (spec 17 capture: layerSurfaceGeometryBorderRadius 20). */
     static final float CORNER = 20f;
@@ -647,6 +649,39 @@ public final class HomeRenderer extends Thread {
     /** Eye height the panels are given against (home.c drops panels by the same 1.6 m in LOCAL). */
     static final float EYE_Y = 1.6f;
 
+    /**
+     * Polls Monado's playspace file (20 times a second; Monado rewrites it about 20 times
+     * per hold) for the hold-to-recenter progress and completed recenters, and hands them
+     * to the native ring (RecenterSignal has the format). Stops with the renderer.
+     */
+    private void startRecenterWatch() {
+        new Thread(() -> {
+            java.io.File f = new java.io.File("/dev/q1track/playspace");
+            io.github.bubbagum88.questshell.core.RecenterSignal last = null;
+            float sentHold = -1;
+            while (!stopping) {
+                String text = null;
+                if (f.canRead()) {
+                    try {
+                        text = new String(java.nio.file.Files.readAllBytes(f.toPath()),
+                                java.nio.charset.StandardCharsets.UTF_8);
+                    } catch (java.io.IOException ignored) { }
+                }
+                io.github.bubbagum88.questshell.core.RecenterSignal now =
+                        io.github.bubbagum88.questshell.core.RecenterSignal.parse(text);
+                boolean done = io.github.bubbagum88.questshell.core.RecenterSignal.completed(last, now);
+                if (done || now.hold != sentHold) {
+                    final float hold = now.hold;
+                    glTasks.add(() -> { if (handle != 0) nativeSetRecenterRing(handle, hold, done); });
+                    sentHold = now.hold;
+                    if (done) Log.i(TAG, "recenter " + now.seq + " done: ring closes");
+                }
+                last = now;
+                SystemClock.sleep(50);
+            }
+        }, "betta-home-recenter").start();
+    }
+
     /** Render thread: the dock panel, the universal bar in front of the user (see BAR_DIST). */
     private void addDock(Panel mainPanel, PanelContent.Factory factory) {
         float wM = widthM(DOCK_W, BAR_DIST);   // same pixels per degree as the main panel, at its own distance
@@ -656,6 +691,36 @@ public final class HomeRenderer extends Thread {
         d.dist = BAR_DIST;
         nativeSetPanelPitch(handle, d.index, (float) Math.toRadians(BAR_PITCH_DEG), 0f);
         showSimple(d, factory);
+        addBarHandle(d);
+    }
+
+    /**
+     * The universal bar's grab handle: a short pill a little under the bar (stock
+     * shows a small grab handle under its panels, spec 59 / isaac's screenshots).
+     * Pointing at it and pulling the trigger moves the bar, as a control bar moves
+     * its window. Its own size and look; only the idea is stock's.
+     */
+    static final int HANDLE_W = 96, HANDLE_H = 8;
+    static final float HANDLE_GAP_M = 0.012f;
+
+    private void addBarHandle(Panel bar) {
+        float metresPerPx = bar.widthM / bar.width;
+        float wM = metresPerPx * HANDLE_W;
+        float barHm = metresPerPx * bar.height;
+        float y = bar.y - barHm / 2f - HANDLE_GAP_M - metresPerPx * HANDLE_H / 2f;
+        Panel hp = addPanel(HANDLE_W, HANDLE_H, wM, 0, y, -bar.dist, bar.yaw);
+        if (hp == null) { Log.w(TAG, "no free panel for the bar's handle"); return; }
+        hp.key = "barhandle";
+        hp.owner = bar;
+        bar.bar = hp;
+        nativeSetPanelPitch(handle, hp.index, (float) Math.toRadians(BAR_PITCH_DEG), bar.yaw);
+        nativeSetPanelCorners(handle, hp.index, HANDLE_H / 2f, HANDLE_H / 2f);   // a pill
+        nativeSetBarGap(handle, hp.index, HANDLE_GAP_M);
+        showSimple(hp, (ui, act) -> {
+            android.view.View v = new android.view.View(ui);
+            v.setBackgroundColor(0xFFB8C2CC);   // light grey pill (the corner mask rounds it)
+            return new PanelContent() { @Override public android.view.View view() { return v; } };
+        });
     }
 
     private void showSimple(Panel p, PanelContent.Factory factory) {
@@ -751,6 +816,15 @@ public final class HomeRenderer extends Thread {
         Panel b = w.bar;
         if (b == null) return;
         float heightM = w.widthM * w.height / w.width;
+        if ("barhandle".equals(b.key)) {
+            // The universal bar's grab handle keeps its own width, a gap below the bar.
+            float handleH = b.widthM * b.height / b.width;
+            b.y = w.y - heightM / 2f - HANDLE_GAP_M - handleH / 2f;
+            b.yaw = w.yaw;
+            b.dist = w.dist;
+            place(b);
+            return;
+        }
         float barH = w.widthM * ControlBar.H / (w.width / w.scale);
         b.widthM = w.widthM;
         b.y = w.y - heightM / 2f - barH / 2f;   // joined under the window, no gap (stock)
@@ -803,6 +877,7 @@ public final class HomeRenderer extends Thread {
     }
 
     private static final class Drag {
+        boolean byGrip;   // started with the grip button: held until the grip is let go
         Panel window, bar;
         boolean resize;
         int w0, h0;
@@ -814,6 +889,7 @@ public final class HomeRenderer extends Thread {
     private boolean startDrag(Panel bar, float xPx) {
         Panel w = bar.owner;
         if (w == null) return false;
+        if ("barhandle".equals(bar.key)) return beginDrag(w, bar, false, 1);   // the whole handle moves the bar
         // The buttons at the left end are touches, not a drag; the rest of the strip moves
         // the window, and the grip at the right end resizes it.
         if (xPx < ControlBar.BUTTONS_W) return false;
@@ -834,6 +910,20 @@ public final class HomeRenderer extends Thread {
         if (side == 0) return false;
         Log.i(TAG, "resize from the " + (side < 0 ? "left" : "right") + " corner of " + w.app);
         return beginDrag(w, w.bar, true, side);
+    }
+
+    /**
+     * Grip button on a panel: move it while the grip is held, from anywhere on it (stock:
+     * hold grip on a window to move it). A window, the Library or the universal bar,
+     * pointed at directly or through its bar or handle; panels with no bar stay put.
+     */
+    private boolean startGripMove(Panel q) {
+        Panel w = q.owner != null ? q.owner : q;
+        if (w.bar == null) return false;
+        if (!beginDrag(w, w.bar, false, 1)) return false;
+        drag.byGrip = true;
+        Log.i(TAG, "grip move of panel " + w.index + (w.key != null ? " (" + w.key + ")" : ""));
+        return true;
     }
 
     private boolean beginDrag(Panel w, Panel bar, boolean resize, int side) {
@@ -1020,11 +1110,13 @@ public final class HomeRenderer extends Thread {
             String scene = HomeEnvironmentLoader.chosenScene(activity);
             if (scene != null) glTasks.add(() -> { if (handle != 0) nativeSetEnvironment(handle, scene); });
         }, "betta-home-scene").start();
+        startRecenterWatch();
 
         float[] st = new float[16 * max];
         float[] identity = new float[16];
         android.opengl.Matrix.setIdentityM(identity, 0);
-        float[] out = new float[16];
+        float[] out = new float[17];
+        boolean wasGrabbing = false;
         int downPanel = -1;
         long downTime = 0;
         boolean exitAsked = false;
@@ -1076,11 +1168,17 @@ public final class HomeRenderer extends Thread {
             Panel p = target >= 0 ? panels[target] : null;
             // Moving or resizing a window by its control bar.
             boolean consumed = false;
+            boolean grabbing = out[16] > 0.5f;
+            boolean grabStart = grabbing && !wasGrabbing;
+            wasGrabbing = grabbing;
             if (drag != null) {
                 consumed = true;
                 // The native side keeps the pointer on the bar and moves the panels
                 // in the same frame; here only the release is watched.
-                if (!(down && hit == drag.bar.index)) endDrag();
+                if (drag.byGrip ? !grabbing : !(down && hit == drag.bar.index)) endDrag();
+            } else if (grabStart && downPanel < 0 && hit >= 0 && panels[hit] != null
+                    && startGripMove(panels[hit])) {
+                consumed = true;
             } else if (down && downPanel < 0 && hit >= 0 && panels[hit] != null
                     && panels[hit].owner != null
                     && startDrag(panels[hit], out[1] * panels[hit].width)) {

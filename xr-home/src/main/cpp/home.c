@@ -74,6 +74,7 @@ typedef struct {
     float rTop, rBottom;     // corner radius in image pixels, top and bottom edges (0: square)
     float handleZone;        // resize corners: zone in image pixels (0: not resizable, none drawn)
     float pitch;             // tilt about the panel's own x axis, radians (negative: face turned up)
+    float barGap;            // a bar-like panel: metres of space between it and the panel above it
     float curU, curV, curOn; // the cursor as last drawn
 } Panel;
 
@@ -95,10 +96,16 @@ typedef struct {
     bool stageInSpaceValid;
     uint32_t dirtyMask;              // panels whose surface has a new frame (bit per slot)
     volatile bool wantRecenter;      // set when the session gains focus
+    volatile float recenterHold;     // Monado's hold-to-recenter progress 0..1 (playspace file, via Java)
+    XrTime recenterDoneAt;           // when the last recenter finished: the ring's closing animation
+    volatile bool recenterDoneRequested;  // set by Java on a new recenter_seq; stamped next frame
+    XrTime frameTime;                // this frame's predicted display time
     bool stage;
     XrSpace aim[HANDS];
     XrSpace grip[HANDS];     // where the controller is held, for drawing it
     XrAction gripAction;
+    XrAction squeezeAction;   // the grip button: hold to move a window, the bar or the Library
+    bool squeezed;            // the pointing hand's grip button is held (and Home has focus)
     XrActionSet actions;
     XrAction aimAction, selectAction, backAction;
     bool selectDown[HANDS];          // each hand's trigger, for the outline and laser colour
@@ -388,6 +395,9 @@ static bool actions_setup(Home *h) {
     strcpy(ai.actionName, "back");
     strcpy(ai.localizedActionName, "Back");
     if (XR_FAILED(xrCreateAction(h->actions, &ai, &h->backAction))) return false;
+    strcpy(ai.actionName, "squeeze");
+    strcpy(ai.localizedActionName, "Grab");
+    if (XR_FAILED(xrCreateAction(h->actions, &ai, &h->squeezeAction))) return false;
 
     // Touch controllers (Quest 1), plus the generic profile so any runtime works.
     struct { const char *profile, *select; } profiles[] = {
@@ -412,7 +422,7 @@ static bool actions_setup(Home *h) {
         XrInteractionProfileSuggestedBinding sb = {XR_TYPE_INTERACTION_PROFILE_SUGGESTED_BINDING};
         xrStringToPath(h->instance, profiles[p].profile, &sb.interactionProfile);
         // Back: B (right) and Y (left) on Touch; the simple profile's menu button.
-        XrActionSuggestedBinding all[8];
+        XrActionSuggestedBinding all[10];
         memcpy(all, b, sizeof b);
         uint32_t count = 6;
         if (p == 0) {
@@ -420,6 +430,11 @@ static bool actions_setup(Home *h) {
             xrStringToPath(h->instance, "/user/hand/right/input/b/click", &all[count++].binding);
             all[count].action = h->backAction;
             xrStringToPath(h->instance, "/user/hand/left/input/y/click", &all[count++].binding);
+            // The grip button grabs (as on stock: hold grip on a window to move it).
+            all[count].action = h->squeezeAction;
+            xrStringToPath(h->instance, "/user/hand/left/input/squeeze/value", &all[count++].binding);
+            all[count].action = h->squeezeAction;
+            xrStringToPath(h->instance, "/user/hand/right/input/squeeze/value", &all[count++].binding);
         } else {
             all[count].action = h->backAction;
             xrStringToPath(h->instance, "/user/hand/left/input/menu/click", &all[count++].binding);
@@ -904,9 +919,12 @@ static void drag_update(Home *h, XrVector3f hit) {
     }
     w->widthM = h->drag.widthM;
     w->heightM = w->widthM * (float)w->chain.height / (float)w->chain.width;
-    b->widthM = w->widthM;
-    b->heightM = b->widthM * (float)b->chain.height / (float)b->chain.width;
-    float by = h->drag.y - w->heightM / 2.0f - b->heightM / 2.0f;   // joined, as HomeRenderer.placeBar
+    if (h->drag.resize) {   // a move keeps sizes (the bar's grab handle is narrower than the bar)
+        b->widthM = w->widthM;
+        b->heightM = b->widthM * (float)b->chain.height / (float)b->chain.width;
+    }
+    // Joined (a control bar), or barGap below (the universal bar's grab handle), as HomeRenderer.placeBar.
+    float by = h->drag.y - w->heightM / 2.0f - b->heightM / 2.0f - b->barGap;
     panel_place(h, w, h->drag.yaw, h->drag.dist, h->drag.y);
     panel_place(h, b, h->drag.yaw, h->drag.dist, by);
 }
@@ -954,6 +972,40 @@ static int build_controller(Vertex *out, int n, XrPosef p, float r, float g, flo
 
 // Fills the room's lines first (the grid), then the overlay's (lasers, controllers);
 // *roomCount is where the overlay's start.
+// The recenter ring, in front of the head, in the overlay layer: while the Oculus
+// button is held (Monado's hold-to-recenter) a faint full circle with a bright
+// arc that fills clockwise from the top as the hold goes 0..1; when a recenter
+// completes, the ring closes in and fades for RING_DONE_NS. Betta's own drawing.
+#define RING_SEGS 48
+#define RING_DONE_NS 400000000LL
+static int build_recenter_ring(Home *h, Vertex *out, int n, int max, XrTime time) {
+    float hold = h->recenterHold;
+    float doneT = h->recenterDoneAt ? (float)(time - h->recenterDoneAt) / RING_DONE_NS : 2.0f;
+    bool done = doneT >= 0 && doneT < 1;
+    if (hold <= 0.001f && !done) return n;
+    if (h->view == XR_NULL_HANDLE || n + RING_SEGS * 4 > max) return n;
+    XrSpaceLocation loc = {XR_TYPE_SPACE_LOCATION};
+    if (XR_FAILED(xrLocateSpace(h->view, h->space, time, &loc)) ||
+        !(loc.locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT)) return n;
+    const float dist = 1.0f;
+    float radius = done ? 0.08f * (1.0f - 0.6f * doneT) : 0.08f;
+    float fade = done ? 1.0f - doneT : 1.0f;
+    for (int i = 0; i < RING_SEGS; i++) {
+        float a0 = (float)i / RING_SEGS, a1 = (float)(i + 1) / RING_SEGS;
+        bool lit = done || a1 <= hold + 1e-4f;
+        float alpha = (lit ? 0.95f : 0.25f) * fade;
+        float t0 = a0 * 2 * (float)M_PI, t1 = a1 * 2 * (float)M_PI;
+        // From the top, clockwise as the user sees it (x right, y up, view looks down -z).
+        XrVector3f p0 = {sinf(t0) * radius, cosf(t0) * radius, -dist};
+        XrVector3f p1 = {sinf(t1) * radius, cosf(t1) * radius, -dist};
+        XrVector3f w0 = qrot(loc.pose.orientation, p0), w1 = qrot(loc.pose.orientation, p1);
+        XrVector3f o = loc.pose.position;
+        out[n++] = (Vertex){o.x + w0.x, o.y + w0.y, o.z + w0.z, 1.0f, 1.0f, 1.0f, alpha};
+        out[n++] = (Vertex){o.x + w1.x, o.y + w1.y, o.z + w1.z, 1.0f, 1.0f, 1.0f, alpha};
+    }
+    return n;
+}
+
 static int build_lines(Home *h, Vertex *out, int max, int *roomCount, const XrPosef *aim,
                        const bool *aimValid, XrVector3f hitPoint, const XrPosef *grip,
                        const bool *gripValid) {
@@ -1006,7 +1058,7 @@ static int build_lines(Home *h, Vertex *out, int max, int *roomCount, const XrPo
         else n = hand == HAND_LEFT ? build_controller(out, n, grip[hand], 0.5f, 0.9f, 1.0f)
                                    : build_controller(out, n, grip[hand], 1.0f, 0.8f, 0.5f);
     }
-    return n;
+    return build_recenter_ring(h, out, n, max, h->frameTime);
 }
 
 // ---- Where the frame's time goes ---------------------------------------------
@@ -1175,6 +1227,8 @@ static void frame(Home *h, const float *stMatrices) {
     if (XR_FAILED(xrBeginFrame(h->session, &fbi))) return;
 
     if (h->wantRecenter) { h->wantRecenter = false; recenter(h, fs.predictedDisplayTime); }
+    h->frameTime = fs.predictedDisplayTime;
+    if (h->recenterDoneRequested) { h->recenterDoneRequested = false; h->recenterDoneAt = fs.predictedDisplayTime; }
 
     // Input
     double tInput = now_ms();
@@ -1250,6 +1304,14 @@ static void frame(Home *h, const float *stMatrices) {
         XrActionStateBoolean b = {XR_TYPE_ACTION_STATE_BOOLEAN};
         h->back = XR_SUCCEEDED(xrGetActionStateBoolean(h->session, &gi, &b)) && b.isActive &&
                   b.changedSinceLastSync && b.currentState;
+    }
+    {
+        // The pointing hand's grip button (Java starts a move with it, see HomeRenderer).
+        XrActionStateGetInfo gi = {XR_TYPE_ACTION_STATE_GET_INFO};
+        gi.action = h->squeezeAction;
+        gi.subactionPath = h->handPath[h->activeHand];
+        XrActionStateBoolean b = {XR_TYPE_ACTION_STATE_BOOLEAN};
+        h->squeezed = XR_SUCCEEDED(xrGetActionStateBoolean(h->session, &gi, &b)) && b.isActive && b.currentState;
     }
     // Hands: a hand with no controller pose points with its aim ray; a
     // pinch is the press, and a new pinch makes that hand the pointer, as a
@@ -1357,9 +1419,9 @@ static void frame(Home *h, const float *stMatrices) {
         prof_add(P_LOCATE, tRoom - tRender);
         gq_begin(G_ROOM);
 
-        Vertex lines[700];   // grid 84, boundary up to 256, lasers 4, controllers 108
+        Vertex lines[800];   // grid 84, boundary up to 256, lasers 4, controllers 108, recenter ring 96
         int roomCount = 0;
-        int lineCount = build_lines(h, lines, 700, &roomCount, aim, aimValid, hitPoint, grip, gripValid);
+        int lineCount = build_lines(h, lines, 800, &roomCount, aim, aimValid, hitPoint, grip, gripValid);
         bool useOverlay = h->overlay[0].handle && (h->viewCount < 2 || h->overlay[1].handle);
         glBindBuffer(GL_ARRAY_BUFFER, h->vbo);
         glBufferData(GL_ARRAY_BUFFER, lineCount * (GLsizeiptr)sizeof(Vertex), lines, GL_STREAM_DRAW);
@@ -1612,6 +1674,24 @@ JNIEXPORT void JNICALL JNI(nativeSetPanelPitch)(JNIEnv *env, jclass cls, jlong h
     h->panels[index].pose.orientation = panel_orientation(yaw, pitch);
 }
 
+// Monado's hold-to-recenter progress (0..1) and, when done is true, a recenter just
+// completed: the ring plays its closing animation (any thread; read by the render thread).
+JNIEXPORT void JNICALL JNI(nativeSetRecenterRing)(JNIEnv *env, jclass cls, jlong handle, jfloat hold,
+                                                  jboolean done) {
+    (void)env; (void)cls;
+    Home *h = (Home *)(intptr_t)handle;
+    h->recenterHold = hold < 0 ? 0 : (hold > 1 ? 1 : hold);
+    if (done) h->recenterDoneRequested = true;
+}
+
+// Space in metres a bar-like panel keeps below the panel it follows during a drag (render thread).
+JNIEXPORT void JNICALL JNI(nativeSetBarGap)(JNIEnv *env, jclass cls, jlong handle, jint index, jfloat gap) {
+    (void)env; (void)cls;
+    Home *h = (Home *)(intptr_t)handle;
+    if (index < 0 || index >= MAX_PANELS || !h->panels[index].used) return;
+    h->panels[index].barGap = gap;
+}
+
 // Corner radii in image pixels for the top and bottom edges (render thread); 0 is square.
 JNIEXPORT void JNICALL JNI(nativeSetPanelCorners)(JNIEnv *env, jclass cls, jlong handle, jint index,
                                                   jfloat top, jfloat bottom) {
@@ -1724,12 +1804,13 @@ JNIEXPORT jboolean JNICALL JNI(nativeFrame)(JNIEnv *env, jclass cls, jlong handl
     // in front of Home): Home keeps drawing but must not click or go back.
     bool focused = h->state == XR_SESSION_STATE_FOCUSED;
     // 0-7: pointer; 8-15: each hand's grip in STAGE (x, y, z, valid), hand 0 first.
-    float o[16] = {(float)h->hitPanel, h->u, h->v, focused && h->pressed ? 1.0f : 0.0f,
+    float o[17] = {(float)h->hitPanel, h->u, h->v, focused && h->pressed ? 1.0f : 0.0f,
                    focused && h->back ? 1.0f : 0.0f, h->hitPoint.x, h->hitPoint.y, h->hitPoint.z};
     for (int hand = 0; hand < HANDS && hand < 2; hand++)
         for (int k = 0; k < 4; k++) o[8 + 4 * hand + k] = h->stageGrip[hand][k];
+    o[16] = focused && h->squeezed ? 1.0f : 0.0f;   // 16: grip button held on the pointing hand
     h->back = false;
-    (*env)->SetFloatArrayRegion(env, out, 0, 16, o);
+    (*env)->SetFloatArrayRegion(env, out, 0, 17, o);
     return h->quit ? JNI_FALSE : JNI_TRUE;
 }
 

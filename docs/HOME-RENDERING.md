@@ -100,6 +100,8 @@ classes as `main`:
   (`BAR_DIST`, `BAR_BELOW_EYES`, `BAR_PITCH_DEG`; constants of libshell's taskbar
   placement, which is which inferred from their values). Same pixels per degree
   as the Library, so it is smaller in metres. Never part of the Library panel;
+- bar grab handle (`HomeRenderer.addBarHandle`): a 96 x 8 px light pill, its own
+  panel 12 mm under the bar at the bar's tilt. Trigger on it moves the bar;
 - Settings, Quick settings, Notifications and Profile: each its own panel in
   front of the main one, opened from the dock (`HomeRenderer.toggleScreen`),
   closed by its control bar or by pressing the same dock button again.
@@ -109,6 +111,18 @@ classes as `main`:
 Recenter: Home recenters its space to the head when the session gains focus,
 on Reset view, and when the runtime reports a reference-space change (Monado's
 own recenter), so the Library and bar end up straight in front of the head. Tested: compiled by CI only; not seen on a headset.
+
+Grip move: holding the grip (squeeze) while pointing at a window, the Library,
+the bar or its handle moves that window with its bar until the grip is let go
+(native `out[16]` = squeeze held on the active hand; `HomeRenderer.startGripMove`).
+
+Recenter ring: Monado (drop20) writes `recenter_hold F` (0..1) and
+`recenter_seq N` into `/dev/q1track/playspace` while the right Oculus button is
+held. Home polls that file every 50 ms (`RecenterSignal`, thread
+`betta-home-recenter`) and draws a ring 1 m in front of the head on the overlay
+layer: a faint circle with a lit arc for the hold. When `recenter_seq` rises the
+ring shrinks and fades over 400 ms (the centering animation). Tested: unit tests
+for the parser; the drawing compiled by CI only, not seen on a headset.
 
 ### Stock look details (PR after 159)
 
