@@ -43,9 +43,12 @@ jobs:
           } >> "$GITHUB_ENV"
       - name: Test and build
         run: gradle --no-daemon testDebugUnitTest :app:assembleDebug :app:assembleRelease :xr-probe:assembleDebug :system-hooks:assembleDebug
-      # The scene reader (spec 48) is plain C: tested on the runner, no headset needed.
-      - name: Scene reader test
+      # The scene reader (spec 48) and the window manager geometry are plain C:
+      # tested on the runner, no headset needed.
+      - name: Scene reader and window manager tests
         run: sudo apt-get install -y --no-install-recommends zlib1g-dev >/dev/null && sh xr-home/test/run.sh
+      - name: VrShell port checklist is current
+        run: python3 tools/vrshell_port_checklist.py --check
       # betta-r<run>-<short commit>.apk; the artifact has the same name.
       - name: Name the APK
         id: name
