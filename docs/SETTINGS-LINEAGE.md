@@ -67,7 +67,7 @@ the PR), **next** = Android or helper work that is ready to write, **blocked**
 | PTC (2), QUEST_LINK (9) | n/a | n/a |
 | ROOT (4) | Betta: Settings home tiles | done (earlier) |
 | SOFTWARE_UPDATE (4) | Betta: Lineage build and Betta version shown in About (**done**); no update button | done |
-| SOUND (4) | Android: touch sounds (**done**), mic mute via `AudioManager` (next); notification sound is Betta's Notifications section | partly done |
+| SOUND (4) | Android: touch sounds (**done**), mic mute via `AudioManager.setMicrophoneMute` in quick settings (**done**); notification sound is Betta's Notifications section | partly done |
 | SYSTEM_ABOUT (7) | Android: build, LineageOS, Android and security patch versions, model, Betta version (**done**, About section); Wi-Fi MAC address and a licence line (no Meta terms to link; **done**); pairing code n/a | done |
 | SYSTEM_DEVELOPER (8) | Android: USB debugging and wireless debugging (adb over Wi-Fi, port 5555, persists; **done**), MTP via USB config (next); Guardian pause and hand-tracking overrides follow the runtime; debug UI toggles are Betta flags | partly done |
 | SYSTEM_POWER (4) | Android: screen-off time and keep-awake-while-charging (**done**); idle shutdown n/a on Lineage; auto wake needs the proximity sensor path | partly done |
