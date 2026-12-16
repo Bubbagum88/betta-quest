@@ -26,7 +26,9 @@ import java.nio.charset.StandardCharsets;
  * <p>Safety: it listens on one abstract socket with a random name, serves
  * one connection, refuses any peer whose uid isn't Betta's, takes only the
  * four commands below, and exits when that connection closes or none comes
- * within 30 s. It writes no files, so uninstalling Betta leaves nothing.
+ * within 30 s. It writes no files of its own, so uninstalling Betta leaves
+ * nothing; the one exception is "capture", which saves the photos and videos
+ * the user asked for under /sdcard/Oculus, like any camera app.
  *
  * <pre>
  * launch DISPLAY COMPONENT              am start --display DISPLAY -n COMPONENT
@@ -58,6 +60,10 @@ import java.nio.charset.StandardCharsets;
  * prop NAME                            a read-only property from core's SystemProps list
  * get mac                             the Wi-Fi hardware address (wlan0), or "-"
  * get wifi|bluetooth|theme              "on" or "off"; the theme as "day", "night" or "auto"
+ * capture photo                         screencap into core's ScreenGrab photo path, media-scanned; "ok PATH"
+ * capture video start                   screenrecord into ScreenGrab's video path, detached; "ok PATH"
+ * capture video stop                    SIGINT to screenrecord, wait for the file, media-scan it; "ok PATH"
+ * get capture                           "on" while a screenrecord runs, else "off"
  * </pre>
  * The last two serve Betta's Settings on LineageOS. They take no free text:
  * each argument is checked against a fixed list before anything runs.
@@ -193,6 +199,8 @@ public final class RootHelper {
                 return "ok";
             }
             case "get": {
+                if (a.length == 2 && a[1].equals("capture"))
+                    return "ok " + (screenrecordRunning() ? "on" : "off");
                 if (a.length == 2 && a[1].equals("backlight"))
                     return "ok " + readFile(BACKLIGHT + "/brightness") + " " + readFile(BACKLIGHT + "/max_brightness");
                 if (a.length == 2 && a[1].equals("rootaccess")) {
@@ -352,6 +360,49 @@ public final class RootHelper {
                 String text = new String(readAll(p), StandardCharsets.UTF_8).trim();
                 return (p.waitFor() == 0 ? "ok " : "err ") + text;
             }
+            case "capture": {
+                // Lineage has no Horizon media service, so the Sharing panel's
+                // Photo and Video tiles land here. Paths come only from core's
+                // ScreenGrab, never from the socket. What this captures is the
+                // display as scanned out: both eyes side by side, lens-warped.
+                java.util.Calendar now = java.util.Calendar.getInstance();
+                if (a.length == 2 && a[1].equals("photo")) {
+                    String path = io.github.bubbagum88.questshell.core.ScreenGrab.photoPath(now);
+                    new java.io.File(path).getParentFile().mkdirs();
+                    Process p = new ProcessBuilder("screencap", "-p", path).redirectErrorStream(true).start();
+                    String text = new String(readAll(p), StandardCharsets.UTF_8).trim();
+                    if (p.waitFor() != 0 || !new java.io.File(path).isFile()) return "err " + text;
+                    mediaScan(path);
+                    return "ok " + path;
+                }
+                if (a.length == 3 && a[1].equals("video") && a[2].equals("start")) {
+                    if (screenrecordRunning()) return "err already recording";
+                    String path = io.github.bubbagum88.questshell.core.ScreenGrab.videoPath(now);
+                    new java.io.File(path).getParentFile().mkdirs();
+                    // setsid: its own session, so it outlives this helper (which
+                    // exits as soon as the panel's request closes). Output to
+                    // /dev/null, not a pipe to a process that is about to go.
+                    java.io.File devNull = new java.io.File("/dev/null");
+                    new ProcessBuilder("setsid", "screenrecord", "--bit-rate",
+                            io.github.bubbagum88.questshell.core.ScreenGrab.VIDEO_BIT_RATE, path)
+                            .redirectOutput(devNull).redirectError(devNull).start();
+                    // Report the start only once screenrecord is really up.
+                    for (int i = 0; i < 20 && !screenrecordRunning(); i++) SystemClock.sleep(100);
+                    return screenrecordRunning() ? "ok " + path : "err screenrecord did not start";
+                }
+                if (a.length == 3 && a[1].equals("video") && a[2].equals("stop")) {
+                    if (!screenrecordRunning()) return "err not recording";
+                    // SIGINT is screenrecord's own "stop and finish the file".
+                    new ProcessBuilder("pkill", "-INT", "-x", "screenrecord").start().waitFor();
+                    for (int i = 0; i < 50 && screenrecordRunning(); i++) SystemClock.sleep(100);
+                    if (screenrecordRunning()) return "err screenrecord did not stop";
+                    String path = newestBettaVideo();
+                    if (path == null) return "err no video file";
+                    mediaScan(path);
+                    return "ok " + path;
+                }
+                return "err bad capture";
+            }
             default:
                 return "err unknown command";
         }
@@ -385,6 +436,30 @@ public final class RootHelper {
 
     private static void writeFile(String path, String value) throws Exception {
         java.nio.file.Files.write(java.nio.file.Paths.get(path), value.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static boolean screenrecordRunning() throws Exception {
+        Process p = new ProcessBuilder("pidof", "screenrecord").redirectErrorStream(true).start();
+        readAll(p);
+        return p.waitFor() == 0;
+    }
+
+    private static String newestBettaVideo() {
+        java.io.File[] files = new java.io.File(io.github.bubbagum88.questshell.core.ScreenGrab.VIDEO_DIR).listFiles();
+        java.io.File newest = null;
+        if (files != null) for (java.io.File f : files) {
+            if (!io.github.bubbagum88.questshell.core.ScreenGrab.isBettaVideo(f.getName())) continue;
+            if (newest == null || f.getName().compareTo(newest.getName()) > 0) newest = f;
+        }
+        return newest == null ? null : newest.getPath();
+    }
+
+    /** Tell MediaStore about a new capture, so the Recent grid and gallery apps see it now. */
+    private static void mediaScan(String path) throws Exception {
+        Process p = new ProcessBuilder("am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE",
+                "-d", "file://" + path).redirectErrorStream(true).start();
+        readAll(p);
+        p.waitFor();
     }
 
     private static byte[] readAll(Process p) throws Exception {
