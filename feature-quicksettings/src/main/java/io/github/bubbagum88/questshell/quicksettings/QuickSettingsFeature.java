@@ -1,278 +1,267 @@
 package io.github.bubbagum88.questshell.quicksettings;
 
-import android.bluetooth.BluetoothAdapter;
-import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.database.ContentObserver;
-import android.media.AudioManager;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
-import android.net.wifi.WifiManager;
 import android.os.BatteryManager;
 import android.os.Handler;
 import android.os.Looper;
-import android.provider.Settings;
+import android.os.SystemClock;
+import android.text.format.DateFormat;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
-import android.widget.HorizontalScrollView;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.SeekBar;
-import android.widget.Switch;
-import android.widget.TextClock;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import io.github.bubbagum88.questshell.core.AppEntry;
 import io.github.bubbagum88.questshell.core.Helper;
-import io.github.bubbagum88.questshell.core.MetaPreferences;
-import io.github.bubbagum88.questshell.core.Root;
+import io.github.bubbagum88.questshell.core.Playspace;
 import io.github.bubbagum88.questshell.core.ShellFeature;
 import io.github.bubbagum88.questshell.core.ShellHost;
-import io.github.bubbagum88.questshell.core.VrButtons;
+import io.github.bubbagum88.questshell.core.Theme;
+import io.github.bubbagum88.questshell.core.Themes;
+import io.github.bubbagum88.questshell.core.services.QuickSettings;
 
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
-import java.util.Map;
+import java.util.Locale;
 
 /**
- * Clock, battery, media volume, Wi-Fi and Bluetooth (spec 03, plain-Android
- * parts). Wi-Fi and Bluetooth are status plus a shortcut: an app targeting
- * Android 10 can't switch them itself. Below them, the stock toggles kept in
- * Meta's settings store (spec 14): mic off, do not disturb, hand tracking,
- * read and set as root; greyed with the reason when root or the tool is
- * missing (spec 14, our changes).
+ * Quick settings, rewritten from stock SystemUX 455910822's quick-settings
+ * panel (layout, view, view model and button helper read 2026-12-16; specs
+ * 03, 14, 59; checklist docs/PORT-OVERLAY-NOTIFICATIONS-QS.md). The stock
+ * arrangement, top to bottom, in an 800 x 500 panel with 24 side padding:
+ *
+ * <ol>
+ * <li>Header, 26 from the top, 40 tall: headset battery (24 icon, 4 gap, %),
+ *     each connected controller (20 icon, 16 before it), the date centred
+ *     (tap opens date and time), Settings on the right.</li>
+ * <li>Large sliders, 26 below: volume (0-255) and brightness (0-99), 16 apart.</li>
+ * <li>Tiles, 16 below, 132 tall: Wi-Fi and Guardian, 16 apart.</li>
+ * <li>Toggles, 16 below: 112 x 40 pills, 16 apart, wrapping (six a row fit
+ *     752). Stock order, then Betta's Lineage additions.</li>
+ * </ol>
+ *
+ * State lives in the stream-5 backend ({@link QuickSettings}: mic, do not
+ * disturb, hand tracking, volume) and, on Lineage, in Betta's root helper
+ * (Wi-Fi, Bluetooth, wireless debugging, night display, brightness, Monado's
+ * playspace). Dropped on purpose: Link and Air Link (PC/account), assistant,
+ * bug report (Meta upload), face/eye tracking (no hardware), fitness overlay
+ * (account), live captions (cloud), display-mode switch and passthrough tuner
+ * (no Lineage backend yet), privacy side sheet (no permission feed yet).
  */
 public final class QuickSettingsFeature implements ShellFeature {
     private Context context;
     private ShellHost host;
-    private AudioManager audio;
-    private TextView battery, wifi, bluetooth;
-    private SeekBar volume;
-    private boolean userDragging;
-    private boolean listening;
-    private LinearLayout toggles;
-    /** Wi-Fi, Bluetooth and wireless debugging, through the root helper (Lineage). */
-    private LinearLayout radios;
+    private Theme theme;
     private final Handler main = new Handler(Looper.getMainLooper());
+    private boolean listening;
+
+    private QsWidgets.GlyphView headsetBatteryIcon;
+    private TextView headsetBattery, date;
+    private QsWidgets.Slider volume, brightness;
+    private QsWidgets.Tile wifi, guardian;
+    private QsWidgets.Toggle mic, resetView, night, dnd, hands, bluetooth, adb;
+    private final QsRules.NightShiftGate nightGate = new QsRules.NightShiftGate();
+    private SimpleDateFormat dateFormat;
+
+    /** Helper answers, read together off the main thread. */
+    private static final String[] HELPER_READS = {
+            "get wifi", "get bluetooth", "get adbwifi",
+            "setting get secure night_display_activated",
+            "setting get system screen_brightness",
+            "get playspace",
+    };
 
     private final BroadcastReceiver changes = new BroadcastReceiver() {
         @Override
         public void onReceive(Context c, Intent intent) {
-            if (Intent.ACTION_BATTERY_CHANGED.equals(intent.getAction())) showBattery(intent);
-            else showRadios();
+            String action = intent.getAction();
+            if (Intent.ACTION_BATTERY_CHANGED.equals(action)) showBattery(intent);
+            else if (Intent.ACTION_DATE_CHANGED.equals(action) || Intent.ACTION_TIME_CHANGED.equals(action)
+                    || Intent.ACTION_TIMEZONE_CHANGED.equals(action) || Intent.ACTION_LOCALE_CHANGED.equals(action)) {
+                showDate();
+            } else readHelper();
         }
     };
 
-    /** Volume keys write the new level to Settings.System; follow it there. */
-    private final ContentObserver volumeObserver = new ContentObserver(new Handler(Looper.getMainLooper())) {
-        @Override
-        public void onChange(boolean selfChange) {
-            showVolume();
-        }
-    };
+    private final Runnable serviceChanged = this::showService;
 
     @Override public io.github.bubbagum88.questshell.core.Slot slot() { return io.github.bubbagum88.questshell.core.Slot.QUICK_SETTINGS; }
     @Override public String title() { return "Quick settings"; }
-
     @Override public boolean fillsSpace() { return false; }
 
     @Override
     public View createView(ShellHost host, ViewGroup parent) {
         this.host = host;
-
         context = parent.getContext();
-        audio = context.getSystemService(AudioManager.class);
-        float density = context.getResources().getDisplayMetrics().density;
-        int gap = Math.round(16 * density);
+        theme = Themes.current(context);
+        Context c = context;
+        int pad = QsWidgets.dp(c, 24), gap = QsWidgets.dp(c, 16), margin = QsWidgets.dp(c, 26);
 
-        LinearLayout row = new LinearLayout(context);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout root = new LinearLayout(c);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(pad, 0, pad, pad);
 
-        TextClock clock = new TextClock(context);
-        clock.setFormat12Hour("h:mm a");
-        clock.setFormat24Hour("HH:mm");
-        style(clock);
-        row.addView(clock);
+        // 1. Header
+        FrameLayout header = new FrameLayout(c);
+        LinearLayout status = new LinearLayout(c);
+        status.setGravity(Gravity.CENTER_VERTICAL);
+        headsetBatteryIcon = new QsWidgets.GlyphView(c, QsWidgets.Glyph.BATTERY, theme.text);
+        status.addView(headsetBatteryIcon, new LinearLayout.LayoutParams(QsWidgets.dp(c, 24), QsWidgets.dp(c, 24)));
+        headsetBattery = QsWidgets.text(c, "", theme.text, 11, false);   // Body 2
+        headsetBattery.setPadding(QsWidgets.dp(c, 4), 0, 0, 0);
+        status.addView(headsetBattery);
+        // Controller rows: stock hides a controller that isn't connected (and all of them
+        // while hands are on). Lineage has no controller battery feed yet, so none show.
+        header.addView(status, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START | Gravity.CENTER_VERTICAL));
 
-        battery = label(row, gap);
+        date = QsWidgets.text(c, "", theme.text, 14, false);              // Body 1
+        LinearLayout dateButton = QsWidgets.headerButton(c, theme, null, date);
+        dateButton.setOnClickListener(v -> open("systemux://settings/system/datetime"));
+        header.addView(dateButton, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER));
 
-        // Betta's own settings: reachable from here, never only from the bar's dev tab.
-        Button betta = new Button(context);
-        betta.setText("Settings");
-        betta.setAllCaps(false);
-        betta.setOnClickListener(v -> { if (host != null) host.open("systemux://settings"); });
-        row.addView(betta);
+        TextView settingsLabel = QsWidgets.text(c, "Settings", theme.text, 14, false);
+        LinearLayout settings = QsWidgets.headerButton(c, theme, QsWidgets.Glyph.SETTINGS, settingsLabel);
+        settings.setOnClickListener(v -> open("systemux://settings"));
+        header.addView(settings, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END | Gravity.CENTER_VERTICAL));
 
-        TextView volumeLabel = label(row, gap);
-        volumeLabel.setText("Volume");
-        volume = new SeekBar(context);
-        volume.setMax(100);
-        volume.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
-                if (!fromUser) return;
-                int max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
-                audio.setStreamVolume(AudioManager.STREAM_MUSIC,
-                        StatusText.volumeIndex(progress, max), 0);
-            }
-            @Override public void onStartTrackingTouch(SeekBar bar) { userDragging = true; }
-            @Override public void onStopTrackingTouch(SeekBar bar) { userDragging = false; showVolume(); }
+        LinearLayout.LayoutParams headerLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, QsWidgets.dp(c, 40));
+        headerLp.topMargin = margin;
+        root.addView(header, headerLp);
+
+        // 2. Sliders
+        LinearLayout sliders = row(c);
+        volume = new QsWidgets.Slider(c, theme, QsWidgets.Glyph.VOLUME, QsRules.VOLUME_MAX);
+        volume.setContentDescription("Volume");
+        volume.onChange(v -> { QuickSettings q = QuickSettings.Holder.get(); if (q != null) q.setVolume(v); });
+        brightness = new QsWidgets.Slider(c, theme, QsWidgets.Glyph.BRIGHTNESS, QsRules.BRIGHTNESS_MAX);
+        brightness.setContentDescription("Brightness");
+        brightness.onRelease(() -> helper("setting put system screen_brightness "
+                + QsRules.brightnessToAndroid(brightness.value())));
+        brightness.setEnabled(false);   // until the helper answers
+        sliders.addView(volume, weighted(c, 40, 0));
+        sliders.addView(brightness, weighted(c, 40, gap));
+        LinearLayout.LayoutParams slidersLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        slidersLp.topMargin = margin;
+        root.addView(sliders, slidersLp);
+
+        // 3. Tiles
+        LinearLayout tiles = row(c);
+        wifi = new QsWidgets.Tile(c, theme, QsWidgets.Glyph.WIFI, "Wi-Fi");
+        wifi.setOnClickListener(v -> open("systemux://settings/network/wifi"));
+        guardian = new QsWidgets.Tile(c, theme, QsWidgets.Glyph.GUARDIAN, "Guardian");
+        // Lineage never reports 3DoF; Home routes guardian links to Betta's play-area setup.
+        guardian.setOnClickListener(v -> open(QsRules.guardianRoute(false)));
+        tiles.addView(wifi, weighted(c, 132, 0));
+        tiles.addView(guardian, weighted(c, 132, gap));
+        LinearLayout.LayoutParams tilesLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tilesLp.topMargin = gap;
+        root.addView(tiles, tilesLp);
+
+        // 4. Toggles, stock order: mic, reset view, night shift, do not disturb, hands.
+        List<View> toggles = new ArrayList<>();
+        mic = new QsWidgets.Toggle(c, theme, QsWidgets.Glyph.MIC, true, "Microphone");
+        mic.setOnClickListener(v -> {
+            QuickSettings q = QuickSettings.Holder.get();
+            if (q != null) q.setMicMuted(!q.micMuted());
         });
-        row.addView(volume, new LinearLayout.LayoutParams(Math.round(200 * density),
-                ViewGroup.LayoutParams.WRAP_CONTENT));
+        toggles.add(mic);
+        resetView = new QsWidgets.Toggle(c, theme, QsWidgets.Glyph.RESET_VIEW, false, "Reset view");
+        resetView.setOnClickListener(v -> { if (host != null) host.resetView(); });
+        toggles.add(resetView);
+        night = new QsWidgets.Toggle(c, theme, QsWidgets.Glyph.NIGHT, false, "Night display");
+        night.setOnClickListener(v -> {
+            if (!nightGate.tap(SystemClock.uptimeMillis())) return;
+            boolean next = !night.isOn();
+            main.postDelayed(() -> {
+                night.setOn(next);
+                helper("setting put secure night_display_activated " + (next ? "1" : "0"));
+            }, QsRules.NIGHT_SHIFT_DELAY_MS);
+        });
+        night.setEnabled(false);
+        toggles.add(night);
+        dnd = new QsWidgets.Toggle(c, theme, QsWidgets.Glyph.DND, false, "Do not disturb");
+        dnd.setOnClickListener(v -> {
+            QuickSettings q = QuickSettings.Holder.get();
+            if (q != null) q.setDoNotDisturb(!q.doNotDisturb());
+        });
+        toggles.add(dnd);
+        hands = new QsWidgets.Toggle(c, theme, QsWidgets.Glyph.HANDS, false, "Hand tracking");
+        hands.setOnClickListener(v -> {
+            QuickSettings q = QuickSettings.Holder.get();
+            if (q != null) q.setHandTracking(!q.handTracking());
+        });
+        toggles.add(hands);
+        // Betta's Lineage additions (not in stock): switched by the root helper.
+        bluetooth = new QsWidgets.Toggle(c, theme, QsWidgets.Glyph.BLUETOOTH, false, "Bluetooth");
+        bluetooth.setOnClickListener(v -> flipRadio(bluetooth, "bluetooth"));
+        bluetooth.setEnabled(false);
+        toggles.add(bluetooth);
+        adb = new QsWidgets.Toggle(c, theme, QsWidgets.Glyph.DEBUG, false, "Wireless debugging");
+        adb.setOnClickListener(v -> flipRadio(adb, "adbwifi"));
+        adb.setEnabled(false);
+        toggles.add(adb);
 
-        wifi = label(row, gap);
-        row.addView(shortcut("Wi-Fi settings", Settings.ACTION_WIFI_SETTINGS));
-        bluetooth = label(row, gap);
-        row.addView(shortcut("Bluetooth settings", Settings.ACTION_BLUETOOTH_SETTINGS));
-        HorizontalScrollView scroll = new HorizontalScrollView(context);
-        scroll.addView(row);
-        toggles = new LinearLayout(context);
-        toggles.setOrientation(LinearLayout.HORIZONTAL);
-        toggles.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout column = new LinearLayout(context);
+        LinearLayout.LayoutParams flowLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        flowLp.topMargin = gap;
+        root.addView(flow(c, toggles), flowLp);
+
+        showService();
+        return root;
+    }
+
+    /** Stock's toggle flow: packed from the start, 16 apart both ways, wrapping. */
+    private LinearLayout flow(Context c, List<View> items) {
+        int perRow = 6;   // (752 + 16) / (112 + 16)
+        int gap = QsWidgets.dp(c, 16);
+        LinearLayout column = new LinearLayout(c);
         column.setOrientation(LinearLayout.VERTICAL);
-        column.addView(scroll);
-        column.addView(toggles);
-        radios = new LinearLayout(context);
-        radios.setOrientation(LinearLayout.HORIZONTAL);
-        radios.setGravity(Gravity.CENTER_VERTICAL);
-        HorizontalScrollView radioScroll = new HorizontalScrollView(context);
-        radioScroll.addView(radios);
-        column.addView(radioScroll);
+        LinearLayout row = null;
+        for (int i = 0; i < items.size(); i++) {
+            if (i % perRow == 0) {
+                row = new LinearLayout(c);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                if (i > 0) lp.topMargin = gap;
+                column.addView(row, lp);
+            }
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(QsWidgets.dp(c, 112), QsWidgets.dp(c, 40));
+            if (i % perRow != 0) lp.leftMargin = gap;
+            row.addView(items.get(i), lp);
+        }
         return column;
     }
 
-    /** Reads Meta's toggles as root, off the main thread, then draws them. */
-    private void readToggles() {
-        if (toggles == null) return;
-        new Thread(() -> {
-            String problem = null;
-            Map<String, String> values = null;
-            if (!Root.available()) {
-                problem = "Mic, do not disturb and hand tracking need root.";
-            } else if (!Root.hasTool(MetaPreferences.TOOL)) {
-                problem = "This firmware has no " + MetaPreferences.TOOL + ".";
-            } else {
-                Root.Result result = Root.run(MetaToggles.readCommand(), 15);
-                if (result.ok()) values = MetaPreferences.parse(result.output);
-                else problem = "Couldn't read Meta's toggles (exit " + result.code + ").";
-            }
-            String shownProblem = problem;
-            Map<String, String> shown = values;
-            main.post(() -> drawToggles(shown, shownProblem));
-        }, "quicksettings-meta").start();
+    private static LinearLayout row(Context c) {
+        LinearLayout row = new LinearLayout(c);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        return row;
     }
 
-    private void drawToggles(Map<String, String> values, String problem) {
-        toggles.removeAllViews();
-        float density = context.getResources().getDisplayMetrics().density;
-        for (MetaToggles.Toggle t : MetaToggles.ALL) {
-            Switch view = new Switch(context);
-            view.setText(t.label);
-            style(view);
-            Boolean on = values == null ? null : t.isOn(values);
-            view.setChecked(on != null && on);
-            view.setEnabled(problem == null && on != null);
-            view.setOnCheckedChangeListener((b, checked) -> setToggle(t, checked));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.rightMargin = Math.round(16 * density);
-            toggles.addView(view, lp);
-        }
-
-        Button resetBtn = VrButtons.make(context, "Reset view", VrButtons.Style.PILL, v -> {
-            if (host != null) host.resetView();
-        });
-        LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        btnLp.rightMargin = Math.round(16 * density);
-        toggles.addView(resetBtn, btnLp);
-
-        if (problem != null) {
-            TextView why = new TextView(context);
-            why.setText(problem);
-            style(why);
-            toggles.addView(why);
-        }
+    private static LinearLayout.LayoutParams weighted(Context c, int heightDp, int leftMargin) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, QsWidgets.dp(c, heightDp), 1f);
+        lp.leftMargin = leftMargin;
+        return lp;
     }
 
-    /** Reads the radios in one helper start, off the main thread, then draws them. */
-    private void readRadios() {
-        if (radios == null) return;
-        new Thread(() -> {
-            String[] answers = Helper.requestAll(context, Radios.readCommands());
-            main.post(() -> drawRadios(answers));
-        }, "quicksettings-radios").start();
-    }
-
-    private void drawRadios(String[] answers) {
-        radios.removeAllViews();
-        float density = context.getResources().getDisplayMetrics().density;
-        if (answers == null) {
-            TextView why = new TextView(context);
-            why.setText("Wi-Fi, Bluetooth and wireless debugging switches need Betta's root helper (LineageOS image).");
-            style(why);
-            radios.addView(why);
-            addMicSwitch(density);
-            return;
-        }
-        for (int i = 0; i < Radios.ALL.length; i++) {
-            Radios.Radio radio = Radios.ALL[i];
-            Switch view = new Switch(context);
-            view.setText(radio.label);
-            style(view);
-            view.setChecked(radio.isOn(answers[i]));
-            view.setEnabled(radio.known(answers[i]));
-            view.setOnCheckedChangeListener((b, checked) -> setRadio(radio, checked));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.rightMargin = Math.round(16 * density);
-            radios.addView(view, lp);
-        }
-        addMicSwitch(density);
-    }
-
-    /** Microphone mute through Android's AudioManager (normal permission, no root needed). */
-    private void addMicSwitch(float density) {
-        android.media.AudioManager audio =
-                (android.media.AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
-        if (audio == null) return;
-        Switch view = new Switch(context);
-        view.setText("Mute microphone");
-        style(view);
-        view.setChecked(audio.isMicrophoneMute());
-        view.setOnCheckedChangeListener((b, checked) -> {
-            try {
-                audio.setMicrophoneMute(checked);
-            } catch (SecurityException e) {
-                b.setChecked(audio.isMicrophoneMute());
-            }
-        });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.rightMargin = Math.round(16 * density);
-        radios.addView(view, lp);
-    }
-
-    private void setRadio(Radios.Radio radio, boolean on) {
-        new Thread(() -> {
-            Helper.request(context, radio.setCommand(on));
-            readRadios();
-        }, "quicksettings-radios").start();
-    }
-
-    private void setToggle(MetaToggles.Toggle toggle, boolean on) {
-        new Thread(() -> {
-            for (String command : toggle.setCommands(on)) Root.run(command, 15);
-            readToggles();
-        }, "quicksettings-meta").start();
+    private void open(String link) {
+        if (host != null) host.open(link);
     }
 
     @Override public void onAppsChanged(List<AppEntry> apps) {}
@@ -283,18 +272,20 @@ public final class QuickSettingsFeature implements ShellFeature {
         listening = true;
         IntentFilter filter = new IntentFilter();
         filter.addAction(Intent.ACTION_BATTERY_CHANGED);
-        filter.addAction(WifiManager.WIFI_STATE_CHANGED_ACTION);
-        filter.addAction(WifiManager.NETWORK_STATE_CHANGED_ACTION);
-        filter.addAction(BluetoothAdapter.ACTION_STATE_CHANGED);
-        // Battery is a sticky broadcast: registering returns the current state.
+        filter.addAction(Intent.ACTION_DATE_CHANGED);
+        filter.addAction(Intent.ACTION_TIME_CHANGED);
+        filter.addAction(Intent.ACTION_TIMEZONE_CHANGED);
+        filter.addAction(Intent.ACTION_LOCALE_CHANGED);
+        filter.addAction("android.net.wifi.WIFI_STATE_CHANGED");
+        filter.addAction("android.net.wifi.STATE_CHANGE");
+        filter.addAction("android.bluetooth.adapter.action.STATE_CHANGED");
         Intent sticky = context.registerReceiver(changes, filter);
         if (sticky != null && Intent.ACTION_BATTERY_CHANGED.equals(sticky.getAction())) showBattery(sticky);
-        context.getContentResolver().registerContentObserver(
-                Settings.System.CONTENT_URI, true, volumeObserver);
-        showVolume();
-        showRadios();
-        readToggles();
-        readRadios();
+        QuickSettings q = QuickSettings.Holder.get();
+        if (q != null) q.watch(serviceChanged);
+        showDate();
+        showService();
+        readHelper();
     }
 
     @Override
@@ -302,28 +293,109 @@ public final class QuickSettingsFeature implements ShellFeature {
         if (!listening) return;
         listening = false;
         context.unregisterReceiver(changes);
-        context.getContentResolver().unregisterContentObserver(volumeObserver);
+        QuickSettings q = QuickSettings.Holder.get();
+        if (q != null) q.unwatch(serviceChanged);
     }
 
-    private void showVolume() {
-        if (userDragging) return;
-        int max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
-        volume.setProgress(StatusText.volumePercent(audio.getStreamVolume(AudioManager.STREAM_MUSIC), max));
+    /** Mic, do not disturb, hands and volume from the backend; greyed when it isn't running. */
+    private void showService() {
+        if (mic == null) return;
+        QuickSettings q = QuickSettings.Holder.get();
+        boolean up = q != null;
+        mic.setEnabled(up);
+        dnd.setEnabled(up);
+        hands.setEnabled(up);
+        volume.setEnabled(up);
+        if (!up) return;
+        boolean muted = q.micMuted();
+        mic.setOn(muted);
+        mic.icon.set(muted ? QsWidgets.Glyph.MIC_OFF : QsWidgets.Glyph.MIC, theme.text);
+        mic.setContentDescription(QsRules.micTooltip(muted));
+        dnd.setOn(q.doNotDisturb());
+        hands.setOn(q.handTracking());
+        volume.setValue(q.volume());
     }
+
+    private void showDate() {
+        if (date == null) return;
+        Locale locale = Locale.getDefault();
+        if (dateFormat == null || !locale.equals(dateLocale)) {
+            dateLocale = locale;
+            dateFormat = new SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, QsRules.DATE_SKELETON), locale);
+        }
+        date.setText(dateFormat.format(new Date()));
+    }
+
+    private Locale dateLocale;
 
     private void showBattery(Intent intent) {
-        int level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
-        int scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1);
-        boolean plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0;
-        battery.setText(StatusText.battery(level, scale, plugged));
+        int percent = QsRules.batteryPercent(intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1),
+                intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1));
+        if (percent < 0) {
+            headsetBattery.setText("");
+            return;
+        }
+        headsetBattery.setText(QsRules.percent(percent));
+        headsetBatteryIcon.setLevel(percent / 100f);
+        headsetBatteryIcon.setColor(QsRules.batteryColor(QsRules.batteryLevel(percent, true), theme.text));
     }
 
-    private void showRadios() {
-        WifiManager wifiManager = context.getSystemService(WifiManager.class);
-        boolean wifiOn = wifiManager != null && wifiManager.isWifiEnabled();
-        wifi.setText(StatusText.wifi(wifiOn, wifiConnected()));
-        BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
-        bluetooth.setText(StatusText.bluetooth(adapter == null ? null : adapter.isEnabled()));
+    /** Reads the helper-backed state in one helper start, off the main thread. */
+    private void readHelper() {
+        if (context == null) return;
+        Context app = context.getApplicationContext();
+        new Thread(() -> {
+            String[] a = Helper.requestAll(app, HELPER_READS);
+            boolean connected = wifiConnected();
+            main.post(() -> showHelper(a, connected));
+        }, "quicksettings-helper").start();
+    }
+
+    private void showHelper(String[] a, boolean wifiConnected) {
+        if (wifi == null) return;
+        boolean up = a != null;
+        Boolean wifiOn = up && ok(a[0]) ? on(a[0]) : null;
+        wifi.subtitle.setText(QsRules.wifiSubtitle(wifiOn, wifiConnected));
+        bluetooth.setEnabled(up && ok(a[1]));
+        bluetooth.setOn(up && on(a[1]));
+        adb.setEnabled(up && ok(a[2]));
+        adb.setOn(up && on(a[2]));
+        night.setEnabled(up && ok(a[3]));
+        night.setOn(up && ok(a[3]) && "1".equals(value(a[3])));
+        if (up && ok(a[4])) {
+            try {
+                brightness.setValue(QsRules.brightnessFromAndroid(Integer.parseInt(value(a[4]))));
+                brightness.setEnabled(true);
+            } catch (NumberFormatException e) {
+                brightness.setEnabled(false);
+            }
+        } else brightness.setEnabled(false);
+        Playspace.Status play = up && a[5] != null && a[5].startsWith("ok ")
+                ? Playspace.parse(a[5].substring(3).replace('|', '\n')) : null;
+        guardian.subtitle.setText(QsRules.guardianLabel(play));
+    }
+
+    private void flipRadio(QsWidgets.Toggle t, String name) {
+        boolean next = !t.isOn();
+        t.setOn(next);
+        Context app = context.getApplicationContext();
+        new Thread(() -> {
+            Helper.request(app, name + (next ? " on" : " off"));
+            main.post(this::readHelper);
+        }, "quicksettings-radio").start();
+    }
+
+    private void helper(String line) {
+        Context app = context.getApplicationContext();
+        new Thread(() -> Helper.request(app, line), "quicksettings-helper").start();
+    }
+
+    private static boolean ok(String answer) { return answer != null && answer.startsWith("ok"); }
+
+    private static String value(String answer) { return answer.length() > 3 ? answer.substring(3).trim() : ""; }
+
+    private static boolean on(String answer) {
+        return answer != null && (answer.equals("ok on") || answer.startsWith("ok on "));
     }
 
     private boolean wifiConnected() {
@@ -334,29 +406,5 @@ public final class QuickSettingsFeature implements ShellFeature {
             if (caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return true;
         }
         return false;
-    }
-
-    private TextView label(LinearLayout row, int gapBefore) {
-        TextView view = new TextView(context);
-        style(view);
-        view.setPadding(gapBefore, 0, gapBefore / 2, 0);
-        row.addView(view);
-        return view;
-    }
-
-    private void style(TextView view) {
-        view.setTextColor(context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_text_primary));
-        view.setTextSize(15);
-    }
-
-    /** On stock Quest firmware VrShell opens Meta's own page for these (not yet tried). */
-    private Button shortcut(String text, String action) {
-        Button button = new Button(context);
-        button.setText(text);
-        button.setAllCaps(false);
-        // Through the host, so Home opens the page in a window inside Home
-        // instead of leaving it for Android's flat screen.
-        button.setOnClickListener(v -> host.startSystemActivity(new Intent(action)));
-        return button;
     }
 }
