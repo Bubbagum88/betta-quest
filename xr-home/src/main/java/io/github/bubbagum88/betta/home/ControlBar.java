@@ -2,99 +2,124 @@ package io.github.bubbagum88.betta.home;
 
 import android.app.Activity;
 import android.app.Presentation;
-import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
 import android.os.Bundle;
 import android.view.Display;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * The strip under a window, in stock Betta's colours: the window's name (grab
- * it to move the window), a round button (minimise, or the keyboard on Betta's
- * own screen), the red close, and the resize grip at the right end.
- * Moving and resizing are decided by {@link HomeRenderer} from where on the bar
- * the pointer went down, using the {@code MIN_W} / {@code CLOSE_W} / {@code GRIP_W} zones.
+ * The strip under a window (spec 20), laid out the way the v50 system's
+ * control bar is (its layout resource, read from the decompile): a 48 dp
+ * strip with borderless buttons at the left in the order close, minimise,
+ * back, the window's name centred across the strip, and the rest on the
+ * right. Betta's own additions: the resize grip at the right end (the
+ * system resizes from corner handles on the window instead, not built yet)
+ * and, on Betta's own screen, the keyboard button in the minimise slot.
+ *
+ * Grabbing anywhere that is not a button moves the window (the system's bar
+ * is a drag handle too). {@link HomeRenderer} decides move, resize or touch
+ * from where the pointer went down, using {@link #BUTTONS_W} and {@link #GRIP_W}.
+ * The glyphs and colours are Betta's own.
  */
 final class ControlBar extends Presentation {
-    static final int H = 56;
-    /** Width in panel pixels of the grip (left), minimise and close (right) zones. */
-    static final int CLOSE_W = 96, GRIP_W = 96, MIN_W = 96;
+    /** Height in panel pixels: the system's bar is 48 dp, and Home draws at 160 dpi (1 dp = 1 px). */
+    static final int H = 48;
+    /** One button's zone: a 32 dp button with 8 dp either side. */
+    static final int BUTTON_W = 48;
+    /** The left button slots (close, minimise, back), always reserved so the zones never move. */
+    static final int BUTTONS_W = 3 * BUTTON_W;
+    /** Betta's resize grip at the right end. */
+    static final int GRIP_W = 64;
 
-    /** Stock Betta's colours (core colors.xml, the Betta Classic theme): light strip, dark text. */
-    private static final int BG = 0xFFE2E8F0, INK = 0xFF0F172A, MUTED = 0xFF64748B,
-            CLOSE = 0xFFDC2626, BUTTON = 0xFFCBD5E1;
+    /** Stock Betta's colours (core colors.xml, the Betta Classic theme): light strip, dark ink. */
+    private static final int BG = 0xFFE2E8F0, INK = 0xFF0F172A, MUTED = 0xFF64748B, HOVER = 0xFFCBD5E1;
 
     private final String title;
-    private final Runnable onClose;
+    private final Runnable onClose, onMin, onBack;
     private final String minLabel;
-    private final Runnable onMinimize;
 
     /**
-     * @param onClose the red button at the right end; null for none
-     * @param minLabel the round button left of it ("–" for minimise, the
-     *     keyboard sign on Betta's own screen); null for none
+     * @param onClose close; null for none (the slot stays empty)
+     * @param minLabel the middle button's glyph ("–" minimise, the keyboard sign
+     *     on Betta's own screen); null for none
+     * @param onBack back, sent to the app in the window; null for none
      */
     ControlBar(Activity activity, Display display, String title, Runnable onClose,
-               String minLabel, Runnable onMinimize) {
+               String minLabel, Runnable onMin, Runnable onBack) {
         super(activity, display);
         this.title = title;
         this.onClose = onClose;
         this.minLabel = minLabel;
-        this.onMinimize = onMinimize;
+        this.onMin = onMin;
+        this.onBack = onBack;
     }
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        LinearLayout row = new LinearLayout(getContext());
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setBackgroundColor(BG);
+        FrameLayout root = new FrameLayout(getContext());
+        root.setBackgroundColor(BG);
 
-        // Left to right: the name (grab it to move), then the round minimise and red
-        // close buttons near the right end as on stock Betta's window strip, and the
-        // resize grip last (HomeRenderer.startDrag reads these zones by x).
-        TextView grip = zone("\u2922", GRIP_W, 0, MUTED);
-        TextView name = zone(title, 0, 0, MUTED);
-        name.setTextSize(18);
-        row.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
-        if (minLabel != null) {
-            TextView min = zone(minLabel, MIN_W, BUTTON, INK);
-            min.setOnClickListener(v -> onMinimize.run());
-            row.addView(min);
-        } else {
-            row.addView(zone("", MIN_W, 0, INK));
-        }
-        if (onClose != null) {
-            TextView close = zone("\u2715", CLOSE_W, CLOSE, Color.WHITE);
-            close.setOnClickListener(v -> onClose.run());
-            row.addView(close);
-        } else {
-            row.addView(zone("", CLOSE_W, 0, INK));
-        }
-        row.addView(grip);
-        setContentView(row);
+        // The name is centred across the whole strip, as on the system's bar.
+        TextView name = new TextView(getContext());
+        name.setText(title);
+        name.setTextSize(16);
+        name.setTextColor(MUTED);
+        name.setSingleLine(true);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        name.setGravity(Gravity.CENTER);
+        FrameLayout.LayoutParams nameLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        nameLp.leftMargin = BUTTONS_W;
+        nameLp.rightMargin = BUTTONS_W;   // kept symmetric so the name stays centred
+        root.addView(name, nameLp);
+
+        // Left: close, minimise, back.
+        LinearLayout left = new LinearLayout(getContext());
+        left.setOrientation(LinearLayout.HORIZONTAL);
+        left.addView(button("✕", onClose));
+        left.addView(button(minLabel, minLabel != null ? onMin : null));
+        left.addView(button("←", onBack));
+        root.addView(left, new FrameLayout.LayoutParams(BUTTONS_W, ViewGroup.LayoutParams.MATCH_PARENT,
+                Gravity.LEFT));
+
+        // Right end: Betta's resize grip.
+        TextView grip = new TextView(getContext());
+        grip.setText("⤢");
+        grip.setTextSize(20);
+        grip.setTextColor(MUTED);
+        grip.setGravity(Gravity.CENTER);
+        root.addView(grip, new FrameLayout.LayoutParams(GRIP_W, ViewGroup.LayoutParams.MATCH_PARENT,
+                Gravity.RIGHT));
+        setContentView(root);
     }
 
-    /** A zone of the strip; {@code circle} != 0 draws a round button of that colour behind the text. */
-    private TextView zone(String text, int widthPx, int circle, int ink) {
+    /** A borderless button in one slot; with no action the slot is left empty. */
+    private TextView button(String glyph, Runnable action) {
         TextView t = new TextView(getContext());
-        t.setText(text);
-        t.setTextSize(circle != 0 ? 18 : 24);
-        t.setTextColor(ink);
+        t.setLayoutParams(new LinearLayout.LayoutParams(BUTTON_W, ViewGroup.LayoutParams.MATCH_PARENT));
+        if (glyph == null || action == null) return t;
+        t.setText(glyph);
+        t.setTextSize(18);
+        t.setTextColor(INK);
         t.setGravity(Gravity.CENTER);
-        if (circle != 0) {
-            android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
-            d.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-            d.setColor(circle);
-            // A 40 px circle centred in the zone.
-            int inset = (Math.min(widthPx, H) - 40) / 2;
-            t.setBackground(new android.graphics.drawable.InsetDrawable(d,
-                    (widthPx - 40) / 2, inset, (widthPx - 40) / 2, inset));
-        }
-        if (widthPx > 0) t.setLayoutParams(new LinearLayout.LayoutParams(widthPx, ViewGroup.LayoutParams.MATCH_PARENT));
+        // A round highlight behind the glyph while pressed (the system's buttons are
+        // borderless until touched).
+        GradientDrawable d = new GradientDrawable();
+        d.setShape(GradientDrawable.OVAL);
+        d.setColor(HOVER);
+        int inset = (BUTTON_W - 32) / 2, insetV = (H - 32) / 2;
+        android.graphics.drawable.StateListDrawable bg = new android.graphics.drawable.StateListDrawable();
+        bg.addState(new int[] {android.R.attr.state_pressed},
+                new InsetDrawable(d, inset, insetV, inset, insetV));
+        t.setBackground(bg);
+        t.setClickable(true);
+        t.setOnClickListener(v -> action.run());
         return t;
     }
 
