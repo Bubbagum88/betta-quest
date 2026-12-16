@@ -68,6 +68,12 @@ The native ones are logged once as `switches:`.
   `wait` is pacing, `acquire` is waiting for a swapchain image (a GPU or
   compositor stall shows there), `work` is `xrBeginFrame` to the end of
   `xrEndFrame`.
+- Native, right after it: `prof gpu: room, panels, overlay` as average/worst GPU
+  ms per pass (EXT_disjoint_timer_query, read 4 frames late so nothing stalls;
+  `(disjoint)` means the GPU clock changed that second, `n/a` that the driver has
+  no timer queries), then `redraws N (per frame) M Mpx`: how many panel copies
+  ran and the pixels they wrote. The CPU `prof` numbers only time queueing the
+  calls; these say which pass a GPU regression is in.
 - Java: `prof java`: the texture latch and the whole `nativeFrame`.
 - Monado's own stats: `/dev/q1track/frametimes` (present fps, app and
   compositor CPU/GPU ms), also shown in the controller test panel.
