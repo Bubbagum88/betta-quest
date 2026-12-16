@@ -40,10 +40,17 @@ finds them.
   maths, so every stream step survives a round trip (tested).
 - **Mic sleep rule not ported:** Lineage has no VR power manager. Power state
   3's meaning wasn't read, so only the user's switch mutes the mic for now.
-- **Do not disturb is Meta's flag, not Android's.** As on stock, it is a
-  setting of its own. Betta's toast rules (`feature-notifications`) still
-  read Android's interruption filter. Switching them over is that UI
-  stream's change.
+- **Do not disturb is mirrored into Android's (ours).** On stock it is a
+  setting of its own. Betta keeps `do_not_disturb` and Android's
+  interruption filter in step both ways: on sets Android's priority-only
+  mode, off sets "all", and Android's own switch (or any app) changing the
+  filter sets `do_not_disturb` (turning it off clears the immersive key, as
+  stock's off rule does). A stricter Android mode (alarms only, total
+  silence) counts as on and is left alone. At start the stored switch wins.
+  So Android's apps and Betta's toast rules (`feature-notifications` reads
+  Android's filter) follow the quick-settings switch with no UI change.
+  Setting Android's filter needs do-not-disturb access; without it Betta
+  logs once and only follows Android.
 - **Left out:** brightness (waits for stream 8's display service), night
   shift, Guardian, reset view, display mode, captions, direct touch, face
   and eye tracking, fitness, Link, assistant. Those belong to the runtime,
@@ -61,9 +68,17 @@ cd E:\Projects\quest1-root-project\tools\platform-tools
 .\adb shell "su -c 'am broadcast -a io.github.bubbagum88.betta.action.PREFS --es cmd set --es key mic_muted --es value true'"
 .\adb shell "su -c 'am broadcast -a io.github.bubbagum88.betta.action.PREFS --es cmd set --es key mic_muted --es value false'"
 .\adb shell "su -c 'am broadcast -a io.github.bubbagum88.betta.action.QS_DUMP'"
-.\adb logcat -d -s BettaQs
+.\adb shell cmd notification allow_dnd io.github.bubbagum88.betta
+.\adb shell "su -c 'am broadcast -a io.github.bubbagum88.betta.action.PREFS --es cmd set --es key do_not_disturb --es value true'"
+.\adb shell settings get global zen_mode
+.\adb shell cmd notification set_dnd off
+.\adb shell "su -c 'am broadcast -a io.github.bubbagum88.betta.action.PREFS --es cmd get --es key do_not_disturb'"
+.\adb logcat -d -s BettaQs BettaPrefs
 ```
 
 It passes when the log shows `started: declared 4 keys`, the dump line with
 volume as `n/255` and the stream numbers, then `microphone muted (Android
-reports true)` and `microphone on (Android reports false)`.
+reports true)` and `microphone on (Android reports false)`. For do not
+disturb: `Android do not disturb on (filter 1 -> 2)`, `zen_mode` printing 1,
+then after `set_dnd off` the line `do_not_disturb false from Android's filter
+1` and the get returning false.

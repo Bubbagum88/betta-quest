@@ -60,4 +60,25 @@ public class QuickSettingsRulesTest {
             assertEquals("false", o.getString("default"));
         }
     }
+
+    // Android's NotificationManager values: UNKNOWN 0, ALL 1, PRIORITY 2, NONE 3, ALARMS 4.
+    @Test public void dndMirrorsAndroidFilter() {
+        assertEquals(2, QuickSettingsRules.androidFilterFor(true));
+        assertEquals(1, QuickSettingsRules.androidFilterFor(false));
+        assertEquals(Boolean.FALSE, QuickSettingsRules.doNotDisturbFrom(1));
+        assertEquals(Boolean.TRUE, QuickSettingsRules.doNotDisturbFrom(2));
+        assertEquals(Boolean.TRUE, QuickSettingsRules.doNotDisturbFrom(3));
+        assertEquals(Boolean.TRUE, QuickSettingsRules.doNotDisturbFrom(4));
+        assertEquals(null, QuickSettingsRules.doNotDisturbFrom(0));
+    }
+
+    // A stricter Android mode already means on; matching states need no write (no loop).
+    @Test public void androidChangedOnlyWhenItDisagrees() {
+        assertTrue(QuickSettingsRules.androidNeedsChange(true, 1));
+        assertTrue(QuickSettingsRules.androidNeedsChange(false, 2));
+        assertFalse(QuickSettingsRules.androidNeedsChange(true, 3));
+        assertFalse(QuickSettingsRules.androidNeedsChange(true, 2));
+        assertFalse(QuickSettingsRules.androidNeedsChange(false, 1));
+        assertTrue(QuickSettingsRules.androidNeedsChange(false, 0));
+    }
 }
