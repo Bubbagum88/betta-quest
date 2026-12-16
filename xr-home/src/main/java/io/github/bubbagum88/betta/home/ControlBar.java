@@ -37,8 +37,11 @@ final class ControlBar extends Presentation {
     /** Betta's resize grip at the right end. */
     static final int GRIP_W = 64;
 
-    /** Stock Betta's colours (core colors.xml, the Betta Classic theme): light strip, dark ink. */
-    private static final int BG = 0xFFE2E8F0, INK = 0xFF0F172A, MUTED = 0xFF64748B, HOVER = 0xFFCBD5E1;
+    /**
+     * Stock shell colours (docs/STYLE-VALUES.md, v50 SystemUX colours): panel gray 80 strip,
+     * gray 10 glyphs, secondary white 60 % for the name, raised gray 70 behind a pressed button.
+     */
+    private static final int BG = 0xFF2D2D2D, INK = 0xFFF0F0F0, MUTED = 0x99FFFFFF, HOVER = 0xFF3B3B3B;
 
     private final String title;
     private final Runnable onClose, onMin, onBack;

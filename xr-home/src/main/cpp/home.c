@@ -70,6 +70,7 @@ typedef struct {
     float widthM, heightM;   // size in metres
     bool drawn;              // the chain holds a released image of the current size
     bool hidden;             // minimised: not drawn, not hit
+    float rTop, rBottom;     // corner radius in image pixels, top and bottom edges (0: square)
     float curU, curV, curOn; // the cursor as last drawn
 } Panel;
 
@@ -253,7 +254,7 @@ static const char *kPanelFs =
     "uniform mat4 stMatrix;\n"
     "uniform vec3 cursor;\n"  // u, v (top-left origin), visible
     "uniform vec2 size;\n"    // the panel in pixels
-    "uniform float radius;\n" // corner radius in pixels
+    "uniform vec2 radii;\n"   // corner radius in pixels: top edge, bottom edge
     "in vec2 uv; out vec4 o;\n"
     "void main(){\n"
     "  vec2 t = (stMatrix * vec4(uv, 0.0, 1.0)).xy;\n"
@@ -261,9 +262,10 @@ static const char *kPanelFs =
     "  vec2 d = (vec2(uv.x, 1.0 - uv.y) - cursor.xy) * size;\n"
     "  float r = length(d);\n"
     "  if (cursor.z > 0.5 && r < 9.0) c = (r < 6.0) ? vec4(1.0) : vec4(0.1, 0.4, 1.0, 1.0);\n"
+    "  float radius = uv.y > 0.5 ? radii.x : radii.y;\n"  // uv.y = 1 is the image's top
     "  vec2 q = abs(uv * size - size * 0.5) - (size * 0.5 - vec2(radius));\n"
     "  float dist = length(max(q, 0.0)) - radius;\n"
-    "  float a = clamp(0.5 - dist, 0.0, 1.0);\n"
+    "  float a = radius > 0.0 ? clamp(0.5 - dist, 0.0, 1.0) : 1.0;\n"
     "  o = vec4(c.rgb * a, a);\n"
     "}\n";
 
@@ -787,6 +789,7 @@ static int panel_add(Home *h, uint32_t wPx, uint32_t hPx, float widthM, XrVector
         p->pose.orientation = (XrQuaternionf){0, sinf(yaw / 2), 0, cosf(yaw / 2)};
         p->used = true;
         p->drawn = false;
+        p->rTop = p->rBottom = 20.0f;   // stock's "all 20" until the panel says otherwise
         LOGI("panel %d: %ux%u px, %.2f m wide", i, wPx, hPx, widthM);
         return i;
     }
@@ -857,7 +860,7 @@ static void drag_update(Home *h, XrVector3f hit) {
     w->heightM = w->widthM * (float)w->chain.height / (float)w->chain.width;
     b->widthM = w->widthM;
     b->heightM = b->widthM * (float)b->chain.height / (float)b->chain.width;
-    float by = h->drag.y - w->heightM / 2.0f - b->heightM / 2.0f - 0.02f;
+    float by = h->drag.y - w->heightM / 2.0f - b->heightM / 2.0f;   // joined, as HomeRenderer.placeBar
     panel_place(h, w, h->drag.yaw, h->drag.dist, h->drag.y);
     panel_place(h, b, h->drag.yaw, h->drag.dist, by);
 }
@@ -1258,10 +1261,11 @@ static void frame(Home *h, const float *stMatrices) {
             glUniform2f(glGetUniformLocation(h->panelProgram, "size"), (float)p->chain.width,
                         (float)p->chain.height);
             {
-                // Corner radius: v50's panel corner, 12 dp on a 552 dp panel (docs/STYLE-VALUES.md),
-                // scaled to the width; at most half the height (a strip is a pill).
-                float rw = 12.0f / 552.0f * (float)p->chain.width, rh = 0.5f * (float)p->chain.height;
-                glUniform1f(glGetUniformLocation(h->panelProgram, "radius"), rw < rh ? rw : rh);
+                // Per-edge corners as stock sends them (spec 17 capture: window top 20, its bar
+                // bottom 20, others all 20), at most half the height.
+                float lim = 0.5f * (float)p->chain.height;
+                glUniform2f(glGetUniformLocation(h->panelProgram, "radii"),
+                            p->rTop < lim ? p->rTop : lim, p->rBottom < lim ? p->rBottom : lim);
             }
             glUniform3f(glGetUniformLocation(h->panelProgram, "cursor"), h->u, h->v,
                         h->hitPanel == i ? 1.0f : 0.0f);
@@ -1408,6 +1412,17 @@ JNIEXPORT void JNICALL JNI(nativeSetPanelPose)(JNIEnv *env, jclass cls, jlong ha
     if (!h->stage) y -= 1.6f;
     p->pose.position = (XrVector3f){x, y, z};
     p->pose.orientation = (XrQuaternionf){0, sinf(yaw / 2), 0, cosf(yaw / 2)};
+}
+
+// Corner radii in image pixels for the top and bottom edges (render thread); 0 is square.
+JNIEXPORT void JNICALL JNI(nativeSetPanelCorners)(JNIEnv *env, jclass cls, jlong handle, jint index,
+                                                  jfloat top, jfloat bottom) {
+    (void)env; (void)cls;
+    Home *h = (Home *)(intptr_t)handle;
+    if (index < 0 || index >= MAX_PANELS || !h->panels[index].used) return;
+    h->panels[index].rTop = top;
+    h->panels[index].rBottom = bottom;
+    h->panels[index].drawn = false;
 }
 
 // Hides or shows a panel (render thread): a hidden panel is not drawn, submitted or hit.

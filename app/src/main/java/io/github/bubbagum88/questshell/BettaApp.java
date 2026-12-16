@@ -4,6 +4,7 @@ import android.app.Application;
 
 import io.github.bubbagum88.questshell.core.AppLock;
 import io.github.bubbagum88.questshell.service.alerts.AlertService;
+import io.github.bubbagum88.questshell.service.settingsstore.SettingsStoreService;
 
 public final class BettaApp extends Application {
     @Override
@@ -14,6 +15,7 @@ public final class BettaApp extends Application {
         // the flat screen may get a process of its own).
         if (getPackageName().equals(Application.getProcessName())) {
             AlertService.start(this);
+            SettingsStoreService.start(this);
         }
     }
 }

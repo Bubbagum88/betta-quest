@@ -65,4 +65,5 @@ dependencies {
     implementation project(':feature-contextmenu')
     // System services (headless backends, docs/MODULES.md):
     implementation project(':service-alerts')
+    implementation project(':service-settingsstore')
 }

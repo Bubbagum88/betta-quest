@@ -81,6 +81,12 @@ from `BettaApp` in the main process. See [SERVICE-ALERTS.md](SERVICE-ALERTS.md).
 `service-*` modules use only `core`; UI modules adopt their contracts in
 `core.services`, never the service module itself.
 
+## service-settingsstore (system services, stream 5)
+Headless: Betta's settings store with stock's preferences-service rules
+(declared typed keys, defaults, scopes, write rules, reset, listeners), published
+as `core.services.Preferences`. Started from `BettaApp` in the main process. See
+[SERVICE-SETTINGSSTORE.md](SERVICE-SETTINGSSTORE.md).
+
 ## feature-dialogs, feature-destination, feature-contextmenu
 System-dialog host (spec 18), pause/prelaunch screen (spec 19), floating app
 menu (spec 23). Partial: see the parity table.
