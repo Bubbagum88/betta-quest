@@ -1,0 +1,14 @@
+plugins { id 'com.android.library' }
+
+// System keyboard backend (stream 5, spec 30): Betta's Android input method. It draws
+// nothing; it asks a core.services.Keyboard sink to open a keyboard and types what that
+// keyboard submits, with stock's rules. docs/SERVICE-IME.md.
+android {
+    namespace 'io.github.bubbagum88.questshell.service.ime'
+    compileSdk 34
+    defaultConfig { minSdk 29 }
+}
+dependencies {
+    implementation project(':core')
+    testImplementation 'junit:junit:4.13.2'
+}

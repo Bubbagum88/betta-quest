@@ -94,6 +94,13 @@ applied to Android's microphone, and media volume uses stock's 0-255 scale. It i
 published as `core.services.QuickSettings` and started after the store. See
 [SERVICE-QUICKSETTINGS.md](SERVICE-QUICKSETTINGS.md).
 
+## service-ime (system services, stream 5)
+Betta's Android input method (spec 30). It draws nothing: it asks a
+`core.services.Keyboard` sink (Home's keyboard panel) to open a keyboard, and
+types what that keyboard submits, with stock's backspace, action-key and next
+rules. Declared in its manifest; Android binds it once it is enabled and chosen.
+See [SERVICE-IME.md](SERVICE-IME.md).
+
 ## feature-dialogs, feature-destination, feature-contextmenu
 System-dialog host (spec 18), pause/prelaunch screen (spec 19), floating app
 menu (spec 23). Partial: see the parity table.
