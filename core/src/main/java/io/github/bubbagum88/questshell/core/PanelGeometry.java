@@ -14,6 +14,17 @@ public final class PanelGeometry {
 
     private PanelGeometry() {}
 
+    /** Supersample factor from a property value: 1 to 3, anything else is 1. */
+    public static int ssFromProperty(String value) {
+        if (value == null) return 1;
+        try {
+            int v = Integer.parseInt(value.trim());
+            return v < 1 ? 1 : Math.min(v, 3);
+        } catch (NumberFormatException e) {
+            return 1;
+        }
+    }
+
     /** The value of ro.ovr.displaydensity, or the default when it is missing or not a positive integer. */
     public static int ppdFromProperty(String value) {
         if (value == null) return DEFAULT_PPD;
