@@ -1014,6 +1014,95 @@ static int prop_int(const char *name, int def) {
     return end == v ? def : (int)n;
 }
 
+// GPU time per pass (EXT_disjoint_timer_query), so a capture shows which pass a
+// GPU regression is in: the CPU "prof" times above only say how long the calls
+// took to queue. Queries are read GQ_RING frames later, so nothing waits on the
+// GPU. Also counts panel redraws and the pixels they wrote. One "prof gpu" line
+// per "prof" line; "gpu n/a" when the driver has no timer queries.
+#ifndef GL_TIME_ELAPSED_EXT
+#define GL_TIME_ELAPSED_EXT 0x88BF
+#endif
+#ifndef GL_GPU_DISJOINT_EXT
+#define GL_GPU_DISJOINT_EXT 0x8FBB
+#endif
+enum { G_ROOM, G_PANELS, G_OVERLAY, G_COUNT };
+static const char *const gq_names[G_COUNT] = {"room", "panels", "overlay"};
+#define GQ_RING 4
+static struct {
+    int state;                         // 0 not checked, 1 available, -1 none
+    GLuint q[GQ_RING][G_COUNT];
+    bool pending[GQ_RING][G_COUNT];
+    int slot;
+    double sum[G_COUNT], max[G_COUNT];
+    int samples[G_COUNT];
+    int redraws;                       // panel copies since the last line
+    double mpx;                        // megapixels those copies wrote
+} gq;
+
+static void gq_init(void) {
+    const char *ext = (const char *)glGetString(GL_EXTENSIONS);
+    if (!ext || !strstr(ext, "GL_EXT_disjoint_timer_query")) { gq.state = -1; return; }
+    glGenQueries(GQ_RING * G_COUNT, &gq.q[0][0]);
+    gq.state = 1;
+}
+
+// Collects this slot's result from GQ_RING frames ago, if the GPU has it.
+static void gq_collect(int k) {
+    if (!gq.pending[gq.slot][k]) return;
+    GLuint avail = 0;
+    glGetQueryObjectuiv(gq.q[gq.slot][k], GL_QUERY_RESULT_AVAILABLE, &avail);
+    if (!avail) return;   // still running: drop it rather than stall
+    GLuint ns = 0;
+    glGetQueryObjectuiv(gq.q[gq.slot][k], GL_QUERY_RESULT, &ns);
+    gq.pending[gq.slot][k] = false;
+    double ms = ns / 1e6;
+    gq.sum[k] += ms;
+    if (ms > gq.max[k]) gq.max[k] = ms;
+    gq.samples[k]++;
+}
+
+static void gq_begin(int k) {
+    if (gq.state == 0) gq_init();
+    if (gq.state < 0) return;
+    gq_collect(k);
+    gq.pending[gq.slot][k] = false;
+    glBeginQuery(GL_TIME_ELAPSED_EXT, gq.q[gq.slot][k]);
+}
+
+static void gq_end(int k) {
+    if (gq.state < 0) return;
+    glEndQuery(GL_TIME_ELAPSED_EXT);
+    gq.pending[gq.slot][k] = true;
+}
+
+static void gq_frame_done(void) {
+    if (gq.state > 0) gq.slot = (gq.slot + 1) % GQ_RING;
+}
+
+static void gq_log(int frames) {
+    char line[256];
+    int n = snprintf(line, sizeof line, "prof gpu:");
+    if (gq.state < 0) {
+        n += snprintf(line + n, sizeof line - (size_t)n, " n/a");
+    } else {
+        GLint disjoint = 0;
+        glGetIntegerv(GL_GPU_DISJOINT_EXT, &disjoint);   // clocks changed: this second's numbers are suspect
+        for (int k = 0; k < G_COUNT && n < (int)sizeof line; k++)
+            n += snprintf(line + n, sizeof line - (size_t)n, " %s %.2f/%.2f", gq_names[k],
+                          gq.samples[k] ? gq.sum[k] / gq.samples[k] : 0.0, gq.max[k]);
+        if (disjoint && n < (int)sizeof line) n += snprintf(line + n, sizeof line - (size_t)n, " (disjoint)");
+    }
+    if (n < (int)sizeof line)
+        snprintf(line + n, sizeof line - (size_t)n, " | redraws %d (%.1f/frame) %.1f Mpx",
+                 gq.redraws, frames ? (double)gq.redraws / frames : 0.0, gq.mpx);
+    LOGI("%s (avg/max ms)", line);
+    memset(gq.sum, 0, sizeof gq.sum);
+    memset(gq.max, 0, sizeof gq.max);
+    memset(gq.samples, 0, sizeof gq.samples);
+    gq.redraws = 0;
+    gq.mpx = 0;
+}
+
 static double now_ms(void) {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
@@ -1035,6 +1124,7 @@ static void prof_frame_done(double now) {
         n += snprintf(line + n, sizeof line - (size_t)n, " %s %.1f/%.1f", prof_names[i],
                       prof.sum[i] / prof.frames, prof.max[i]);
     LOGI("%s (avg/max ms)", line);
+    gq_log(prof.frames);
     memset(&prof, 0, sizeof prof);
     prof.since = now;
 }
@@ -1250,6 +1340,7 @@ static void frame(Home *h, const float *stMatrices) {
         xrLocateViews(h->session, &vli, &vs, 2, &nv, views);
         tRoom = now_ms();
         prof_add(P_LOCATE, tRoom - tRender);
+        gq_begin(G_ROOM);
 
         Vertex lines[700];   // grid 84, boundary up to 256, lasers 4, controllers 108
         int roomCount = 0;
@@ -1306,8 +1397,10 @@ static void frame(Home *h, const float *stMatrices) {
         proj.views = pv;
         if (!h->overlaySession) layers[layerCount++] = (const XrCompositionLayerBaseHeader *)&proj;
 
+        gq_end(G_ROOM);
         tPanels = now_ms();
         prof_add(P_ROOM, tPanels - tRoom);
+        gq_begin(G_PANELS);
         // The panels: copy each surface into its quad layer's image and
         // draw the cursor on the one the pointer is on.
         glUseProgram(h->panelProgram);
@@ -1324,6 +1417,8 @@ static void frame(Home *h, const float *stMatrices) {
             if (redraw) {
             p->drawn = true;
             p->curOn = on; p->curU = h->u; p->curV = h->v;
+            gq.redraws++;
+            gq.mpx += (double)p->chain.width * p->chain.height / 1e6;
             acquire(&p->chain);
             glBindTexture(GL_TEXTURE_EXTERNAL_OES, p->texture);
             glUniformMatrix4fv(glGetUniformLocation(h->panelProgram, "stMatrix"), 1, GL_FALSE,
@@ -1356,8 +1451,10 @@ static void frame(Home *h, const float *stMatrices) {
             layers[layerCount++] = (const XrCompositionLayerBaseHeader *)q;
         }
 
+        gq_end(G_PANELS);
         tOverlay = now_ms();
         prof_add(P_PANELS, tOverlay - tPanels);
+        gq_begin(G_OVERLAY);
         // Lasers and controllers go in a second projection layer after the
         // panels, so a panel never hides them. Transparent where nothing is drawn.
         if (useOverlay && lineCount > roomCount) {
@@ -1394,6 +1491,7 @@ static void frame(Home *h, const float *stMatrices) {
         }
     }
 
+    if (fs.shouldRender) gq_end(G_OVERLAY);
     double tEnd = now_ms();
     if (fs.shouldRender) prof_add(P_OVERLAY, tEnd - tOverlay);
     XrFrameEndInfo fei = {XR_TYPE_FRAME_END_INFO};
@@ -1405,6 +1503,7 @@ static void frame(Home *h, const float *stMatrices) {
     double tDone = now_ms();
     prof_add(P_END, tDone - tEnd);
     prof_add(P_WORK, tDone - tBegin);  // everything between xrBeginFrame and the end of xrEndFrame
+    gq_frame_done();
     prof_frame_done(tDone);
 }
 
