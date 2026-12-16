@@ -32,6 +32,8 @@ final class StorageSection implements SettingsSection {
                 + Formatter.formatShortFileSize(context, total)
                 + " (" + SettingsText.percentOf(free, total) + "% free)"));
 
+        box.addView(cacheButton(context, box));
+
         // Per-app sizes take a query each: count them off the main thread.
         android.widget.TextView list = Ui.text(context, "Counting app sizes...");
         box.addView(list);
@@ -41,6 +43,34 @@ final class StorageSection implements SettingsSection {
             list.post(() -> list.setText(text));
         }, "storage").start();
         return box;
+    }
+
+    /** "Clear all app caches": one tap to ask, one to confirm, then reports the space freed. */
+    private static View cacheButton(Context context, LinearLayout box) {
+        android.widget.Button button = new android.widget.Button(context);
+        button.setText("Clear all app caches");
+        button.setOnClickListener(v -> {
+            button.setText("Tap again to clear every app's cache");
+            button.setOnClickListener(w -> {
+                button.setEnabled(false);
+                button.setText("Clearing...");
+                Context app = context.getApplicationContext();
+                long before = freeNow();
+                new Thread(() -> {
+                    String answer = io.github.bubbagum88.questshell.core.Helper.request(app, "storage trim");
+                    long freed = SettingsText.freedBytes(before, freeNow());
+                    String msg = answer != null && answer.startsWith("ok")
+                            ? "Freed " + Formatter.formatShortFileSize(app, freed)
+                            : "Could not clear caches: " + answer;
+                    button.post(() -> { button.setText(msg); button.setEnabled(true); });
+                }, "trim").start();
+            });
+        });
+        return button;
+    }
+
+    private static long freeNow() {
+        return new StatFs(Environment.getDataDirectory().getPath()).getAvailableBytes();
     }
 
     private static String biggestApps(Context context) {

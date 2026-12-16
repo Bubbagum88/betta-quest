@@ -48,6 +48,7 @@ import java.nio.charset.StandardCharsets;
  * adbwifi on|off                      adb over Wi-Fi: persist.adb.tcp.port and service.adb.tcp.port 5555 or empty, then restart adbd
  * get adbwifi                           "on|off IP PORT" (IP is - when there is no Wi-Fi address)
  * app stop|clear|uninstall PKG          force stop, clear data, uninstall; never a system or Betta package (core's AppCommands)
+ * storage trim                        free every app's cache (pm trim-caches)
  * perm grant|revoke PKG PERMISSION      a runtime permission from AppCommands' list
  * timezone ID                          the time zone, an id from core's TimeZones list (cmd alarm set-timezone)
  * get timezone                          the saved zone id (persist.sys.timezone), or "-"
@@ -281,6 +282,13 @@ public final class RootHelper {
                 String text = new String(readAll(p), StandardCharsets.UTF_8).trim();
                 boolean failed = p.waitFor() != 0 || text.contains("Failure") || text.contains("Exception");
                 return (failed ? "err " : "ok ") + text;
+            }
+            case "storage": {
+                // Fixed command: ask the package manager to free cache space. No free text.
+                if (a.length != 2 || !a[1].equals("trim")) return "err bad storage";
+                Process p = new ProcessBuilder("pm", "trim-caches", "9000000000000").redirectErrorStream(true).start();
+                String text = new String(readAll(p), StandardCharsets.UTF_8).trim();
+                return (p.waitFor() == 0 && !text.contains("Exception") ? "ok " : "err ") + text;
             }
             case "perm": {
                 if (a.length != 4 || !(a[1].equals("grant") || a[1].equals("revoke"))) return "err bad perm";
