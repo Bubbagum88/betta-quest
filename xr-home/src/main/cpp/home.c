@@ -17,6 +17,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/system_properties.h>
 #include <time.h>
 #include <unistd.h>
 #include <android/log.h>
@@ -409,6 +410,8 @@ static void hands_setup(Home *h);
 // the main session is 0 and a higher value draws over it.
 #define OVERLAY_Z_ORDER 1000
 
+static int prop_int(const char *name, int def);
+
 static Home *home_create(JNIEnv *env, jobject activity, bool overlay) {
     Home *h = calloc(1, sizeof *h);
     if (!h) return NULL;
@@ -480,7 +483,19 @@ static Home *home_create(JNIEnv *env, jobject activity, bool overlay) {
     CHECK(glReq(h->instance, h->system, &req));  // required before xrCreateSession
 
     if (!gl_setup(h)) goto fail;
-    h->env = env_create();
+    // A/B switches for finding what costs GPU time (setprop, restart Home):
+    //   persist.betta.home.env 0         no dome, the plain grid
+    //   persist.betta.home.overlay 0     lasers and controllers back in the room layer
+    //   persist.betta.home.eyescale N    room and overlay images at N percent (25 to 100)
+    //   persist.betta.home.overlayscale N  overlay image at N percent of that (25 to 100)
+    int envOn = prop_int("persist.betta.home.env", 1);
+    int overlayOn = prop_int("persist.betta.home.overlay", 1);
+    int eyeScale = prop_int("persist.betta.home.eyescale", 100);
+    int overlayScale = prop_int("persist.betta.home.overlayscale", 100);
+    if (eyeScale < 25) eyeScale = 25; else if (eyeScale > 100) eyeScale = 100;
+    if (overlayScale < 25) overlayScale = 25; else if (overlayScale > 100) overlayScale = 100;
+    LOGI("switches: env %d overlay %d eyescale %d overlayscale %d", envOn, overlayOn, eyeScale, overlayScale);
+    h->env = envOn ? env_create() : NULL;
     if (!h->env) LOGE("no environment; drawing the plain grid");
 
     XrGraphicsBindingOpenGLESAndroidKHR gb = {XR_TYPE_GRAPHICS_BINDING_OPENGL_ES_ANDROID_KHR};
@@ -528,12 +543,13 @@ static Home *home_create(JNIEnv *env, jobject activity, bool overlay) {
     h->format = pick_format(h);
     h->hitPanel = -1;
     for (uint32_t i = 0; i < h->viewCount; i++)
-        if (!chain_create(h, &h->eye[i], h->configViews[i].recommendedImageRectWidth,
-                          h->configViews[i].recommendedImageRectHeight, h->format))
+        if (!chain_create(h, &h->eye[i], h->configViews[i].recommendedImageRectWidth * (uint32_t)eyeScale / 100,
+                          h->configViews[i].recommendedImageRectHeight * (uint32_t)eyeScale / 100, h->format))
             goto fail;
-    for (uint32_t i = 0; i < h->viewCount; i++)
-        if (!chain_create(h, &h->overlay[i], h->configViews[i].recommendedImageRectWidth,
-                          h->configViews[i].recommendedImageRectHeight, h->format))
+    for (uint32_t i = 0; i < h->viewCount && overlayOn; i++)
+        if (!chain_create(h, &h->overlay[i],
+                          h->eye[i].width * (uint32_t)overlayScale / 100,
+                          h->eye[i].height * (uint32_t)overlayScale / 100, h->format))
             LOGE("overlay chain %u failed: lasers draw with the room", i);
     LOGI("ready: %u views %ux%u, format 0x%llx", h->viewCount, h->eye[0].width,
          h->eye[0].height, (long long)h->format);
@@ -896,6 +912,16 @@ static const char *const prof_names[P_COUNT] = {"wait", "input", "locate", "room
                                                 "overlay", "end", "acquire", "work"};
 static struct { double sum[P_COUNT], max[P_COUNT]; int frames; double since; } prof;
 
+// An integer system property, or def when it is unset or not a number. For the
+// A/B switches below: adb shell setprop persist.betta.home.X N, then restart Home.
+static int prop_int(const char *name, int def) {
+    char v[PROP_VALUE_MAX] = "";
+    if (__system_property_get(name, v) <= 0) return def;
+    char *end;
+    long n = strtol(v, &end, 10);
+    return end == v ? def : (int)n;
+}
+
 static double now_ms(void) {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
@@ -1221,6 +1247,8 @@ static void frame(Home *h, const float *stMatrices) {
                 release(&h->overlay[i]);
                 opv[i] = pv[i];
                 opv[i].subImage.swapchain = h->overlay[i].handle;
+                opv[i].subImage.imageRect.extent.width = (int32_t)h->overlay[i].width;
+                opv[i].subImage.imageRect.extent.height = (int32_t)h->overlay[i].height;
             }
             glDisable(GL_BLEND);
             oproj.layerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT;
