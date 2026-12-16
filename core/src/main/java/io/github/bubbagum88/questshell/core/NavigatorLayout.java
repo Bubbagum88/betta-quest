@@ -180,6 +180,14 @@ final class NavigatorLayout implements ShellLayout {
         mp.topMargin = pad / 2;
         root.addView(middle, mp);
 
+        // A small grab handle above the bottom bar (Q3): one flat rounded bar.
+        View handle = new View(ui);
+        handle.setBackground(shape(theme.textMuted, 3 * dp));
+        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(Math.round(56 * dp), Math.round(5 * dp));
+        hp.gravity = Gravity.CENTER_HORIZONTAL;
+        hp.topMargin = pad;
+        root.addView(handle, hp);
+
         if (bar != null) {
             FrameLayout pill = new FrameLayout(ui);
             pill.setBackground(shape(theme.dockBg, theme.radiusPill * dp));
@@ -188,7 +196,7 @@ final class NavigatorLayout implements ShellLayout {
             LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             pp.gravity = Gravity.CENTER_HORIZONTAL;
-            pp.topMargin = pad;
+            pp.topMargin = pad / 2;
             root.addView(pill, pp);
         }
         ThemeApply.apply(root, theme);
