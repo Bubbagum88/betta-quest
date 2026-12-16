@@ -14,7 +14,7 @@ spec it follows. Behaviour only; no Meta code. Companion docs: [APP-COMPAT.md](A
 | Native loop | `xr-home/src/main/cpp/home.c` | OpenXR session, input, panel quads, drag maths, swapchains |
 | Panel geometry | `core/.../PanelGeometry.java` (tested) | Pixel, degree and metre arithmetic from spec 47 |
 | Betta's screen | `PanelPresentation`, `HomeContent` | The shell UI (dock, Library, Settings) drawn on a virtual display |
-| Control bar | `ControlBar.java` | The strip under an app window: close, name, minimise, resize grip (spec 20) |
+| Control bar | `ControlBar.java` | The strip under a window, in the system bar's order: close, minimise, back, centred name, resize grip (spec 20) |
 | Keyboard | `Keyboard.java` | Home's own on-screen keyboard (specs 30, 38) |
 | Launch links | `ShellLaunchReceiver`, `ShellLinks`, `core/LaunchTarget` | The shell launch broadcast to Home's router (specs 29, 46) |
 | Resolver | `DisplayResolverService` | Answers the framework's "which display for this activity" (spec 55) |
@@ -52,9 +52,12 @@ A window's place, size and limits are saved per component (`betta_home_windows` 
 
 ## The control bar and dragging (spec 20)
 
-The bar is its own panel under the window, same yaw and width. Zones by x position: close (left 96 px), the name
-(move), minimise, grip (right 96 px, resize). Close and minimise are touches sent to the bar's view; move and
-resize start a **native drag**: while it is active the pointer is captured by the bar plane and the window and bar
+The bar is its own panel under the window, same yaw and width, 48 px tall. Its layout follows the v50 system's
+control bar (SystemUX's layout resource): borderless buttons at the left, close, minimise, back, then the window's
+name centred across the strip. The system also has pin, cast and a "more" menu (not built yet) and resizes from
+corner handles; Betta has a resize grip at the right end instead. Back sends the Back key to the app on its window's
+display (spec 20 makes back an action the window handles). Zones by x position: the three button slots (left 144 px)
+are touches sent to the bar's view; the grip (right 64 px) resizes; anything else moves. Move and resize start a **native drag**: while it is active the pointer is captured by the bar plane and the window and bar
 are placed from the pose read in the same frame, so a fast hand stays attached. A drag ends on release; the new place is saved,
 and a resize makes a new swapchain, resizes the surface buffer and the virtual display.
 
