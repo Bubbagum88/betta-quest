@@ -18,11 +18,22 @@ stock item is done with an Android setting, a root-helper command, or a Betta pr
 | `core` | Pure-Java allowlists and parsers: `AndroidSettings`, `SystemProps`, `Locales`, `TimeZones`, `AppCommands`, and `Helper` (the client that talks to the root helper) |
 | `xr-home` | `RootHelper`, the process that runs the fixed commands as root |
 
-## Pages and sections
+## Categories and sections
 
-`SettingsPages` defines the pages (`HOME`) and an index of entries for search. A section is a
+Settings is laid out like the v50 stock panel (quest1-DECOMP spec 59 section 5, read from the
+decompiled panel): the first page is a search bar over a grid of category tiles (System, Wi-Fi,
+Guardian, Personalization, Storage, Apps, Notifications, Devices, Privacy). A tile opens its
+category: a side nav lists its sections, with a round button back to the grid, and the content shows
+one section under a toolbar title. A plain open shows the section last opened if that was under an
+hour ago, else the grid (`SettingsReopen`, stock's rule). Sizes live in `SettingsStyle` (spec 59
+numbers), colours come from the current theme.
+
+`SettingsPages` defines the categories (`HOME`) and an index of entries for search. A section is a
 `SettingsSection` (title plus a view). `SettingsFeature` builds every section and registers it with
-`.add(pageId, id, title, section, keywords...)`; the keywords feed search. A section can take the
+`.add(pageId, id, title, section, keywords...)`; `pageId` is a category id or one of spec 08's old
+page ids, which `SettingsPages.LEGACY` maps to a category (so old links such as
+`systemux://settings/display/brightness` still open the same section, and a bare section id such as
+`settings/brightness` works the way stock links do). The keywords feed search. A section can take the
 `ShellHost` (`createView(context, host)`) when it must open something: Android pages go through
 `host.startSystemActivity`, so in Betta Home they appear as a window inside Home instead of leaving
 for Android's flat screen (see `LaunchContext` in `xr-home`).
