@@ -68,6 +68,19 @@ display with no surface is not confirmed: see the check in PR 125.
 drops the 2D desktop target, and turns `package/class` into `vrdesktop://package/class` and a bare package into its
 launcher activity. `ShellLinks` hands it to the router Home set; with no Home running it is dropped and logged.
 
+## The stock layout around the main panel (PR 159)
+
+The main panel (Betta's Library, 1280 px wide, so 80 degrees at 16 px per degree) sits at 1.8 m, centre height 1.4 m.
+The dock is its own panel under it (same width, height 100 px) and the keyboard is lower again. Settings, Quick
+settings, Notifications and Profile open one at a time on their own panel with a control bar, at 1.5 m directly in
+front of the main panel, so they cover it rather than sit beside it. App windows go outward from the main panel's
+edge (+/-40 degrees) side by side at 1.9 m, at the main panel's height.
+
+Why they do not collide, by arithmetic: a panel of W pixels covers W / ppd degrees at any distance, so the widest screen
+(Settings, 1100 px, 69 degrees) stays inside the main panel's 80, and the dock matches the main panel's width. App
+windows start outside that span, and each window's control bar hangs below only that window. `toggleScreen` now also
+clamps a screen to the main panel's width, so a future wider screen cannot reach the windows. Not seen on a headset.
+
 ## Logs
 
 `BettaHome` (windows, drags, pause, minimise), `BettaShellLaunch` (launch links), plus `ControllerTest` for input.
