@@ -182,12 +182,84 @@ public final class SharingFeature implements ShellFeature {
     @Override public void onAppsChanged(List<AppEntry> apps) {}
 
     private void photo() {
+        if (!hasHorizon()) {
+            grab("capture photo", answer -> toast("Photo saved"));
+            return;
+        }
         if (send(Captures.Command.PHOTO, null)) {
             toast("Photo taken");
         }
     }
 
+    /**
+     * Lineage (no Horizon): the photo and video tiles use Betta's root
+     * helper's screen grab instead ({@code core.ScreenGrab}). It saves the
+     * display as scanned out, both eyes side by side and lens-warped, which
+     * is what isaac chose for now (a clean single-eye capture needs the
+     * compositor, Monado). Android 10 ends a screen recording by itself at
+     * three minutes.
+     */
+    private boolean hasHorizon() {
+        try {
+            context.getPackageManager().getPackageInfo(Captures.HORIZON_PACKAGE, 0);
+            return true;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return false;
+        }
+    }
+
+    private interface Done { void ok(String answer); }
+
+    /** One helper request off the main thread; "ok" answers go to done, failures are toasted. */
+    private void grab(String line, Done done) {
+        Context app = context.getApplicationContext();
+        new Thread(() -> {
+            String answer = io.github.bubbagum88.questshell.core.Helper.request(app, line);
+            main.post(() -> {
+                if (answer == null) {
+                    toast("Couldn't reach Betta's root helper");
+                } else if (answer.startsWith("ok")) {
+                    done.ok(answer);
+                    loadRecents();
+                } else {
+                    toast("Capture failed: " + answer.substring(Math.min(4, answer.length())));
+                }
+            });
+        }, "betta-sharing-grab").start();
+    }
+
     private void toggleRecording() {
+        if (!hasHorizon()) {
+            boolean stopping = recording;
+            recordButton.setEnabled(false);
+            Context app = context.getApplicationContext();
+            new Thread(() -> {
+                // The action, then the real state on the same helper, so the
+                // button follows screenrecord even when the action failed (a
+                // recording that ended by itself at 3 minutes answers "not
+                // recording" to stop).
+                String[] answers = io.github.bubbagum88.questshell.core.Helper.requestAll(app,
+                        stopping ? "capture video stop" : "capture video start", "get capture");
+                main.post(() -> {
+                    if (answers == null || answers[0] == null) {
+                        toast("Couldn't reach Betta's root helper");
+                    } else if (answers[0].startsWith("ok")) {
+                        toast(stopping ? "Video saved" : "Recording (stops by itself after 3 minutes)");
+                        if (stopping) loadRecents();
+                    } else {
+                        toast("Capture failed: " + answers[0].substring(Math.min(4, answers[0].length())));
+                    }
+                    if (answers != null && answers[1] != null && answers[1].startsWith("ok ")) {
+                        recording = answers[1].endsWith("on");
+                    }
+                    if (recordButton != null) {
+                        recordButton.setText(Captures.recordLabel(recording));
+                        recordButton.setEnabled(true);
+                    }
+                });
+            }, "betta-sharing-video").start();
+            return;
+        }
         if (!recording) {
             ResultReceiver receiver = new ResultReceiver(main) {
                 @Override protected void onReceiveResult(int code, Bundle data) {
