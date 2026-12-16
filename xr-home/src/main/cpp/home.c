@@ -92,6 +92,10 @@ typedef struct {
     XrTime gazeSince;
     bool gazeFired;          // this dwell already clicked; look away to rearm
     XrSessionState state;
+    // Overlay mode (spec 42): a second session drawn over the running app,
+    // above it in the compositor's order, with no room of its own.
+    bool overlaySession;
+    bool mainVisible;       // the main session's visibility, from the runtime
     bool running, exitRequested, quit;
     uint32_t viewCount;
     XrViewConfigurationView configViews[2];
@@ -396,7 +400,11 @@ static bool actions_setup(Home *h) {
 
 static void hands_setup(Home *h);
 
-static Home *home_create(JNIEnv *env, jobject activity) {
+// Where an overlay session sits among the sessions the runtime composites;
+// the main session is 0 and a higher value draws over it.
+#define OVERLAY_Z_ORDER 1000
+
+static Home *home_create(JNIEnv *env, jobject activity, bool overlay) {
     Home *h = calloc(1, sizeof *h);
     if (!h) return NULL;
     h->activeHand = HAND_RIGHT;
@@ -411,20 +419,23 @@ static Home *home_create(JNIEnv *env, jobject activity) {
     li.applicationContext = activity;
     CHECK(initLoader((const XrLoaderInitInfoBaseHeaderKHR *)&li));
 
-    const char *ext[4] = {XR_KHR_ANDROID_CREATE_INSTANCE_EXTENSION_NAME,
+    const char *ext[6] = {XR_KHR_ANDROID_CREATE_INSTANCE_EXTENSION_NAME,
                           XR_KHR_OPENGL_ES_ENABLE_EXTENSION_NAME};
     uint32_t extCount = 2;
+    h->overlaySession = overlay;
+    h->mainVisible = true;
     {
         // Hands only if the runtime offers both extensions.
         uint32_t n = 0;
         xrEnumerateInstanceExtensionProperties(NULL, 0, &n, NULL);
         XrExtensionProperties *props = calloc(n ? n : 1, sizeof *props);
         for (uint32_t i = 0; i < n; i++) props[i].type = XR_TYPE_EXTENSION_PROPERTIES;
-        bool tracking = false, aim = false;
+        bool tracking = false, aim = false, overlayExt = false;
         if (props && XR_SUCCEEDED(xrEnumerateInstanceExtensionProperties(NULL, n, &n, props))) {
             for (uint32_t i = 0; i < n; i++) {
                 if (!strcmp(props[i].extensionName, XR_EXT_HAND_TRACKING_EXTENSION_NAME)) tracking = true;
                 if (!strcmp(props[i].extensionName, XR_FB_HAND_TRACKING_AIM_EXTENSION_NAME)) aim = true;
+                if (!strcmp(props[i].extensionName, XR_EXTX_OVERLAY_EXTENSION_NAME)) overlayExt = true;
             }
         }
         free(props);
@@ -434,6 +445,11 @@ static Home *home_create(JNIEnv *env, jobject activity) {
             ext[extCount++] = XR_FB_HAND_TRACKING_AIM_EXTENSION_NAME;
         }
         LOGI("hand extensions: tracking %d, aim %d", tracking, aim);
+        if (overlay) {
+            // Never fall back to a main session: that would take focus from the app.
+            if (!overlayExt) { LOGE("overlay requested but the runtime has no XR_EXTX_overlay"); goto fail; }
+            ext[extCount++] = XR_EXTX_OVERLAY_EXTENSION_NAME;
+        }
     }
     XrInstanceCreateInfoAndroidKHR ai = {XR_TYPE_INSTANCE_CREATE_INFO_ANDROID_KHR};
     ai.applicationVM = vm;
@@ -470,6 +486,9 @@ static Home *home_create(JNIEnv *env, jobject activity) {
     EGLint cattr[] = {EGL_CONFIG_ID, configId, EGL_NONE};
     EGLint n = 0;
     eglChooseConfig(h->display, cattr, &gb.config, 1, &n);
+    XrSessionCreateInfoOverlayEXTX oi = {XR_TYPE_SESSION_CREATE_INFO_OVERLAY_EXTX};
+    oi.sessionLayersPlacement = OVERLAY_Z_ORDER;
+    if (overlay) gb.next = &oi;
     XrSessionCreateInfo sci = {XR_TYPE_SESSION_CREATE_INFO};
     sci.next = &gb;
     sci.systemId = h->system;
@@ -634,6 +653,10 @@ static void poll_events(Home *h) {
                        h->state == XR_SESSION_STATE_LOSS_PENDING) {
                 h->quit = true;
             }
+        } else if (ev.type == XR_TYPE_EVENT_DATA_MAIN_SESSION_VISIBILITY_CHANGED_EXTX) {
+            const XrEventDataMainSessionVisibilityChangedEXTX *v = (const void *)&ev;
+            h->mainVisible = v->visible;
+            LOGI("main session visible: %d", (int)v->visible);
         } else if (ev.type == XR_TYPE_EVENT_DATA_INTERACTION_PROFILE_CHANGED) {
             log_profiles(h, "changed");
         } else if (ev.type == XR_TYPE_EVENT_DATA_INSTANCE_LOSS_PENDING) {
@@ -1027,13 +1050,15 @@ static void frame(Home *h, const float *stMatrices) {
 
         for (uint32_t i = 0; i < nv && i < h->viewCount; i++) {
             acquire(&h->eye[i]);
-            glClearColor(0.02f, 0.03f, 0.06f, 1);  // a dark room
+            // A dark room; an overlay has none (it is cleared clear and not submitted).
+            if (h->overlaySession) glClearColor(0, 0, 0, 0);
+            else glClearColor(0.02f, 0.03f, 0.06f, 1);
             glClear(GL_COLOR_BUFFER_BIT);
             float p[16], v[16], mvp[16];
             mat_projection(p, views[i].fov, 0.05f, 100);
             mat_view(v, views[i].pose);
             mat_mul(mvp, p, v);
-            if (h->env) {
+            if (h->env && !h->overlaySession) {
                 XrPosef rotOnly = views[i].pose;
                 rotOnly.position = (XrVector3f){0, 0, 0};
                 float vr[16], skyMvp[16];
@@ -1050,7 +1075,7 @@ static void frame(Home *h, const float *stMatrices) {
             }
             glUseProgram(h->lineProgram);
             glUniformMatrix4fv(glGetUniformLocation(h->lineProgram, "mvp"), 1, GL_FALSE, mvp);
-            glDrawArrays(GL_LINES, 0, useOverlay ? roomCount : lineCount);
+            if (!h->overlaySession) glDrawArrays(GL_LINES, 0, useOverlay ? roomCount : lineCount);
             release(&h->eye[i]);
             pv[i] = (XrCompositionLayerProjectionView){XR_TYPE_COMPOSITION_LAYER_PROJECTION_VIEW};
             pv[i].pose = views[i].pose;
@@ -1063,7 +1088,7 @@ static void frame(Home *h, const float *stMatrices) {
         proj.space = h->space;
         proj.viewCount = nv < h->viewCount ? nv : h->viewCount;
         proj.views = pv;
-        layers[layerCount++] = (const XrCompositionLayerBaseHeader *)&proj;
+        if (!h->overlaySession) layers[layerCount++] = (const XrCompositionLayerBaseHeader *)&proj;
 
         // The panels: copy each surface into its quad layer's image and
         // draw the cursor on the one the pointer is on.
@@ -1141,9 +1166,10 @@ static void frame(Home *h, const float *stMatrices) {
 
 #define JNI(name) Java_io_github_bubbagum88_betta_home_HomeRenderer_##name
 
-JNIEXPORT jlong JNICALL JNI(nativeCreate)(JNIEnv *env, jclass cls, jobject activity) {
+JNIEXPORT jlong JNICALL JNI(nativeCreate)(JNIEnv *env, jclass cls, jobject activity,
+                                          jboolean overlay) {
     (void)cls;
-    return (jlong)(intptr_t)home_create(env, activity);
+    return (jlong)(intptr_t)home_create(env, activity, overlay == JNI_TRUE);
 }
 
 // Adds a panel (render thread, between frames). Position in metres, in

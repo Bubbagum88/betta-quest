@@ -54,7 +54,10 @@ public final class HomeRenderer extends Thread {
         return PanelGeometry.flatWidthM(widthPx, PPD, distanceM);
     }
 
-    static native long nativeCreate(Activity activity);
+    /** Intent extra: run as an overlay session over the running app (spec 42). */
+    public static final String EXTRA_OVERLAY = "io.github.bubbagum88.betta.OVERLAY";
+
+    static native long nativeCreate(Activity activity, boolean overlay);
     static native int nativeAddPanel(long handle, int widthPx, int heightPx, float widthM,
                                      float x, float y, float z, float yaw);
     static native int nativePanelTexture(long handle, int index);
@@ -536,7 +539,7 @@ public final class HomeRenderer extends Thread {
     }
 
     @Override public void run() {
-        handle = nativeCreate(activity);
+        handle = nativeCreate(activity, activity.getIntent().getBooleanExtra(EXTRA_OVERLAY, false));
         current = this;
         if (handle == 0) {
             Log.e(TAG, "OpenXR setup failed; see the lines above");
