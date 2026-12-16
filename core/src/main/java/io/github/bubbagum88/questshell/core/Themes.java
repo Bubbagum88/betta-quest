@@ -12,8 +12,13 @@ public final class Themes {
     private static final String PREFS = "theme";
     private static final String KEY = "theme_id";
 
-    /** Betta's original look so far (the light panel colours in colors.xml). */
-    public static final Theme DAYLIGHT = Theme.builder("daylight", "Daylight").build();
+    /**
+     * Betta's stock look from main: the light panel colours in colors.xml (panel F1F5F9, text 0F172A,
+     * blue 2563EB accent, E2E8F0 tiles, translucent light dock), with the Theme defaults for shape and
+     * type. The id stays "daylight" so saved choices and the default keep working; only the name shown
+     * in Settings changed.
+     */
+    public static final Theme DAYLIGHT = Theme.builder("daylight", "Betta Classic").build();
 
     /** Deep slate with a warm amber accent and teal secondary. */
     public static final Theme HARBOR = Theme.builder("harbor", "Harbor")
