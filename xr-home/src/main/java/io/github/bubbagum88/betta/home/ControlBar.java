@@ -13,24 +13,28 @@ import android.widget.TextView;
 
 /**
  * The bar under a window: close on the left, the window's name in the middle
- * (grab it to move the window), a grip on the right (grab it to resize).
+ * (grab it to move the window), minimise and a grip on the right (grab the
+ * grip to resize).
  * Moving and resizing are decided by {@link HomeRenderer} from where on the bar
  * the pointer went down, using the {@code CLOSE_W} / {@code GRIP_W} zones.
  */
 final class ControlBar extends Presentation {
     static final int H = 56;
     /** Width in panel pixels of the close and grip zones. */
-    static final int CLOSE_W = 96, GRIP_W = 96;
+    static final int CLOSE_W = 96, GRIP_W = 96, MIN_W = 96;
 
     private final String title;
     private final boolean closable;
     private final Runnable onClose;
+    private final Runnable onMinimize;
 
-    ControlBar(Activity activity, Display display, String title, boolean closable, Runnable onClose) {
+    ControlBar(Activity activity, Display display, String title, boolean closable, Runnable onClose,
+                Runnable onMinimize) {
         super(activity, display);
         this.title = title;
         this.closable = closable;
         this.onClose = onClose;
+        this.onMinimize = onMinimize;
     }
 
     @Override protected void onCreate(Bundle state) {
@@ -47,6 +51,11 @@ final class ControlBar extends Presentation {
         TextView grip = zone("⤢", GRIP_W);
         row.addView(close);
         row.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+        if (closable) {   // an app window; Betta's own screen has nothing to minimise to
+            TextView min = zone("–", MIN_W);
+            min.setOnClickListener(v -> onMinimize.run());
+            row.addView(min);
+        }
         row.addView(grip);
         setContentView(row);
     }

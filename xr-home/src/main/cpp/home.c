@@ -63,6 +63,7 @@ typedef struct {
     XrPosef pose;            // centre, in the app space; faces +z locally
     float widthM, heightM;   // size in metres
     bool drawn;              // the chain holds a released image of the current size
+    bool hidden;             // minimised: not drawn, not hit
     float curU, curV, curOn; // the cursor as last drawn
 } Panel;
 
@@ -687,7 +688,7 @@ static int ray_panels(Home *h, XrPosef aim, float *u, float *v, XrVector3f *hitP
     float bestT = 1e9f;
     for (int i = 0; i < MAX_PANELS; i++) {
         Panel *p = &h->panels[i];
-        if (!p->used) continue;
+        if (!p->used || p->hidden) continue;
         XrQuaternionf inv = qconj(p->pose.orientation);
         XrVector3f rel = {aim.position.x - p->pose.position.x, aim.position.y - p->pose.position.y,
                           aim.position.z - p->pose.position.z};
@@ -1114,7 +1115,7 @@ static void frame(Home *h, const float *stMatrices) {
         glUniform1i(glGetUniformLocation(h->panelProgram, "tex"), 0);
         for (int i = 0; i < MAX_PANELS; i++) {
             Panel *p = &h->panels[i];
-            if (!p->used || !p->chain.handle) continue;
+            if (!p->used || p->hidden || !p->chain.handle) continue;
             // Redraw only when the surface has a new frame or the cursor moved; otherwise
             // the swapchain's last released image is submitted again.
             float on = h->hitPanel == i ? 1.0f : 0.0f;
@@ -1263,6 +1264,17 @@ JNIEXPORT void JNICALL JNI(nativeSetPanelPose)(JNIEnv *env, jclass cls, jlong ha
     if (!h->stage) y -= 1.6f;
     p->pose.position = (XrVector3f){x, y, z};
     p->pose.orientation = (XrQuaternionf){0, sinf(yaw / 2), 0, cosf(yaw / 2)};
+}
+
+// Hides or shows a panel (render thread): a hidden panel is not drawn, submitted or hit.
+JNIEXPORT void JNICALL JNI(nativeSetPanelHidden)(JNIEnv *env, jclass cls, jlong handle, jint index,
+                                                 jboolean hidden) {
+    (void)env; (void)cls;
+    Home *h = (Home *)(intptr_t)handle;
+    if (index < 0 || index >= MAX_PANELS || !h->panels[index].used) return;
+    h->panels[index].hidden = hidden == JNI_TRUE;
+    if (h->panels[index].hidden && h->hitPanel == index) h->hitPanel = -1;
+    h->panels[index].drawn = false;   // redraw once when it comes back
 }
 
 // Gives a panel a new pixel size (render thread, between frames): its
