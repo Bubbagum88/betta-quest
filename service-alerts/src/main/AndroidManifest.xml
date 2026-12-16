@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Nothing declared: AlertService registers its receiver at run time from
+         Betta's process (manifest receivers don't get implicit broadcasts on
+         Android 8 and later). -->
+</manifest>

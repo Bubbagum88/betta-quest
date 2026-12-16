@@ -63,4 +63,6 @@ dependencies {
     implementation project(':feature-destination')
     implementation project(':feature-dialogs')
     implementation project(':feature-contextmenu')
+    // System services (headless backends, docs/MODULES.md):
+    implementation project(':service-alerts')
 }
