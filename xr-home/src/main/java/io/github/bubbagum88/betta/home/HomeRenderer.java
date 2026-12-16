@@ -684,12 +684,6 @@ public final class HomeRenderer extends Thread {
                 w.app != null ? () -> back(w) : null);
     }
 
-    /** The bar's back button: the Back key, down and up, on the window's display. */
-    private void back(Panel w) {
-        if (w.displayId < 0) return;
-        Log.i(TAG, "back on " + w.app + " (display " + w.displayId + ")");
-        root.key(w.displayId, android.view.KeyEvent.KEYCODE_BACK);
-    }
 
     /**
      * A control bar with its own buttons (left to right: close, the middle
@@ -1001,7 +995,7 @@ public final class HomeRenderer extends Thread {
         });
     }
 
-    /** B / Y on a panel: Back in an app window, nothing on Betta's screen yet. */
+    /** B / Y on a panel, or the control bar's back: Back in an app window, nothing on Betta's screen yet. */
     private void back(Panel p) {
         if (p.app != null) root.key(p.display.getDisplay().getDisplayId(), KeyEvent.KEYCODE_BACK);
     }
