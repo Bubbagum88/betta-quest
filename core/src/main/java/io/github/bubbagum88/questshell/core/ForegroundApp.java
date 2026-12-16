@@ -25,23 +25,6 @@ public final class ForegroundApp {
         return tasks.get(0).topActivity.getPackageName();
     }
 
-    /** A binder call into the activity manager. */
-    interface Call { void run() throws Exception; }
-
-    /**
-     * Runs {@code call} and returns what it threw (a RemoteException, the
-     * SecurityException an app uid gets for a signature-level permission, or
-     * anything else the hidden API throws), or null when it worked. Never throws.
-     */
-    static Throwable tryCall(Call call) {
-        try {
-            call.run();
-            return null;
-        } catch (Throwable t) {
-            return t;
-        }
-    }
-
     /**
      * Calls {@code onChange} on the main thread whenever the foreground activity changes.
      * Returns the stop action, or null when the system refuses the observer (then nothing
@@ -57,7 +40,7 @@ public final class ForegroundApp {
             @Override public void onForegroundServicesChanged(int pid, int uid, int serviceTypes) {}
             @Override public void onProcessDied(int pid, int uid) {}
         };
-        Throwable failed = tryCall(() -> ActivityManagerHidden.getService().registerProcessObserver(observer));
+        Throwable failed = SafeCall.tryCall(() -> ActivityManagerHidden.getService().registerProcessObserver(observer));
         if (failed != null) {
             // On Lineage Betta is an ordinary app uid: registerProcessObserver needs
             // SET_ACTIVITY_WATCHER (signature level), so the system refuses it with a
@@ -67,7 +50,7 @@ public final class ForegroundApp {
             return null;
         }
         return () -> {
-            Throwable e = tryCall(() -> ActivityManagerHidden.getService().unregisterProcessObserver(observer));
+            Throwable e = SafeCall.tryCall(() -> ActivityManagerHidden.getService().unregisterProcessObserver(observer));
             if (e != null) Log.e(TAG, "unregisterProcessObserver failed", e);
         };
     }

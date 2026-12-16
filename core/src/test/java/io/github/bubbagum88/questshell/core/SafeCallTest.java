@@ -8,16 +8,17 @@ import org.junit.Test;
 /**
  * r730 crash (Betta Home on Lineage, app uid 10120): registerProcessObserver threw
  * SecurityException (needs SET_ACTIVITY_WATCHER) out of DockBar.onShow on the main
- * thread. ForegroundApp's binder calls must hand back what they threw, never throw.
+ * thread. ForegroundApp's binder calls go through SafeCall, which hands back what
+ * they threw and never throws.
  */
-public class ForegroundAppTest {
+public class SafeCallTest {
     @Test public void securityExceptionIsReturnedNotThrown() {
         SecurityException denied = new SecurityException(
                 "Permission Denial: registerProcessObserver() requires android.permission.SET_ACTIVITY_WATCHER");
-        assertSame(denied, ForegroundApp.tryCall(() -> { throw denied; }));
+        assertSame(denied, SafeCall.tryCall(() -> { throw denied; }));
     }
 
     @Test public void successReturnsNull() {
-        assertNull(ForegroundApp.tryCall(() -> { }));
+        assertNull(SafeCall.tryCall(() -> { }));
     }
 }
