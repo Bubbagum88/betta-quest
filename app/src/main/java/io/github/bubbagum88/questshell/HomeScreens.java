@@ -14,6 +14,7 @@ import io.github.bubbagum88.questshell.core.ShellFeature;
 import io.github.bubbagum88.questshell.core.ShellNav;
 import io.github.bubbagum88.questshell.core.ShellScreen;
 import io.github.bubbagum88.questshell.core.SystemDialog;
+import io.github.bubbagum88.questshell.dialogs.DialogFeature;
 import io.github.bubbagum88.questshell.dock.DockFeature;
 import io.github.bubbagum88.questshell.library.LibraryFeature;
 import io.github.bubbagum88.questshell.notifications.NotificationsFeature;
@@ -156,6 +157,80 @@ final class HomeScreens {
         if (w != null) w.dismiss();
     }
 
+    /** The key of the one system dialog panel (spec 18: one dialog at a time). */
+    private static final String DIALOG_KEY = "system_dialog";
+    /**
+     * The dialog panel's size in px. Home's panels are 160 dpi, so this is
+     * the stock dialog's 384 dp width (quest1-DECOMP, SystemUX v50 dimens);
+     * the height is Betta's until the panel can follow its content.
+     */
+    private static final int DIALOG_W = 384, DIALOG_H = 320;
+
+    /**
+     * Shows a system dialog (a {@code systemux://dialog/<name>} route, from Home
+     * or the shell launch broadcast) on a panel of its own in front of the
+     * main panel, drawn by the same DialogFeature the stock build uses. A new
+     * dialog replaces the one showing. The answer closes it; a confirmed
+     * dialog that held a launch then runs that launch.
+     */
+    private void showSystemDialog(SystemDialog dialog) {
+        String id = dialog.commonId();
+        if (id == null) {
+            android.util.Log.i("BettaHomeUi", "dialog with no name, not shown: " + dialog);
+            return;
+        }
+        String json;
+        try {
+            json = new org.json.JSONObject().put("dialogId", id).put("type", "common").toString();
+        } catch (org.json.JSONException e) {
+            throw new IllegalStateException(e);
+        }
+        android.util.Log.i("BettaHomeUi", "dialog show " + dialog);
+        renderer.openScreen(DIALOG_KEY, "", DIALOG_W, DIALOG_H, (panelUi, act) -> {
+            DialogFeature feature = new DialogFeature();
+            ShellScreen screen = new ShellScreen(panelUi, panelUi, Collections.singletonList(feature));
+            screen.setRouter(router);
+            screen.setCommandSender(commands -> {
+                for (String command : commands) onDialogCommand(dialog, command);
+            });
+            return new PanelContent() {
+                @Override public View view() {
+                    View v = screen.view();
+                    // The host's own name and package stand where VrShell's requester would.
+                    feature.onCommand("dialogShow betta " + activity.getPackageName() + " home " + json);
+                    return v;
+                }
+                @Override public void onShow() { screen.onShow(); }
+                @Override public void onHide() { screen.onHide(); }
+                @Override public void destroy() { screen.destroy(); }
+            };
+        }, false);
+    }
+
+    /** A command from the dialog panel: its result, or a request to close. */
+    private void onDialogCommand(SystemDialog dialog, String command) {
+        android.util.Log.i("BettaHomeUi", "dialog command " + command);
+        if (command.startsWith("systemDialogResult ")) {
+            String action = "";
+            boolean autoClose = true;
+            try {
+                org.json.JSONObject r = new org.json.JSONObject(command.substring("systemDialogResult ".length()));
+                action = r.optString("action", "");
+                autoClose = r.optBoolean("autoClose", true);
+            } catch (org.json.JSONException e) {
+                android.util.Log.w("BettaHomeUi", "dialog result unreadable: " + command);
+            }
+            if (!autoClose) return;   // a checkbox, switch or list change: the dialog stays up
+            renderer.closeScreen(DIALOG_KEY);
+            if (dialog.hasPendingLaunch() && "continue".equals(action)) {
+                android.util.Log.i("BettaHomeUi", "dialog confirmed, running " + dialog.pendingLaunch().raw());
+                router.accept(dialog.pendingLaunch().raw());
+            }
+        } else if ("quitAndHide".equals(command)) {
+            renderer.closeScreen(DIALOG_KEY);
+        }
+    }
+
     /** The router the main panel hands links to (also registered for the shell launch broadcast). */
     Consumer<String> router() { return router; }
 
@@ -181,7 +256,7 @@ final class HomeScreens {
                     (panelUi, act) -> screen(panelUi, f, link));
         }
 
-        @Override public void showDialog(SystemDialog dialog) { base.showDialog(dialog); }
+        @Override public void showDialog(SystemDialog dialog) { showSystemDialog(dialog); }
         @Override public void launchApp(Route route) { base.launchApp(route); }
         @Override public void handToMeta(Route route) { base.handToMeta(route); }
     }

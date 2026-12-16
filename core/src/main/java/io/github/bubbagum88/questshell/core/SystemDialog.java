@@ -83,15 +83,17 @@ public final class SystemDialog {
 
     private final Type type;
     private final Route pendingLaunch; // the launch to run when a gating dialog is confirmed, or null
+    private final String name;         // the route's dialog name, or null
 
-    private SystemDialog(Type type, Route pendingLaunch) {
+    private SystemDialog(Type type, Route pendingLaunch, String name) {
         this.type = type;
         this.pendingLaunch = pendingLaunch;
+        this.name = name;
     }
 
     /** A dialog of this type with no pending launch. */
     public static SystemDialog of(Type type) {
-        return new SystemDialog(type == null ? Type.GENERIC : type, null);
+        return new SystemDialog(type == null ? Type.GENERIC : type, null, null);
     }
 
     /**
@@ -103,7 +105,21 @@ public final class SystemDialog {
         if (route == null || route.kind() != Route.Kind.DIALOG) {
             return of(Type.GENERIC);
         }
-        return of(Type.fromName(route.dialogName()));
+        String name = route.dialogName();
+        return new SystemDialog(Type.fromName(name), null, name);
+    }
+
+    /** The name the route gave, e.g. {@code exit}, or null for a dialog made from a type. */
+    public String name() { return name; }
+
+    /**
+     * The common dialog id a dialog host renders (spec 18:
+     * {@code common_system_dialog_<name>}, underscores), or null with no name.
+     * Route names sometimes use dashes ({@code app-download-failure-low-storage}).
+     */
+    public String commonId() {
+        if (name == null || name.isEmpty()) return null;
+        return SystemDialogCatalog.COMMON_PREFIX + name.replace('-', '_');
     }
 
     public Type type() { return type; }
@@ -126,11 +142,11 @@ public final class SystemDialog {
      */
     public SystemDialog withPendingLaunch(Route launch) {
         if (!type.gatesLaunch() || launch == null) return this;
-        return new SystemDialog(type, launch);
+        return new SystemDialog(type, launch, name);
     }
 
     @Override public String toString() {
-        return "SystemDialog{" + type + (modal() ? " modal" : " non-modal")
+        return "SystemDialog{" + type + (name != null ? " " + name : "") + (modal() ? " modal" : " non-modal")
                 + (hasPendingLaunch() ? " gating " + pendingLaunch : "") + "}";
     }
 }
