@@ -132,6 +132,8 @@ typedef struct {
     XrViewConfigurationView configViews[2];
     Chain eye[2];
     Chain overlay[2];  // lasers and controllers, a projection layer after the panels
+    // [0] only: both views side by side in one image (eyeW/overW per view).
+    uint32_t eyeW, eyeH, overW, overH;
     int64_t format;
     Panel panels[MAX_PANELS];
     // EGL / GL
@@ -604,17 +606,20 @@ static Home *home_create(JNIEnv *env, jobject activity, bool overlay) {
                                             &h->viewCount, h->configViews));
     h->format = pick_format(h);
     h->hitPanel = -1;
-    for (uint32_t i = 0; i < h->viewCount; i++)
-        if (!chain_create(h, &h->eye[i], h->configViews[i].recommendedImageRectWidth * (uint32_t)eyeScale / 100,
-                          h->configViews[i].recommendedImageRectHeight * (uint32_t)eyeScale / 100, h->format))
-            goto fail;
-    for (uint32_t i = 0; i < h->viewCount && overlayOn; i++)
-        if (!chain_create(h, &h->overlay[i],
-                          h->eye[i].width * (uint32_t)overlayScale / 100,
-                          h->eye[i].height * (uint32_t)overlayScale / 100, h->format))
-            LOGE("overlay chain %u failed: lasers draw with the room", i);
-    LOGI("ready: %u views %ux%u, format 0x%llx", h->viewCount, h->eye[0].width,
-         h->eye[0].height, (long long)h->format);
+    // Both eyes share one swapchain, side by side (each eye its own imageRect),
+    // and so do the overlay's two views. Every acquire, wait and release is a
+    // call into Monado's service; one image per layer instead of one per eye
+    // halves them.
+    if (h->viewCount < 1) goto fail;
+    h->eyeW = h->configViews[0].recommendedImageRectWidth * (uint32_t)eyeScale / 100;
+    h->eyeH = h->configViews[0].recommendedImageRectHeight * (uint32_t)eyeScale / 100;
+    if (!chain_create(h, &h->eye[0], h->eyeW * h->viewCount, h->eyeH, h->format)) goto fail;
+    h->overW = h->eyeW * (uint32_t)overlayScale / 100;
+    h->overH = h->eyeH * (uint32_t)overlayScale / 100;
+    if (overlayOn && !chain_create(h, &h->overlay[0], h->overW * h->viewCount, h->overH, h->format))
+        LOGE("overlay chain failed: lasers draw with the room");
+    LOGI("ready: %u views %ux%u each in one %ux%u swapchain, format 0x%llx", h->viewCount, h->eyeW,
+         h->eyeH, h->eye[0].width, h->eye[0].height, (long long)h->format);
     return h;
 fail:
     // The process ends when the activity finishes; the runtime cleans up
@@ -1269,6 +1274,7 @@ static void frame(Home *h, const float *stMatrices) {
         XrSpaceLocation gl = {XR_TYPE_SPACE_LOCATION};
         XrResult gr = xrLocateSpace(h->grip[hand], h->space, fs.predictedDisplayTime, &gl);
         if (XR_SUCCEEDED(gr)) gripFlags[hand] = gl.locationFlags;
+        if (XR_SUCCEEDED(gr)) grip[hand] = gl.pose;  // gripValid still needs both bits
         if (XR_SUCCEEDED(gr) &&
             (gl.locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT) &&
             (gl.locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT)) {
@@ -1286,16 +1292,20 @@ static void frame(Home *h, const float *stMatrices) {
                 h->stageInSpaceValid = true;
             }
         }
+        // The grip in STAGE, from the two poses already located above: one
+        // xrLocateSpace is one call into Monado's service, so a second locate of
+        // the same grip costs a round trip for nothing.
         h->stageGrip[hand][3] = 0;
-        if (h->stageSpace != XR_NULL_HANDLE) {
-            XrSpaceLocation sl = {XR_TYPE_SPACE_LOCATION};
-            if (XR_SUCCEEDED(xrLocateSpace(h->grip[hand], h->stageSpace, fs.predictedDisplayTime, &sl)) &&
-                (sl.locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT)) {
-                h->stageGrip[hand][0] = sl.pose.position.x;
-                h->stageGrip[hand][1] = sl.pose.position.y;
-                h->stageGrip[hand][2] = sl.pose.position.z;
-                h->stageGrip[hand][3] = 1;
-            }
+        if (h->stageInSpaceValid && (gripFlags[hand] & XR_SPACE_LOCATION_POSITION_VALID_BIT)) {
+            XrPosef st = h->stageInSpace;
+            XrVector3f d = {grip[hand].position.x - st.position.x, grip[hand].position.y - st.position.y,
+                            grip[hand].position.z - st.position.z};
+            XrVector3f g = qrot((XrQuaternionf){-st.orientation.x, -st.orientation.y, -st.orientation.z,
+                                                st.orientation.w}, d);
+            h->stageGrip[hand][0] = g.x;
+            h->stageGrip[hand][1] = g.y;
+            h->stageGrip[hand][2] = g.z;
+            h->stageGrip[hand][3] = 1;
         }
     }
     {
@@ -1422,7 +1432,7 @@ static void frame(Home *h, const float *stMatrices) {
         Vertex lines[800];   // grid 84, boundary up to 256, lasers 4, controllers 108, recenter ring 96
         int roomCount = 0;
         int lineCount = build_lines(h, lines, 800, &roomCount, aim, aimValid, hitPoint, grip, gripValid);
-        bool useOverlay = h->overlay[0].handle && (h->viewCount < 2 || h->overlay[1].handle);
+        bool useOverlay = h->overlay[0].handle != XR_NULL_HANDLE;
         glBindBuffer(GL_ARRAY_BUFFER, h->vbo);
         glBufferData(GL_ARRAY_BUFFER, lineCount * (GLsizeiptr)sizeof(Vertex), lines, GL_STREAM_DRAW);
         glEnableVertexAttribArray(0);
@@ -1432,12 +1442,15 @@ static void frame(Home *h, const float *stMatrices) {
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-        for (uint32_t i = 0; i < nv && i < h->viewCount; i++) {
-            acquire(&h->eye[i]);
+        if (nv > 0) {
+            acquire(&h->eye[0]);
             // A dark room; an overlay has none (it is cleared clear and not submitted).
             if (h->overlaySession) glClearColor(0, 0, 0, 0);
             else glClearColor(0.02f, 0.03f, 0.06f, 1);
             glClear(GL_COLOR_BUFFER_BIT);
+        }
+        for (uint32_t i = 0; i < nv && i < h->viewCount; i++) {
+            glViewport((GLint)(i * h->eyeW), 0, (GLsizei)h->eyeW, (GLsizei)h->eyeH);
             float p[16], v[16], mvp[16];
             mat_projection(p, views[i].fov, 0.05f, 100);
             mat_view(v, views[i].pose);
@@ -1460,14 +1473,15 @@ static void frame(Home *h, const float *stMatrices) {
             glUseProgram(h->lineProgram);
             glUniformMatrix4fv(glGetUniformLocation(h->lineProgram, "mvp"), 1, GL_FALSE, mvp);
             if (!h->overlaySession) glDrawArrays(GL_LINES, 0, useOverlay ? roomCount : lineCount);
-            release(&h->eye[i]);
             pv[i] = (XrCompositionLayerProjectionView){XR_TYPE_COMPOSITION_LAYER_PROJECTION_VIEW};
             pv[i].pose = views[i].pose;
             pv[i].fov = views[i].fov;
-            pv[i].subImage.swapchain = h->eye[i].handle;
-            pv[i].subImage.imageRect.extent.width = (int32_t)h->eye[i].width;
-            pv[i].subImage.imageRect.extent.height = (int32_t)h->eye[i].height;
+            pv[i].subImage.swapchain = h->eye[0].handle;
+            pv[i].subImage.imageRect.offset.x = (int32_t)(i * h->eyeW);
+            pv[i].subImage.imageRect.extent.width = (int32_t)h->eyeW;
+            pv[i].subImage.imageRect.extent.height = (int32_t)h->eyeH;
         }
+        if (nv > 0) release(&h->eye[0]);
         glDisable(GL_BLEND);
         proj.space = h->space;
         proj.viewCount = nv < h->viewCount ? nv : h->viewCount;
@@ -1489,8 +1503,11 @@ static void frame(Home *h, const float *stMatrices) {
             // Redraw only when the surface has a new frame or the cursor moved; otherwise
             // the swapchain's last released image is submitted again.
             float on = h->hitPanel == i ? 1.0f : 0.0f;
-            bool redraw = !p->drawn || (h->dirtyMask >> i & 1) || on != p->curOn ||
-                          (on > 0 && (h->u != p->curU || h->v != p->curV));
+            // A held controller jitters by fractions of a pixel every frame; a redraw for
+            // that is one acquire, wait and release in Monado's service plus a copy.
+            bool cursorMoved = on > 0 && (fabsf(h->u - p->curU) * (float)p->chain.width >= 0.5f ||
+                                          fabsf(h->v - p->curV) * (float)p->chain.height >= 0.5f);
+            bool redraw = !p->drawn || (h->dirtyMask >> i & 1) || on != p->curOn || cursorMoved;
             if (redraw) {
             p->drawn = true;
             p->curOn = on; p->curU = h->u; p->curV = h->v;
@@ -1543,22 +1560,26 @@ static void frame(Home *h, const float *stMatrices) {
             glEnableVertexAttribArray(1);
             glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void *)(3 * sizeof(float)));
             glUseProgram(h->lineProgram);
-            for (uint32_t i = 0; i < nv && i < h->viewCount; i++) {
-                acquire(&h->overlay[i]);
+            if (nv > 0) {
+                acquire(&h->overlay[0]);
                 glClearColor(0, 0, 0, 0);
                 glClear(GL_COLOR_BUFFER_BIT);
+            }
+            for (uint32_t i = 0; i < nv && i < h->viewCount; i++) {
+                glViewport((GLint)(i * h->overW), 0, (GLsizei)h->overW, (GLsizei)h->overH);
                 float p[16], v[16], mvp[16];
                 mat_projection(p, views[i].fov, 0.05f, 100);
                 mat_view(v, views[i].pose);
                 mat_mul(mvp, p, v);
                 glUniformMatrix4fv(glGetUniformLocation(h->lineProgram, "mvp"), 1, GL_FALSE, mvp);
                 glDrawArrays(GL_LINES, roomCount, lineCount - roomCount);
-                release(&h->overlay[i]);
                 opv[i] = pv[i];
-                opv[i].subImage.swapchain = h->overlay[i].handle;
-                opv[i].subImage.imageRect.extent.width = (int32_t)h->overlay[i].width;
-                opv[i].subImage.imageRect.extent.height = (int32_t)h->overlay[i].height;
+                opv[i].subImage.swapchain = h->overlay[0].handle;
+                opv[i].subImage.imageRect.offset.x = (int32_t)(i * h->overW);
+                opv[i].subImage.imageRect.extent.width = (int32_t)h->overW;
+                opv[i].subImage.imageRect.extent.height = (int32_t)h->overH;
             }
+            if (nv > 0) release(&h->overlay[0]);
             glDisable(GL_BLEND);
             oproj.layerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT;
             oproj.space = h->space;
