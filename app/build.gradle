@@ -66,4 +66,5 @@ dependencies {
     // System services (headless backends, docs/MODULES.md):
     implementation project(':service-alerts')
     implementation project(':service-settingsstore')
+    implementation project(':service-quicksettings')
 }

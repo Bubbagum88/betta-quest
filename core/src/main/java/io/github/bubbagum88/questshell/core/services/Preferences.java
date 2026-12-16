@@ -42,6 +42,13 @@ public interface Preferences {
     /** Back to the key's default (the owner, or any package when the key is writable). */
     Result reset(String callerPackage, String key, int user);
 
+    /**
+     * Declares keys from a schema list in stock's JSON format
+     * ({@code {"schemas":[{"packageName":..,"contents":[{"key","type","default",..}]}]}}).
+     * Returns how many keys were taken; a key another package owns is left alone.
+     */
+    int declare(String schemaListJson);
+
     /** The key's type, or null when undefined. */
     Type typeOf(String key);
 

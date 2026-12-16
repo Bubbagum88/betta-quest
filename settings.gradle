@@ -19,6 +19,7 @@ include ':feature-contextmenu'
 // System services backend (stream 5): headless, no UI.
 include ':service-alerts'
 include ':service-settingsstore'
+include ':service-quicksettings'
 include ':app'
 include ':xr-probe'
 include ':xr-home'

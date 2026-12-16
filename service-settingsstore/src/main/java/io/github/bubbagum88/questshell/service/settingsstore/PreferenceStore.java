@@ -97,6 +97,14 @@ public final class PreferenceStore implements Preferences {
         return taken;
     }
 
+    @Override public int declare(String schemaListJson) {
+        try {
+            return apply(new JSONObject(schemaListJson)).size();
+        } catch (JSONException e) {
+            return 0;
+        }
+    }
+
     private PrefKey parse(JSONObject o, String pkg) {
         if (!o.has("key") || !o.has("default")) return null;
         Type type = PrefKey.type(o.optString("type", null));
