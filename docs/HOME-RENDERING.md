@@ -93,3 +93,17 @@ VrShell, built from the same feature classes as `main`:
 `HomeScreens` (app module) wires the features and the link router. The other
 layouts (Classic, Navigator) keep everything on the one main panel because
 they draw their own dock. Tested: compiled by CI only; not seen on a headset.
+
+### Stock look details (PR after 159)
+
+- The main panel has no top bar of its own; Betta's screen fills it.
+- Every control strip uses stock Betta's colours (light E2E8F0 strip, slate text, round
+  minimise, red close) with the resize grip at the right end. Betta's own screen has no
+  close (Home is the HOME app; leaving it drops to Lineage's flat launcher); its round
+  button opens the keyboard for the app window last pointed into.
+- The dock panel shows the dock bar without a "Dock" heading.
+- The app menu card is the ContextMenuFeature card with no popup shadow.
+- The controller test opens only with the intent extra
+  (`adb shell am start -n io.github.bubbagum88.betta/io.github.bubbagum88.questshell.HomeActivity --ez controller_test true`);
+  its "Back to Betta" button shows while it is up.
+- Anonymous941's dock icon highlight fix from main (b96ddac) is included.
