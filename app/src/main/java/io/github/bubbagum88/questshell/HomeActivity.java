@@ -25,6 +25,8 @@ public class HomeActivity extends Activity {
             // windows inside Home when it can (see LaunchContext).
             ShellScreen screen = new ShellScreen(ui, ui, Features.create());
             screen.setRouter(BettaPanels.router(ui, ui));
+            // Every surface is on this one screen: the dock gear's settings link selects Settings here.
+            screen.setOpensInPlace(true);
             // Reset view: there is no VrShell here to send the command to, so Home recenters itself.
             screen.setCommandSender(commands -> {
                 for (String command : commands) {

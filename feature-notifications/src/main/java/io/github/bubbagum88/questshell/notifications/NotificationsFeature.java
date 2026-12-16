@@ -64,6 +64,7 @@ public final class NotificationsFeature implements ShellFeature {
 
     @Override
     public View createView(ShellHost host, ViewGroup parent) {
+        this.host = host;
         context = parent.getContext();
         LinearLayout column = new LinearLayout(context);
         column.setOrientation(LinearLayout.VERTICAL);
@@ -200,12 +201,12 @@ public final class NotificationsFeature implements ShellFeature {
         }, "notifications-grant").start();
     }
 
+    private ShellHost host;
+
     private void openListenerSettings() {
-        try {
-            context.startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        } catch (ActivityNotFoundException e) {
-            say("This firmware has no notification access page.");
-        }
+        // Through the host: in Home the page opens in a window inside Home, not on a flat screen.
+        if (host != null) host.startSystemActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+        else say("This firmware has no notification access page.");
     }
 
     private void say(String message) {

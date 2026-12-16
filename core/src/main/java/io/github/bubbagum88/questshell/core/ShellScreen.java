@@ -42,6 +42,8 @@ public final class ShellScreen implements ShellHost {
     private int loadGeneration;
     private boolean shown, destroyed;
     private Consumer<String> router;
+    private boolean opensInPlace;
+    private Consumer<Slot> slotSelector;
     private Consumer<AppEntry> appLauncher;
     private BiConsumer<View, ContextMenuHub.Menu> contextMenuHandler;
 
@@ -237,7 +239,32 @@ public final class ShellScreen implements ShellHost {
 
     @Override
     public void open(String link) {
-        if (router != null && link != null) router.accept(link);
+        if (link == null) return;
+        if (opensInPlace) {
+            Slot slot = ShellDestination.fromRoute(Route.parse(link)).slot();
+            if (slot != null) {
+                // This screen already holds the surface: bring it forward and
+                // let it show the link's page, instead of leaving for another one.
+                if (slotSelector != null) slotSelector.accept(slot);
+                onLink(link);
+                return;
+            }
+        }
+        if (router != null) router.accept(link);
+    }
+
+    /**
+     * True for a host that shows every surface on this one screen (Betta
+     * Home, the flat screen): a link to one of them selects its page here
+     * instead of going to the router (Meta's panel or another activity).
+     */
+    public void setOpensInPlace(boolean inPlace) {
+        this.opensInPlace = inPlace;
+    }
+
+    @Override
+    public void setSlotSelector(Consumer<Slot> selector) {
+        this.slotSelector = selector;
     }
 
     /** The panel was opened for {@code link}: each feature may show part of itself for it. */
@@ -250,8 +277,9 @@ public final class ShellScreen implements ShellHost {
     @Override
     public void refresh() {
         for (ShellFeature feature : features) feature.onAppsChanged(apps);
-        if (view != null && Layouts.current(ui).themed()) {
-            Theme theme = Themes.current(ui);
+        Theme theme = Themes.current(ui);
+        // Daylight is the stock palette, so it needs no recolouring (and must not flatten night mode).
+        if (view != null && (Layouts.current(ui).themed() || theme != Themes.DAYLIGHT)) {
             main.post(() -> { if (view != null && !destroyed) ThemeApply.apply(view, theme); });
         }
     }

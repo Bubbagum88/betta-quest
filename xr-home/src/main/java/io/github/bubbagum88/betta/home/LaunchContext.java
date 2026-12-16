@@ -25,7 +25,8 @@ final class LaunchContext extends ContextWrapper {
     }
 
     @Override public void startActivity(Intent intent) {
-        if (isAppLaunch(intent) && windows.open(intent)) return;
+        Intent window = asWindow(intent);
+        if (window != null && windows.open(window)) return;
         activity.startActivity(intent);
     }
 
@@ -33,8 +34,28 @@ final class LaunchContext extends ContextWrapper {
         activity.startActivity(intent, options);
     }
 
-    private static boolean isAppLaunch(Intent intent) {
-        return Intent.ACTION_MAIN.equals(intent.getAction()) && intent.getComponent() != null
-                && intent.hasCategory(Intent.CATEGORY_LAUNCHER);
+    /**
+     * The intent to open in a window inside Home, or null to start it the
+     * usual way (which leaves Home for a flat screen). Windows take an
+     * explicit component: a launcher start (ACTION_MAIN with the launcher
+     * category), or a system page named by component (Android settings, no
+     * launcher category). A settings action with no component
+     * ({@code android.settings.WIFI_SETTINGS}) is resolved to the page that
+     * answers it, so Settings never drops to a flat screen.
+     */
+    private Intent asWindow(Intent intent) {
+        if (intent.getComponent() != null) {
+            boolean launcher = Intent.ACTION_MAIN.equals(intent.getAction())
+                    && intent.hasCategory(Intent.CATEGORY_LAUNCHER);
+            boolean systemPage = Intent.ACTION_MAIN.equals(intent.getAction())
+                    && "com.android.settings".equals(intent.getComponent().getPackageName());
+            return launcher || systemPage ? intent : null;
+        }
+        String action = intent.getAction();
+        if (action == null || !action.startsWith("android.settings.")) return null;
+        android.content.pm.ResolveInfo found = getPackageManager().resolveActivity(intent, 0);
+        if (found == null || found.activityInfo == null) return null;
+        return new Intent(Intent.ACTION_MAIN).setComponent(new android.content.ComponentName(
+                found.activityInfo.packageName, found.activityInfo.name));
     }
 }

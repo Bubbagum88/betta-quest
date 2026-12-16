@@ -6,6 +6,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.view.View;
 import android.widget.Button;
+
+import io.github.bubbagum88.questshell.core.ShellHost;
 import android.widget.LinearLayout;
 import android.widget.Toast;
 
@@ -25,22 +27,32 @@ final class AndroidPagesSection implements SettingsSection {
 
     @Override
     public View createView(Context context) {
+        return createView(context, null);
+    }
+
+    /** With a host, the page opens through it: in a window inside Home, never a flat screen. */
+    @Override
+    public View createView(Context context, ShellHost host) {
         LinearLayout box = Ui.column(context);
         box.addView(Ui.text(context, "Android's own pages, not Meta's."));
         for (String[] page : PAGES) {
             Button button = new Button(context);
             button.setText(page[0]);
             button.setAllCaps(false);
-            button.setOnClickListener(v -> open(context, page[0], page[1]));
+            button.setOnClickListener(v -> open(context, host, page[0], page[1]));
             box.addView(button);
         }
         return box;
     }
 
-    private static void open(Context context, String name, String activity) {
+    private static void open(Context context, ShellHost host, String name, String activity) {
         Intent intent = new Intent(Intent.ACTION_MAIN)
                 .setComponent(new ComponentName(SETTINGS, activity))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        if (host != null) {
+            host.startSystemActivity(intent);
+            return;
+        }
         try {
             context.startActivity(intent);
         } catch (ActivityNotFoundException | SecurityException e) {

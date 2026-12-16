@@ -70,4 +70,14 @@ public class ShellDestinationTest {
             assertEquals("round-trips by name: " + d, d, ShellDestination.fromDestination(d.destination()));
         }
     }
+
+    @Test
+    public void screensBettaHoldsMapToTheirSurface() {
+        assertEquals(Slot.SETTINGS, ShellDestination.SETTINGS.slot());
+        assertEquals(Slot.QUICK_SETTINGS, ShellDestination.QUICK_SETTINGS.slot());
+        assertEquals(Slot.LIBRARY, ShellDestination.LIBRARY.slot());
+        org.junit.Assert.assertNull(ShellDestination.WIFI.slot());
+        org.junit.Assert.assertNull(ShellDestination.HOME.slot());
+        org.junit.Assert.assertNull(ShellDestination.UNKNOWN.slot());
+    }
 }

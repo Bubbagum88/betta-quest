@@ -55,6 +55,22 @@ public enum ShellDestination {
     /** Whether Betta has a screen for this destination today. */
     public boolean supported() { return supported; }
 
+    /**
+     * The surface a layout shows for this destination, or null when Betta has
+     * no page for it. A host that shows every surface on one screen (Home,
+     * the flat screen) opens the destination by selecting this page.
+     */
+    public Slot slot() {
+        switch (this) {
+            case LIBRARY: return Slot.LIBRARY;
+            case QUICK_SETTINGS: return Slot.QUICK_SETTINGS;
+            case SETTINGS: return Slot.SETTINGS;
+            case NOTIFICATIONS: return Slot.NOTIFICATIONS;
+            case PROFILE: return Slot.PROFILE;
+            default: return null;
+        }
+    }
+
     /** The destination named by a route, or {@link #UNKNOWN}. */
     public static ShellDestination fromRoute(Route route) {
         if (route == null) return UNKNOWN;

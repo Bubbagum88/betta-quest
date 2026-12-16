@@ -94,6 +94,11 @@ final class ClassicLayout implements ShellLayout {
             }
         };
         select[0].run();
+        host.setSlotSelector(slot -> {
+            for (int i = 0; i < pages.size(); i++) {
+                if (pages.get(i).slot() == slot) { open[0] = i; select[0].run(); return; }
+            }
+        });
         ScrollView sideScroll = new ScrollView(ui);
         sideScroll.addView(sidebar);
         panel.addView(sideScroll, new LinearLayout.LayoutParams(Math.round(200 * dp), ViewGroup.LayoutParams.MATCH_PARENT));
