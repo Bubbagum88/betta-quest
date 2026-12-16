@@ -638,6 +638,41 @@ public final class HomeRenderer extends Thread {
         });
     }
 
+    /**
+     * Opens a screen on a panel of its own like {@link #toggleScreen}, but
+     * replaces one already open under the same key instead of closing it, and
+     * can leave out the control bar (a system dialog has none: it closes
+     * through its own buttons).
+     */
+    public void openScreen(String key, String title, int widthPx, int h, PanelContent.Factory factory,
+                           boolean withBar) {
+        final int w = Math.min(widthPx, MAIN_W);
+        glTasks.add(() -> {
+            if (handle == 0) return;
+            for (Panel q : panels) {
+                if (q != null && key.equals(q.key)) closePanel(q);
+            }
+            Panel m = panels[0];
+            float dist = MAIN_DIST - 0.3f;
+            Panel p = addPanel(w, h, widthM(w, dist), 0, m.y, -dist, 0);
+            if (p == null) { Log.w(TAG, "no free panel for " + key); return; }
+            p.key = key;
+            showSimple(p, factory);
+            if (withBar) addBar(p, title, true);
+            Log.i(TAG, "screen " + key + " opened, " + w + "x" + h + (withBar ? "" : ", no bar"));
+        });
+    }
+
+    /** Closes the screen open under this key, if any. */
+    public void closeScreen(String key) {
+        glTasks.add(() -> {
+            if (handle == 0) return;
+            for (Panel q : panels) {
+                if (q != null && key.equals(q.key)) { closePanel(q); Log.i(TAG, "screen " + key + " closed"); }
+            }
+        });
+    }
+
     private Panel addPanel(int w, int h, float widthM, float x, float y, float z, float yaw) {
         int index = nativeAddPanel(handle, w, h, widthM, x, y, z, yaw);
         if (index < 0) return null;
