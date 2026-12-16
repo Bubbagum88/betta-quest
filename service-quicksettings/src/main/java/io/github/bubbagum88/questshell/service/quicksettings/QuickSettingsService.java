@@ -1,5 +1,6 @@
 package io.github.bubbagum88.questshell.service.quicksettings;
 
+import android.app.NotificationManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -32,6 +33,8 @@ public final class QuickSettingsService implements QuickSettings {
 
     private final Preferences prefs;
     private final AudioManager audio;
+    private final NotificationManager notifications;
+    private boolean warnedNoPolicyAccess;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final CopyOnWriteArrayList<Runnable> listeners = new CopyOnWriteArrayList<>();
 
@@ -48,6 +51,7 @@ public final class QuickSettingsService implements QuickSettings {
     private QuickSettingsService(Context context, Preferences prefs) {
         this.prefs = prefs;
         this.audio = context.getSystemService(AudioManager.class);
+        this.notifications = context.getSystemService(NotificationManager.class);
         int took = prefs.declare(QuickSettingsRules.schema());
         prefs.listen(keys -> main.post(() -> changed(keys)),
                 QuickSettingsRules.MIC_MUTED, QuickSettingsRules.DND, QuickSettingsRules.HAND_TRACKING);
@@ -58,7 +62,11 @@ public final class QuickSettingsService implements QuickSettings {
         context.registerReceiver(new BroadcastReceiver() {
             @Override public void onReceive(Context c, Intent i) { Log.i(TAG, "dump: " + state()); }
         }, new IntentFilter(ACTION_DUMP), "android.permission.INTERNAL_SYSTEM_WINDOW", main);
+        context.registerReceiver(new BroadcastReceiver() {
+            @Override public void onReceive(Context c, Intent i) { fromAndroidDnd(); }
+        }, new IntentFilter(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED), null, main);
         applyMic();
+        toAndroidDnd();   // the stored switch is the authority at start
         QuickSettings.Holder.set(this);
         Log.i(TAG, "started: declared " + took + " keys; " + state());
     }
@@ -67,6 +75,7 @@ public final class QuickSettingsService implements QuickSettings {
         for (String k : keys) {
             Log.i(TAG, k + " = " + prefs.read(k, Preferences.Type.BOOLEAN, Preferences.CURRENT_USER));
             if (QuickSettingsRules.MIC_MUTED.equals(k)) applyMic();
+            if (QuickSettingsRules.DND.equals(k)) toAndroidDnd();
         }
         fire();
     }
@@ -81,6 +90,35 @@ public final class QuickSettingsService implements QuickSettings {
         } catch (SecurityException e) {
             Log.e(TAG, "can't set microphone mute", e);
         }
+    }
+
+    /** do_not_disturb into Android's interruption filter (docs: ours, not stock's). */
+    private void toAndroidDnd() {
+        if (notifications == null) return;
+        boolean on = doNotDisturb();
+        int filter = notifications.getCurrentInterruptionFilter();
+        if (!QuickSettingsRules.androidNeedsChange(on, filter)) return;
+        if (!notifications.isNotificationPolicyAccessGranted()) {
+            if (!warnedNoPolicyAccess) {
+                Log.w(TAG, "no do-not-disturb access; Android's filter stays " + filter
+                        + " (grant: cmd notification allow_dnd <package>)");
+                warnedNoPolicyAccess = true;
+            }
+            return;
+        }
+        notifications.setInterruptionFilter(QuickSettingsRules.androidFilterFor(on));
+        Log.i(TAG, "Android do not disturb " + (on ? "on" : "off") + " (filter " + filter + " -> "
+                + notifications.getCurrentInterruptionFilter() + ")");
+    }
+
+    /** Android's do not disturb changed (its own tile, an app, us): follow it. */
+    private void fromAndroidDnd() {
+        if (notifications == null) return;
+        int filter = notifications.getCurrentInterruptionFilter();
+        Boolean on = QuickSettingsRules.doNotDisturbFrom(filter);
+        if (on == null || on == doNotDisturb()) return;
+        Log.i(TAG, "do_not_disturb " + on + " from Android's filter " + filter);
+        setDoNotDisturb(on);
     }
 
     private boolean bool(String key) {
