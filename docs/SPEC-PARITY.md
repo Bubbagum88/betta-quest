@@ -36,7 +36,7 @@ Status: **have** (a module implements it), **partial**, **missing**, **n/a on Li
 | 45, 26 | Guardian setup and boundary | `core` Guardian state model (PR 85) | partial: model only, no boundary from Monado |
 | 42 | Over-game overlay app | `core` overlay flow controller (PR 85); features and blockers in PR 104 | partial: model only, needs Monado overlay |
 | 32-36 | ShellEnv, runtime, system button, hand-off to VR apps | Home as HOME app (HomeSlot) | partial: HOME works; system button and VR app hand-off open |
-| 11, 17, 31, 34, 40, 44, 46, 49 | VrShell panel services, socket, services, commands, native panels | `PanelLink`, `PanelSocket`, `PanelInput` in core | n/a on Lineage: stock-only, kept for merges |
+| 11, 17, 31, 34, 40, 44, 46, 49 | VrShell panel services, socket, services, commands, native panels | `PanelInput` in core | n/a on Lineage: the VrShell panel client was removed (old launcher cleanup) |
 
 ## Betta behaviour with no spec behind it
 

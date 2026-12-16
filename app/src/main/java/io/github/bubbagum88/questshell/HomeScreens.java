@@ -269,7 +269,7 @@ final class HomeScreens {
     }
 
     private final class Nav implements ShellNav {
-        private final ShellNavHost base = new ShellNavHost(ui, ui, null);
+        private final ShellNavHost base = new ShellNavHost(ui, ui);
 
         @Override public void openScreen(ShellDestination destination, Route route) {
             ShellFeature feature;
