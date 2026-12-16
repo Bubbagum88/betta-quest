@@ -237,9 +237,10 @@ public final class LibraryFeature implements ShellFeature {
         labelParams.topMargin = Math.round(61 * density);
         card.addView(label, labelParams);
 
-        if (app.vr) {
+        boolean locked = new io.github.bubbagum88.questshell.core.AppLock(context).isLocked(app.packageName);
+        if (app.vr || locked) {
             TextView kind = new TextView(context);
-            kind.setText("VR");
+            kind.setText(locked ? (app.vr ? "Locked · VR" : "Locked") : "VR");
             kind.setTextColor(theme.textMuted);
             kind.setTextSize(10);
             FrameLayout.LayoutParams kindParams = new FrameLayout.LayoutParams(
@@ -266,7 +267,7 @@ public final class LibraryFeature implements ShellFeature {
             card.addView(dot, dotParams);
         }
 
-        card.setContentDescription(app.label + (app.vr ? ", VR" : "") + (isNew ? ", new" : ""));
+        card.setContentDescription(app.label + (app.vr ? ", VR" : "") + (locked ? ", locked" : "") + (isNew ? ", new" : ""));
         return card;
     }
 

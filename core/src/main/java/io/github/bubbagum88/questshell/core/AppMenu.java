@@ -24,6 +24,7 @@ public final class AppMenu {
     private static final int UNINSTALL = 5;
     private static final int HIDE = 8;
     private static final int RENAME = 9;
+    private static final int LOCK = 10;
 
     private AppMenu() {}
 
@@ -43,6 +44,9 @@ public final class AppMenu {
         }
         menu.add(Menu.NONE, RENAME, Menu.NONE, "Rename");
         menu.add(Menu.NONE, HIDE, Menu.NONE, app.hidden ? "Unhide" : "Hide");
+        AppLock lock = new AppLock(context);
+        boolean locked = lock.isLocked(app.packageName);
+        if (lock.available()) menu.add(Menu.NONE, LOCK, Menu.NONE, locked ? "Unlock" : "Lock");
         menu.add(Menu.NONE, INFO, Menu.NONE, "App info");
         if (!app.system) menu.add(Menu.NONE, UNINSTALL, Menu.NONE, "Uninstall");
         popup.setOnMenuItemClickListener(item -> {
@@ -69,6 +73,9 @@ public final class AppMenu {
                     break;
                 case RENAME:
                     showRename(host, app);
+                    return true;
+                case LOCK:
+                    lock.setLocked(app, !locked);
                     return true;
                 case INFO:
                     openAppInfo(context, app);
