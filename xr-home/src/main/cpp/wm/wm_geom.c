@@ -300,6 +300,33 @@ WmBounds wm_desktop_bounds(const WmDensity *d, float radius, const int *offsetPx
     return b;
 }
 
+/* ---- control bar ---- */
+
+int wm_control_bar_width(const WmDensity *d, WmShape shape, float hostWidth, float layerScale,
+                         float radius) {
+    if (layerScale <= 0.f || hostWidth <= 0.f) return 0;
+    float unit;
+    if (shape == WM_SHAPE_CYL_LANDSCAPE) unit = wm_px_angle(d);
+    else if (shape == WM_SHAPE_FLAT) unit = wm_px_metres(d, radius);
+    else return 0;
+    if (unit <= 0.f) return 0;
+    int w = (int)lroundf(hostWidth / (layerScale * unit));
+    return w < WM_CONTROL_BAR_MIN_W_PX ? 0 : w;
+}
+
+void wm_control_bar_crop(float left, float right, float visLeft, float visRight,
+                         float *cropX, float *cropW) {
+    float span = right - left;
+    float l = 0.f, r = 0.f;
+    if (span > 0.f) {
+        if (visLeft > left) l = (visLeft - left) / span;
+        if (visRight < right) r = (right - visRight) / span;
+    }
+    *cropX = l;
+    *cropW = 1.f - r - l;
+    if (*cropW < 0.f) *cropW = 0.f;
+}
+
 /* ---- adaptability ---- */
 
 bool wm_adapt_init(WmAdapt *a, float radius, float radiusMin) {

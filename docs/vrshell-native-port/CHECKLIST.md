@@ -11,7 +11,7 @@ panel geometry, input, drag and drop, control bar and bar host (quest1-DECOMP
 file named); **dropped** (Betta does not need it, reason given). Notes are our own
 words; no Meta code.
 
-**383 functions: 346 unread, 14 read, 23 rewritten, 0 dropped.**
+**383 functions: 325 unread, 27 read, 31 rewritten, 0 dropped.**
 
 ## Common/Layer/cpp (4/4)
 
@@ -151,19 +151,19 @@ words; no Meta code.
 | `0031ff3c` | `TriangleUI.cpp` | unread |  |  |
 | `0031ffcc` | `TriangleUI.cpp` | unread |  |  |
 
-## VrShell/Src/ControlBar (0/9)
+## VrShell/Src/ControlBar (9/9)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
-| `0031369c` | `ControlBar.cpp` | unread |  |  |
-| `00313c4c` | `ControlBar.cpp` | unread |  |  |
-| `00314790` | `ControlBarAction.cpp` | unread |  |  |
-| `00314d2c` | `ControlBarBackground.cpp` | unread |  |  |
-| `003150f8` | `ControlBarManager.cpp` | unread |  |  |
-| `00315460` | `ControlBarManager.cpp` | unread |  |  |
-| `00315844` | `ControlBarManager.cpp` | unread |  |  |
-| `00315a50` | `ControlBarManager.cpp` | unread |  |  |
-| `00315ab8` | `OverflowMenu.cpp` | unread |  |  |
+| `0031369c` | `ControlBar.cpp` | read |  | Control bar instance: the panel must be the well-known ControlBar panel type. |
+| `00313c4c` | `ControlBar.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_geom.c wm_control_bar_width, wm_control_bar_crop` | Control bar layout: host must be flat or landscape cylinder; strip width px = round(host width / (host layer scale * px size)), shown only from 100 px; height 40 dp; when the host is clipped at its sides the strip is cropped by the same fractions; sends controlBarShow with layer/width/state (spec 20). |
+| `00314790` | `ControlBarAction.cpp` | read |  | controlBarAction JSON: layer, action, autoClose, rightPositionDip; invalid JSON is logged (spec 20). |
+| `00314d2c` | `ControlBarBackground.cpp` | read | `xr-home/src/main/cpp/wm/wm_geom.c wm_present` | Control bar background quad: same pixel model as panels (flat or landscape cylinder only). |
+| `003150f8` | `ControlBarManager.cpp` | read |  | Control bar manager: one host per strip layer; missing host is an error. |
+| `00315460` | `ControlBarManager.cpp` | read |  | Control bar manager: strip layer names come from the control bar panel's pool; invalid name is an error. |
+| `00315844` | `ControlBarManager.cpp` | read |  | Overflow menu needs the control bar panel created and a valid layer name. |
+| `00315a50` | `ControlBarManager.cpp` | read |  | Host lookup for a strip layer. |
+| `00315ab8` | `OverflowMenu.cpp` | read |  | overflowMenuShow: layer, controlBarLayer, sourceAction to the ControlBar panel (spec 20). |
 
 ## VrShell/Src/Core (0/10)
 
@@ -260,24 +260,24 @@ words; no Meta code.
 | `00210cf4` | `ISDKDragDropController.cpp` | read |  | Interaction-SDK drag controller on background: clears drag state. |
 | `00210d48` | `ISDKDragDropController.cpp` | read |  | Same, second entry point. |
 
-## VrShell/Src/Graphics (0/29)
+## VrShell/Src/Graphics (12/29)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
 | `0036543c` | `CachedProgram.cpp` | unread |  |  |
 | `003654bc` | `CachedProgram.cpp` | unread |  |  |
-| `001ec85a` | `Compositor.cpp` | unread |  |  |
-| `00365d5c` | `Compositor.cpp` | unread |  |  |
-| `003662e0` | `Compositor.cpp` | unread |  |  |
-| `003663f0` | `Compositor.cpp` | unread |  |  |
-| `0036689c` | `Compositor.cpp` | unread |  |  |
-| `00366b90` | `Compositor.cpp` | unread |  |  |
-| `00366c58` | `Compositor.cpp` | unread |  |  |
-| `00366c94` | `Compositor.cpp` | unread |  |  |
-| `00366ee8` | `Compositor.cpp` | unread |  |  |
-| `00366f40` | `Compositor.cpp` | unread |  |  |
-| `00366ff8` | `Compositor.cpp` | unread |  |  |
-| `00367688` | `Compositor.cpp` | unread |  |  |
+| `001ec85a` | `Compositor.cpp` | read |  | Compositor: a null surface added is an error. |
+| `00365d5c` | `Compositor.cpp` | read |  | Compositor: enables/disables the planar passthrough mask buffer; logs eye buffer size at VR mode entry. |
+| `003662e0` | `Compositor.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_layers.c wm_frame_begin` | Compositor begin frame: only from Uninitialized or FrameEnded. |
+| `003663f0` | `Compositor.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_layers.c wm_layers_order` | Compositor end frame: joins the 13 slots in order (back to front) and submits. |
+| `0036689c` | `Compositor.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_layers.c wm_retire_poll, wm_retire_push` | Previous-frame ring (MAX_PREV_FRAMES 2): poll fences without waiting; stop at a busy one unless both slots are taken, then free the oldest anyway; then hold this frame's layer resources and swapchains behind a new fence. |
+| `00366b90` | `Compositor.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_layers.c wm_frame_begin` | Same begin-frame state check (second path). |
+| `00366c58` | `Compositor.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_layers.c wm_frame_end` | State must be FrameBegan or FrameEnded here. |
+| `00366c94` | `Compositor.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_layers.c wm_layers_add` | Adding a layer needs FrameBegan; layer goes into its slot. |
+| `00366ee8` | `Compositor.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_layers.c wm_layers_add` | Layer slot assignment by kind (spec 47 slot table). |
+| `00366f40` | `Compositor.cpp` | read |  | Null surface check (second entry). |
+| `00366ff8` | `Compositor.cpp` | read |  | Draw surfaces: count added each frame is bounded by the list size. |
+| `00367688` | `Compositor.cpp` | read |  | Planar passthrough mask framebuffer creation (logs before/after). |
 | `003693a8` | `Framebuffer.cpp` | unread |  |  |
 | `00369694` | `Framebuffer.cpp` | unread |  |  |
 | `0036b590` | `LayerGeometryResource.cpp` | unread |  |  |

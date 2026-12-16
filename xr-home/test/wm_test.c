@@ -3,9 +3,11 @@
  * from the code under test. */
 #include "../src/main/cpp/wm/wm_geom.h"
 #include "../src/main/cpp/wm/wm_input.h"
+#include "../src/main/cpp/wm/wm_layers.h"
 
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 static int fails;
 #define CHECK(c) do { if (!(c)) { printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); fails++; } } while (0)
@@ -220,7 +222,72 @@ static void input(void) {
     CHECK(c.exited == 5 && c.entered == -1);
 }
 
+static void control_bar(void) {
+    WmDensity d = wm_density(NULL, NULL, false, 0, 0);
+    float pa = 2 * 3.14159265f / (16 * 360);
+    /* a 1024 px landscape cylinder host: 1024 px strip */
+    CHECK(wm_control_bar_width(&d, WM_SHAPE_CYL_LANDSCAPE, 1024 * pa, 1.f, 1.f) == 1024);
+    /* flat host 1.117 m at r 1: 1024 px; at layer scale 2, 512 */
+    CHECK(wm_control_bar_width(&d, WM_SHAPE_FLAT, 1.1170107f, 1.f, 1.f) == 1024);
+    CHECK(wm_control_bar_width(&d, WM_SHAPE_FLAT, 1.1170107f, 2.f, 1.f) == 512);
+    CHECK(wm_control_bar_width(&d, WM_SHAPE_CYL_LANDSCAPE, 99 * pa, 1.f, 1.f) == 0);
+    CHECK(wm_control_bar_width(&d, WM_SHAPE_CYL_LANDSCAPE, 100 * pa, 1.f, 1.f) == 100);
+    CHECK(wm_control_bar_width(&d, WM_SHAPE_CYL_PORTRAIT, 1024 * pa, 1.f, 1.f) == 0);
+    CHECK(wm_dp_to_px(&d, WM_CONTROL_BAR_H_DP) == 40);
+    float x, w;
+    wm_control_bar_crop(0, 10, 2, 9, &x, &w);
+    NEAR(x, 0.2f, 1e-6f); NEAR(w, 0.7f, 1e-6f);
+    wm_control_bar_crop(0, 10, -1, 11, &x, &w);
+    NEAR(x, 0, 0); NEAR(w, 1, 0);
+}
+
+static int released[16], nrel;
+static bool fence_done(uintptr_t f, void *u) { (void)u; return f >= 100; }
+static void rel(int id, void *u) { (void)u; released[nrel++] = id; }
+
+static void layers(void) {
+    WmLayerList l;
+    wm_layers_clear(&l);
+    wm_layers_add(&l, WM_SLOT_TOP, 9);
+    wm_layers_add(&l, WM_SLOT_PANELS, 3);
+    wm_layers_add(&l, WM_SLOT_ENVIRONMENT, 1);
+    wm_layers_add(&l, WM_SLOT_PANELS, 4);
+    wm_layers_add(&l, WM_SLOT_GUARDIAN_BACK, 0);
+    wm_layers_add(&l, WM_SLOT_GUARDIAN_FRONT, 8);
+    int o[8];
+    int n = wm_layers_order(&l, o, 8);
+    CHECK(n == 6 && o[0] == 0 && o[1] == 1 && o[2] == 3 && o[3] == 4 && o[4] == 8 && o[5] == 9);
+    CHECK(!wm_layers_add(&l, WM_SLOT_COUNT, 1));
+
+    WmFrameState s = WM_FRAME_UNINIT;
+    CHECK(!wm_frame_end(&s));
+    CHECK(wm_frame_begin(&s));
+    CHECK(!wm_frame_begin(&s));
+    CHECK(wm_frame_end(&s));
+    CHECK(wm_frame_begin(&s));
+
+    WmRetire r;
+    memset(&r, 0, sizeof r);
+    int a[2] = {1, 2}, b[1] = {3}, c[1] = {4};
+    /* frame A behind a busy fence (5), frame B behind a busy fence (6) */
+    wm_retire_poll(&r, fence_done, NULL, rel, NULL);
+    CHECK(wm_retire_push(&r, 5, a, 2));
+    wm_retire_poll(&r, fence_done, NULL, rel, NULL);
+    CHECK(nrel == 0);                       /* one busy frame: kept */
+    CHECK(wm_retire_push(&r, 6, b, 1));
+    wm_retire_poll(&r, fence_done, NULL, rel, NULL);
+    /* two busy: the oldest (A) is freed anyway, B kept */
+    CHECK(nrel == 2 && released[0] == 2 && released[1] == 1);
+    CHECK(wm_retire_push(&r, 100, c, 1));
+    r.q[(r.start) % 2].fence = 101;         /* B's fence now signalled */
+    wm_retire_poll(&r, fence_done, NULL, rel, NULL);
+    CHECK(nrel == 4 && released[2] == 3 && released[3] == 4);
+    CHECK(r.start == r.end);
+}
+
 int main(void) {
+    control_bar();
+    layers();
     input();
     density();
     flat();

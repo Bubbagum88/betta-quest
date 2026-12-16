@@ -36,3 +36,24 @@ address	status	betta	note
 001ffef0	read	xr-home/src/main/cpp/wm/wm_input.h WM_SURF_CLICK_GRAB	Click-grab adapter needs a draggable context (the thing that moves).
 001fff40	read	xr-home/src/main/cpp/wm/wm_input.h WM_SURF_CLICK_GRAB	Click-grab adapter hit test forwards to the wrapped hit-testable.
 001ffacc	read	-	Hit-testable adapter: wraps one hit-testable (null is an error).
+00313c4c	rewritten	xr-home/src/main/cpp/wm/wm_geom.c wm_control_bar_width, wm_control_bar_crop	Control bar layout: host must be flat or landscape cylinder; strip width px = round(host width / (host layer scale * px size)), shown only from 100 px; height 40 dp; when the host is clipped at its sides the strip is cropped by the same fractions; sends controlBarShow with layer/width/state (spec 20).
+0031369c	read	-	Control bar instance: the panel must be the well-known ControlBar panel type.
+00314d2c	read	xr-home/src/main/cpp/wm/wm_geom.c wm_present	Control bar background quad: same pixel model as panels (flat or landscape cylinder only).
+00314790	read	-	controlBarAction JSON: layer, action, autoClose, rightPositionDip; invalid JSON is logged (spec 20).
+003150f8	read	-	Control bar manager: one host per strip layer; missing host is an error.
+00315460	read	-	Control bar manager: strip layer names come from the control bar panel's pool; invalid name is an error.
+00315844	read	-	Overflow menu needs the control bar panel created and a valid layer name.
+00315a50	read	-	Host lookup for a strip layer.
+00315ab8	read	-	overflowMenuShow: layer, controlBarLayer, sourceAction to the ControlBar panel (spec 20).
+001ec85a	read	-	Compositor: a null surface added is an error.
+00365d5c	read	-	Compositor: enables/disables the planar passthrough mask buffer; logs eye buffer size at VR mode entry.
+003662e0	rewritten	xr-home/src/main/cpp/wm/wm_layers.c wm_frame_begin	Compositor begin frame: only from Uninitialized or FrameEnded.
+003663f0	rewritten	xr-home/src/main/cpp/wm/wm_layers.c wm_layers_order	Compositor end frame: joins the 13 slots in order (back to front) and submits.
+0036689c	rewritten	xr-home/src/main/cpp/wm/wm_layers.c wm_retire_poll, wm_retire_push	Previous-frame ring (MAX_PREV_FRAMES 2): poll fences without waiting; stop at a busy one unless both slots are taken, then free the oldest anyway; then hold this frame's layer resources and swapchains behind a new fence.
+00366b90	rewritten	xr-home/src/main/cpp/wm/wm_layers.c wm_frame_begin	Same begin-frame state check (second path).
+00366c58	rewritten	xr-home/src/main/cpp/wm/wm_layers.c wm_frame_end	State must be FrameBegan or FrameEnded here.
+00366c94	rewritten	xr-home/src/main/cpp/wm/wm_layers.c wm_layers_add	Adding a layer needs FrameBegan; layer goes into its slot.
+00366ee8	rewritten	xr-home/src/main/cpp/wm/wm_layers.c wm_layers_add	Layer slot assignment by kind (spec 47 slot table).
+00366f40	read	-	Null surface check (second entry).
+00366ff8	read	-	Draw surfaces: count added each frame is bounded by the list size.
+00367688	read	-	Planar passthrough mask framebuffer creation (logs before/after).

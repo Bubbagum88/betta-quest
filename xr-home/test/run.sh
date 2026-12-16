@@ -8,5 +8,5 @@ python3 -I "$here/make_fixture.py" "$tmp/scene.zip"
 echo "not a zip" > "$tmp/bad.zip"
 cc -Wall -Wextra -fsanitize=address,undefined -o "$tmp/scene_test" "$here/scene_test.c" "$here/../src/main/cpp/scene.c" -lz -lm
 "$tmp/scene_test" "$tmp/scene.zip" "$tmp/bad.zip"
-cc -Wall -Wextra -Werror -fsanitize=address,undefined -o "$tmp/wm_test" "$here/wm_test.c" "$here/../src/main/cpp/wm/wm_geom.c" "$here/../src/main/cpp/wm/wm_input.c" -lm
+cc -Wall -Wextra -Werror -fsanitize=address,undefined -o "$tmp/wm_test" "$here/wm_test.c" "$here/../src/main/cpp/wm/wm_geom.c" "$here/../src/main/cpp/wm/wm_input.c" "$here/../src/main/cpp/wm/wm_layers.c" -lm
 "$tmp/wm_test"

@@ -137,6 +137,25 @@ void wm_side_by_side(const WmDensity *d, const int *widthPx, int n, int resizing
 WmBounds wm_desktop_bounds(const WmDensity *d, float radius, const int *offsetPx,
                            const int *widthPx, const int *heightPx, int n);
 
+/* ---- Control bar under a window ------------------------------------- */
+
+#define WM_CONTROL_BAR_H_DP     40.0f  /* strip height */
+#define WM_CONTROL_BAR_MIN_W_PX 100    /* narrower hosts get no strip */
+
+/* The strip's width in pixels for a host window: the host's width in its
+ * own units (flat: metres; landscape cylinder: yaw radians) over the
+ * host's layer scale times one pixel's size, rounded. 0 = no strip (host
+ * narrower than 100 px, zero or negative scale, or a shape VrShell
+ * refuses: only flat and landscape cylinder host a strip). */
+int wm_control_bar_width(const WmDensity *d, WmShape hostShape, float hostWidth,
+                         float hostLayerScale, float radius);
+
+/* When the host is clipped at its sides (visible part [visLeft, visRight]
+ * of full extent [left, right], in the host's units), the strip is cropped
+ * by the same fractions. Writes the crop (x, w) for the strip. */
+void wm_control_bar_crop(float left, float right, float visLeft, float visRight,
+                         float *cropX, float *cropW);
+
 /* ---- Adaptability (desktop vs tablet distance) ------------------------ */
 
 #define WM_ADAPT_HANDLE_BEYOND_MIN 0.2f
