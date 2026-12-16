@@ -38,10 +38,10 @@ final class ControlBar extends Presentation {
     static final int GRIP_W = 64;
 
     /**
-     * Stock shell colours (docs/STYLE-VALUES.md, v50 SystemUX colours): panel gray 80 strip,
-     * gray 10 glyphs, secondary white 60 % for the name, raised gray 70 behind a pressed button.
+     * The newer v50 dark set (quest1-DECOMP spec 58 section 2): control bar 0E161B, primary icon
+     * F1F4F7, secondary white 60 % for the name, pressed overlay white 10 % behind a button.
      */
-    private static final int BG = 0xFF2D2D2D, INK = 0xFFF0F0F0, MUTED = 0x99FFFFFF, HOVER = 0xFF3B3B3B;
+    private static final int BG = 0xFF0E161B, INK = 0xFFF1F4F7, MUTED = 0x99FFFFFF, HOVER = 0x19FFFFFF;
 
     private final String title;
     private final Runnable onClose, onMin, onBack;
