@@ -1,0 +1,160 @@
+/*
+ * Betta window manager: panel geometry, hit-testing, resizing and the
+ * side-by-side desktop layout.
+ *
+ * Behaviour matches VrShell's native shell (libshell.so, VrShell
+ * 455911078, firmware v50) as described in quest1-DECOMP specs 39 and 47
+ * and the per-function notes in docs/vrshell-native-port.md. The code and
+ * names are Betta's own. Pure C, no OpenXR or GL, so it runs in host tests
+ * (xr-home/test/wm_test.c).
+ *
+ * Units, as in VrShell: a panel is sized in panel pixels. Width is an angle
+ * around the user (pixels / ppd degrees, whatever the distance); height is
+ * metres at the panel's radius. dp turn into pixels through layout scale.
+ */
+#ifndef BETTA_WM_GEOM_H
+#define BETTA_WM_GEOM_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* ---- Pixel model ------------------------------------------------------ */
+
+#define WM_PPD_DEFAULT          16    /* ro.ovr.displaydensity unset */
+#define WM_PPD_OVERRIDE_MIN     13    /* debug override clamp */
+#define WM_PPD_OVERRIDE_MAX     26
+#define WM_LAYOUT_SCALE_DEFAULT 1.0f  /* ro.ovr.layoutscale unset */
+#define WM_LAYOUT_SCALE_MIN     1.0f
+#define WM_LAYOUT_SCALE_MAX     2.0f
+
+typedef struct {
+    float ppd;          /* panel pixels per degree of view */
+    float layoutScale;  /* panel pixels per dp */
+} WmDensity;
+
+/* Density from the two system property strings (NULL or "" = unset). When
+ * overrideOn, the override values are clamped as VrShell clamps them. */
+WmDensity wm_density(const char *displayDensityProp, const char *layoutScaleProp,
+                     bool overrideOn, int ppdOverride, float layoutScaleOverride);
+
+int   wm_dp_to_px(const WmDensity *d, float dp);          /* round(scale*dp) */
+float wm_px_angle(const WmDensity *d);                     /* radians per px */
+float wm_px_metres(const WmDensity *d, float radius);      /* metres per px at radius */
+float wm_metres_px(const WmDensity *d, float radius);      /* px per metre at radius */
+/* A size in metres at a radius, as panel pixels (VrShell's RequestResize). */
+int   wm_metres_to_px(const WmDensity *d, float radius, float layerScale, float metres);
+
+/* ---- Shapes and presentation ----------------------------------------- */
+
+/* Numbers are the socket `configure` shape numbers (spec 46). */
+typedef enum {
+    WM_SHAPE_HIDDEN = 0,
+    WM_SHAPE_FLAT = 1,
+    WM_SHAPE_CYL_LANDSCAPE = 2,
+    WM_SHAPE_CYL_PORTRAIT = 3,
+    WM_SHAPE_SCREEN = 14,
+} WmShape;
+
+typedef struct { float x, y, z; } WmVec3;
+typedef struct { float x, y, z, w; } WmQuat;
+typedef struct { WmQuat q; WmVec3 p; } WmPose;
+/* Part of the panel texture actually shown, 0..1 (VrShell's clipping rect). */
+typedef struct { float x, y, w, h; } WmCrop;
+
+typedef struct {
+    WmShape shape;
+    WmPose pose;        /* flat: centre of the quad. cylinder: centre of the
+                           circle, -Z towards the arc's middle */
+    float radius;       /* cylinder radius (metres); for flat, the
+                           density radius used to size it */
+    float widthM;       /* flat: quad width; cylinder: arc length */
+    float heightM;
+    float centralAngle; /* cylinder only: arc angle (radians) */
+} WmPresentation;
+
+/* Lays out a panel of wPx x hPx pixels. Returns false (and a hidden
+ * presentation) for a zero-sized panel. Crop shrinks what is shown and
+ * moves it so the shown part stays centred where the full panel was
+ * (VrShell does the same); a crop wider than 1 is clamped. */
+bool wm_present(const WmDensity *d, WmShape shape, int wPx, int hPx, float radius,
+                float layerScale, WmCrop crop, WmPose pose, WmPresentation *out);
+
+/* Ray against a presentation. Like VrShell this is a segment test: the
+ * ray runs from `start` for `maxLen` metres. On a hit returns true with
+ * (u, v) on the panel texture (u right, v down, 0..1) and the hit point.
+ * Cylinders are hit from inside only (the user's side). */
+bool wm_hit(const WmPresentation *pr, WmVec3 start, WmVec3 dir, float maxLen,
+            float *u, float *v, WmVec3 *hit);
+
+/* ---- Resizing --------------------------------------------------------- */
+
+#define WM_RESIZE_MIN_W   320
+#define WM_RESIZE_MAX_W   1600
+#define WM_RESIZE_MIN_H   500
+#define WM_RESIZE_MAX_H   960
+#define WM_RESIZE_EDGE_DP 24.0f
+
+typedef struct { int minW, maxW, minH, maxH; } WmResizeLimits;
+
+/* Parses com.oculus.vrshell.free_resizing_limits ("minW,maxW,minH,maxH").
+ * Anything but exactly four integers gives the default (all caps). The
+ * result is forced into VrShell's fixed window; 0 for a max = the cap. */
+WmResizeLimits wm_resize_limits(const char *metaData);
+void wm_resize_clamp(const WmResizeLimits *l, int *wPx, int *hPx);
+/* True when u (0..1 across the window) is within 24 dp of a side edge. */
+bool wm_on_resize_edge(const WmDensity *d, int wPx, float u);
+
+/* ---- Desktop: monitors and the side-by-side layout -------------------- */
+
+#define WM_EMPTY_MONITOR_W_DP 800.0f
+#define WM_EMPTY_MONITOR_H_DP 500.0f
+#define WM_DESKTOP_MARGIN_DP  16.0f
+#define WM_MAX_LAYOUT         8
+
+/* Bounds in (yaw radians, height metres), as VrShell keeps them. */
+typedef struct { float yawMin, yawMax, yMin, yMax; } WmBounds;
+
+/* Side-by-side layout of a row of windows around the user. Input: each
+ * window's width in pixels, which one (if any) is being resized, and the
+ * gap between windows in dp. The resizing window stays where it is
+ * (anchorPx); with none resizing the middle one (n/2) is the anchor and
+ * goes back to offset 0. Others are packed outwards at half widths plus the
+ * gap: lower indices to the left (positive yaw), higher to the right.
+ * Writes each window's centre offset in pixels and its yaw in radians. */
+void wm_side_by_side(const WmDensity *d, const int *widthPx, int n, int resizing,
+                     int anchorPx, float gapDp, int *offsetPx, float *yaw);
+
+/* Bounds of the desktop: union of window bounds, grown by 16 dp. */
+WmBounds wm_desktop_bounds(const WmDensity *d, float radius, const int *offsetPx,
+                           const int *widthPx, const int *heightPx, int n);
+
+/* ---- Adaptability (desktop vs tablet distance) ------------------------ */
+
+#define WM_ADAPT_HANDLE_BEYOND_MIN 0.2f
+
+typedef struct {
+    float radius;        /* current */
+    float radiusMin;
+    float handleRadius;  /* where the move handle starts */
+} WmAdapt;
+
+/* Returns false when radius < radiusMin (VrShell treats that as a bug). */
+bool wm_adapt_init(WmAdapt *a, float radius, float radiusMin);
+
+/* ---- Transitions ------------------------------------------------------ */
+
+/* A 0..1 value that walks linearly to its target over `duration` seconds,
+ * stepping by the frame time clamped to 10..33.3 ms (so a hitch never jumps
+ * it). A duration <= 0 snaps. Returns true once at the target. */
+typedef struct { float value; float duration; double lastTime; } WmFade;
+
+bool wm_fade_step(WmFade *f, float target, double nowSeconds);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

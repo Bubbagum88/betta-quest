@@ -1,0 +1,16 @@
+address	status	betta	note
+00333310	rewritten	xr-home/src/main/cpp/wm/wm_geom.c wm_present	Portrait-cylinder presentation: metres/px = r*2pi/(ppd*360) times layer scale; crop recentres; arc and height swap; texture rotated 90 degrees.
+003336e0	rewritten	xr-home/src/main/cpp/wm/wm_geom.c wm_present	Landscape-cylinder presentation: same pixel model; central angle = arc px / circle px * 2pi; crop shifts by a yaw.
+00333b34	rewritten	xr-home/src/main/cpp/wm/wm_geom.c wm_present	Flat presentation: width/height = px * metres/px * crop; crop centre offset, y flipped.
+00332f10	rewritten	xr-home/src/main/cpp/wm/wm_geom.c wm_hit	Ray hit: segment in panel space; flat = plane crossing either way, u = x/2+0.5, v = 0.5-y/2; cylinder = start inside, end outside unit circle, u from atan2 over the arc; portrait swaps (u=v, v=1-u). Betta adds the 0..1 bounds check VrShell leaves to its caller.
+00302b7c	rewritten	xr-home/src/main/cpp/wm/wm_geom.c wm_on_resize_edge	On-resize-edge: fraction = layoutScale*24/widthPx; u below it or above 1-it.
+003160b0	rewritten	xr-home/src/main/cpp/wm/wm_geom.c wm_adapt_init	Adaptability controller: radius below minimum is fatal; handle starts at min + 0.2 m.
+0030b104	rewritten	xr-home/src/main/cpp/wm/wm_geom.c wm_side_by_side	Side-by-side relayout: only one resizing window; anchor = resizing one (keeps offset) else middle (n/2, offset 0); neighbours packed at half widths + gap (layoutScale * gap dp); yaw = px * 2pi/(ppd*360).
+0030b4cc	read	-	Side-by-side constructor: collects the desktop's monitors in order; must be exactly 3 (static three-monitor cooperative desktop).
+0033b244	rewritten	xr-home/src/main/cpp/wm/wm_geom.c wm_fade_step	TransitioningFactor step: linear by dt/duration, dt clamped 10..33.3 ms, value clamped 0..1, duration <= 0 snaps.
+0030ddfc	read	xr-home/src/main/cpp/wm/wm_geom.c wm_fade_step	TransitioningFactor (map variant): same step rule per key.
+00325ab2	read	xr-home/src/main/cpp/wm/wm_geom.c wm_fade_step	TransitioningFactor: same step rule.
+003cec04	read	-	Layer clipping rect must be <= 1x1 and only on flat or landscape cylinder.
+003cee10	rewritten	xr-home/src/main/cpp/wm/wm_geom.c wm_present	Texture clipping may not expand width/height (Betta clamps crop to 0..1).
+003cef28	rewritten	xr-home/src/main/cpp/wm/wm_geom.c wm_present	Same clipping guard (second overload).
+003cf060	rewritten	xr-home/src/main/cpp/wm/wm_geom.c wm_present	Same clipping guard (third overload).
