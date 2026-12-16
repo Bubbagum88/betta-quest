@@ -24,6 +24,10 @@ final class AndroidPagesSection implements SettingsSection {
             // Standard actions (Android resolves them): per-app notifications and default apps.
             {"App notifications", "android.settings.ALL_APPS_NOTIFICATION_SETTINGS"},
             {"Default apps", "android.settings.MANAGE_DEFAULT_APPS_SETTINGS"},
+            {"Screen lock and security", "android.settings.SECURITY_SETTINGS"},
+            {"Accessibility services", "android.settings.ACCESSIBILITY_SETTINGS"},
+            {"Text-to-speech", "android.settings.TTS_SETTINGS"},
+            {"Keyboards", "android.settings.INPUT_METHOD_SETTINGS"},
     };
 
     @Override public String title() { return "Android settings"; }
