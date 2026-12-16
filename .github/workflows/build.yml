@@ -17,6 +17,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
+          # Write the Gradle cache from main and lineage, not only the default branch
+          # (setup-gradle's default), so lineage's pull requests start from a warm one.
+          cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/lineage' }}
       # The private signing key (app/build.gradle). Secrets aren't given to
       # pull requests from forks; those build with the committed debug key.
       - name: Signing key
