@@ -5,6 +5,7 @@ import android.app.Presentation;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.Display;
+import android.view.MotionEvent;
 
 /**
  * A Betta panel that is only its content: the dock, or a Betta screen such as
@@ -49,5 +50,10 @@ final class SimplePresentation extends Presentation {
     void destroyContent() {
         if (content != null) content.destroy();
         content = null;
+    }
+
+    /** A pointer touch, in panel pixels. */
+    void dispatchTouch(MotionEvent ev) {
+        if (getWindow() != null) getWindow().getDecorView().dispatchTouchEvent(ev);
     }
 }
