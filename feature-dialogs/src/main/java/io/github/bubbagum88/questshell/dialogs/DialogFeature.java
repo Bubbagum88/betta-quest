@@ -522,7 +522,6 @@ public final class DialogFeature implements ShellFeature {
             if (b instanceof Button) ((Button) b).setMinHeight(0);
         }
     }
-    }
 
     private void updateSelectionGatedButtons() {
         boolean hasSelection = !listSelection.isEmpty();
