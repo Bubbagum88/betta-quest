@@ -58,7 +58,8 @@ name centred across the strip. The system also has pin, cast and a "more" menu (
 **Resizing** works as on the system (spec 47 section 3): grab any of an app window's four corners, within 24 dp
 (`PanelGeometry.RESIZE_EDGE_DP`) of both sides, and drag outward to grow it or inward to shrink it; the window
 scales about its centre within its resize limits. Betta also keeps a resize grip at the right end of the strip.
-The corners are not drawn yet (the system draws corner icons; Betta's come once the corner shader settles). Back sends the Back key to the app on its window's
+While the pointer is in a corner zone, a bright band follows the window's rounded edge at that corner (the
+system shows a corner icon; the band is Betta's own), drawn by the panel shader from `nativeSetPanelHandles`. Back sends the Back key to the app on its window's
 display (spec 20 makes back an action the window handles). Zones by x position: the three button slots (left 144 px)
 are touches sent to the bar's view; the grip (right 64 px) resizes; anything else moves. Move and resize start a **native drag**: while it is active the pointer is captured by the bar plane and the window and bar
 are placed from the pose read in the same frame, so a fast hand stays attached. A drag ends on release; the new place is saved,

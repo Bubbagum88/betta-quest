@@ -71,6 +71,7 @@ typedef struct {
     bool drawn;              // the chain holds a released image of the current size
     bool hidden;             // minimised: not drawn, not hit
     float rTop, rBottom;     // corner radius in image pixels, top and bottom edges (0: square)
+    float handleZone;        // resize corners: zone in image pixels (0: not resizable, none drawn)
     float curU, curV, curOn; // the cursor as last drawn
 } Panel;
 
@@ -258,6 +259,7 @@ static const char *kPanelFs =
     "uniform vec3 cursor;\n"  // u, v (top-left origin), visible
     "uniform vec2 size;\n"    // the panel in pixels
     "uniform vec2 radii;\n"   // corner radius in pixels: top edge, bottom edge
+    "uniform float zone;\n"   // resize-corner zone in pixels (0: none)
     "in vec2 uv; out vec4 o;\n"
     "void main(){\n"
     "  vec2 t = (stMatrix * vec4(uv, 0.0, 1.0)).xy;\n"
@@ -269,6 +271,18 @@ static const char *kPanelFs =
     "  vec2 q = abs(uv * size - size * 0.5) - (size * 0.5 - vec2(radius));\n"
     "  float dist = length(max(q, 0.0)) - radius;\n"
     "  float a = radius > 0.0 ? clamp(0.5 - dist, 0.0, 1.0) : 1.0;\n"
+    // The resize handle: while the pointer is in a corner zone, a bright band
+    // follows the rounded edge just inside that corner (the system shows an
+    // icon at the corner it will resize from; this band is Betta's own).
+    "  if (zone > 0.0 && cursor.z > 0.5) {\n"
+    "    vec2 pc = cursor.xy * size, fp = vec2(uv.x, 1.0 - uv.y) * size;\n"
+    "    vec2 k = vec2(pc.x <= zone ? 0.0 : (pc.x >= size.x - zone ? 1.0 : -1.0),\n"
+    "                  pc.y <= zone ? 0.0 : (pc.y >= size.y - zone ? 1.0 : -1.0));\n"
+    "    if (k.x >= 0.0 && k.y >= 0.0) {\n"
+    "      vec2 corner = k * size, near = abs(fp - corner);\n"
+    "      if (max(near.x, near.y) < zone * 1.6 && abs(dist + 7.0) < 2.5) c = vec4(1.0);\n"
+    "    }\n"
+    "  }\n"
     "  o = vec4(c.rgb * a, a);\n"
     "}\n";
 
@@ -798,6 +812,7 @@ static int panel_add(Home *h, uint32_t wPx, uint32_t hPx, float widthM, XrVector
         p->used = true;
         p->drawn = false;
         p->rTop = p->rBottom = 20.0f;   // stock's "all 20" until the panel says otherwise
+        p->handleZone = 0.0f;
         LOGI("panel %d: %ux%u px, %.2f m wide", i, wPx, hPx, widthM);
         return i;
     }
@@ -1287,6 +1302,7 @@ static void frame(Home *h, const float *stMatrices) {
                 glUniform2f(glGetUniformLocation(h->panelProgram, "radii"),
                             p->rTop < lim ? p->rTop : lim, p->rBottom < lim ? p->rBottom : lim);
             }
+            glUniform1f(glGetUniformLocation(h->panelProgram, "zone"), p->handleZone);
             glUniform3f(glGetUniformLocation(h->panelProgram, "cursor"), h->u, h->v,
                         h->hitPanel == i ? 1.0f : 0.0f);
             glDrawArrays(GL_TRIANGLES, 0, 3);
@@ -1444,6 +1460,17 @@ JNIEXPORT void JNICALL JNI(nativeSetPanelCorners)(JNIEnv *env, jclass cls, jlong
     if (index < 0 || index >= MAX_PANELS || !h->panels[index].used) return;
     h->panels[index].rTop = top;
     h->panels[index].rBottom = bottom;
+    h->panels[index].drawn = false;
+}
+
+// Marks a window resizable from its corners (render thread): zone is the corner zone in
+// image pixels (spec 47: 24 dp), 0 for none. Only drawing uses it; HomeRenderer starts the resize.
+JNIEXPORT void JNICALL JNI(nativeSetPanelHandles)(JNIEnv *env, jclass cls, jlong handle, jint index,
+                                                  jfloat zone) {
+    (void)env; (void)cls;
+    Home *h = (Home *)(intptr_t)handle;
+    if (index < 0 || index >= MAX_PANELS || !h->panels[index].used) return;
+    h->panels[index].handleZone = zone;
     h->panels[index].drawn = false;
 }
 
