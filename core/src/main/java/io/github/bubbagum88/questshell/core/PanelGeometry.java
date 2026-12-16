@@ -90,4 +90,19 @@ public final class PanelGeometry {
     public static int clamp(int v, int lo, int hi) {
         return Math.max(lo, Math.min(hi, v));
     }
+
+    /**
+     * Where an auto-placed window moves to when another window closes (spec 47
+     * section 2: windows sit side by side outward from the centre, so a closed
+     * one leaves a gap). A window on the same side and further out moves
+     * inward by the closed window's width plus the gap; others stay.
+     * Angles are yaw in radians, negative one side and positive the other.
+     */
+    public static float closeGapYaw(float yaw, float closedYaw, float closedWidthDeg, float gapDeg) {
+        if (yaw == 0f || closedYaw == 0f || (yaw < 0f) != (closedYaw < 0f)) return yaw;
+        if (Math.abs(yaw) <= Math.abs(closedYaw)) return yaw;
+        float shift = (float) Math.toRadians(closedWidthDeg + gapDeg);
+        float moved = Math.abs(yaw) - shift;
+        return Math.signum(yaw) * Math.max(moved, 0f);
+    }
 }
