@@ -15,7 +15,6 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
-import android.widget.AbsListView;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.BaseAdapter;
@@ -34,8 +33,6 @@ import io.github.bubbagum88.questshell.core.Dialogs;
 import io.github.bubbagum88.questshell.core.MetaShell;
 import io.github.bubbagum88.questshell.core.ShellFeature;
 import io.github.bubbagum88.questshell.core.ShellHost;
-import io.github.bubbagum88.questshell.core.Theme;
-import io.github.bubbagum88.questshell.core.Themes;
 import io.github.bubbagum88.questshell.core.Storage;
 import io.github.bubbagum88.questshell.library.LibraryQuery.Filter;
 import io.github.bubbagum88.questshell.library.LibraryQuery.Sort;
@@ -58,6 +55,7 @@ public final class LibraryFeature implements ShellFeature {
     private static final String PREFS = "library";
     private static final String KEY_SORT = "sort";
     private static final String KEY_FILTER = "filter";
+    private static final int ACCENT = 0xFF4C8BF5;
 
     private final List<AppEntry> all = new ArrayList<>();
     private final List<AppEntry> shown = new ArrayList<>();
@@ -144,11 +142,10 @@ public final class LibraryFeature implements ShellFeature {
         root.addView(empty);
 
         GridView grid = new GridView(context);
-        grid.setColumnWidth(Math.round(170 * density));
+        grid.setColumnWidth(Math.round(120 * density));
         grid.setNumColumns(GridView.AUTO_FIT);
         grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
         grid.setVerticalSpacing(Math.round(8 * density));
-        grid.setHorizontalSpacing(Math.round(8 * density));
         adapter = new BaseAdapter() {
             @Override public int getCount() { return shown.size(); }
             @Override public Object getItem(int position) { return shown.get(position); }
@@ -198,79 +195,63 @@ public final class LibraryFeature implements ShellFeature {
         empty.setVisibility(shown.isEmpty() && !all.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
-    /**
-     * One grid tile (spec 51 tablet numbers): a 170 x 96 dp rounded card in the
-     * theme's tile colour, a 48 dp icon 13 dp from the top, the name in a 113 dp
-     * wide, two-line box from 61 dp down, a "VR" mark in the corner for VR apps,
-     * and a dot when the app is new.
-     */
+    /** One grid tile: icon, name, VR/2D, and a dot when the app is new. */
     private View tile(Context context, AppEntry app) {
         float density = context.getResources().getDisplayMetrics().density;
-        Theme theme = Themes.current(context);
-        FrameLayout card = new FrameLayout(context);
-        card.setLayoutParams(new AbsListView.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, Math.round(96 * density)));
-        // Baked depth (design 2026-12-16): lit from above, so the top is a touch lighter than the bottom.
-        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[] {io.github.bubbagum88.questshell.core.Shade.shift(theme.tileBg, 0.06f),
-                        io.github.bubbagum88.questshell.core.Shade.shift(theme.tileBg, -0.08f)});
-        bg.setCornerRadius(theme.radiusTile * density);
-        card.setBackground(bg);
+        FrameLayout wrap = new FrameLayout(context);
+        wrap.setLayoutParams(new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        LinearLayout col = new LinearLayout(context);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(Gravity.CENTER_HORIZONTAL);
+        int pad = Math.round(8 * density);
+        col.setPadding(pad, pad, pad, pad);
 
         ImageView icon = new ImageView(context);
         icon.setImageDrawable(app.icon);
-        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        int iconPx = Math.round(48 * density);
-        FrameLayout.LayoutParams iconParams = new FrameLayout.LayoutParams(iconPx, iconPx);
-        iconParams.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-        iconParams.topMargin = Math.round(13 * density);
-        card.addView(icon, iconParams);
+        int iconPx = Math.round(64 * density);
+        col.addView(icon, new LinearLayout.LayoutParams(iconPx, iconPx));
 
         TextView label = new TextView(context);
         label.setText(app.label);
-        label.setTextColor(theme.text);
-        label.setTextSize(Math.max(11, theme.labelSp - 1));
-        label.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.TOP);
-        label.setMaxLines(2);
+        label.setTextColor(context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_text_primary));
+        label.setGravity(Gravity.CENTER);
+        label.setMaxLines(1);
         label.setEllipsize(TextUtils.TruncateAt.END);
-        FrameLayout.LayoutParams labelParams = new FrameLayout.LayoutParams(
-                Math.round(113 * density), ViewGroup.LayoutParams.WRAP_CONTENT);
-        labelParams.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-        labelParams.topMargin = Math.round(61 * density);
-        card.addView(label, labelParams);
+        label.setPadding(0, Math.round(4 * density), 0, 0);
+        col.addView(label);
 
+        TextView kind = new TextView(context);
+        // App lock (spec 52): a locked app says so under its name.
         boolean locked = new io.github.bubbagum88.questshell.core.AppLock(context).isLocked(app.packageName);
-        if (app.vr || locked) {
-            TextView kind = new TextView(context);
-            kind.setText(locked ? (app.vr ? "Locked · VR" : "Locked") : "VR");
-            kind.setTextColor(theme.textMuted);
-            kind.setTextSize(10);
-            FrameLayout.LayoutParams kindParams = new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            kindParams.gravity = Gravity.TOP | Gravity.START;
-            kindParams.topMargin = Math.round(6 * density);
-            kindParams.leftMargin = Math.round(8 * density);
-            card.addView(kind, kindParams);
-        }
+        kind.setText((app.vr ? "VR" : "2D") + (locked ? " \u00B7 Locked" : ""));
+        kind.setTextColor(context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_text_secondary));
+        kind.setTextSize(11);
+        kind.setGravity(Gravity.CENTER);
+        col.addView(kind);
+
+        wrap.addView(col, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         boolean isNew = seen != null && seen.unseen(app.packageName);
         if (isNew) {
             View dot = new View(context);
             GradientDrawable circle = new GradientDrawable();
             circle.setShape(GradientDrawable.OVAL);
-            circle.setColor(theme.accent);
+            circle.setColor(ACCENT);
             dot.setBackground(circle);
             int dotPx = Math.round(10 * density);
-            int margin = Math.round(8 * density);
+            int margin = Math.round(6 * density);
             FrameLayout.LayoutParams dotParams = new FrameLayout.LayoutParams(dotPx, dotPx);
             dotParams.gravity = Gravity.TOP | Gravity.END;
             dotParams.topMargin = margin;
             dotParams.rightMargin = margin;
-            card.addView(dot, dotParams);
+            wrap.addView(dot, dotParams);
         }
 
-        card.setContentDescription(app.label + (app.vr ? ", VR" : "") + (locked ? ", locked" : "") + (isNew ? ", new" : ""));
-        return card;
+        wrap.setContentDescription(app.label + (locked ? ", locked" : "") + (isNew ? ", new" : ""));
+        return wrap;
     }
 
     /** The per-app menu (spec 15): everything here talks only to Android. */

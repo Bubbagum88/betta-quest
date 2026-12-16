@@ -76,3 +76,20 @@ The native ones are logged once as `switches:`.
 `ControllerTestContent` reads `/dev/q1track/poses` (seqlock file, layout in
 `TrackState`) and walks through each control, showing raw button bits and
 saving `controller-test.txt` under the app's external files directory.
+
+## Stock arrangement: Library, dock and screens on separate panels
+
+With the default (Stacked) layout Home shows what stock Betta shows under
+VrShell, built from the same feature classes as `main`:
+
+- main panel: the Library (`LibraryFeature`, restored from `main`) with its
+  search, filter, sort and "Meta's Library" switch;
+- dock panel (`HomeRenderer.setDock`): `DockFeature` alone on its own panel,
+  under the main panel's control bar, on a clear background;
+- Settings, Quick settings, Notifications and Profile: each its own panel in
+  front of the main one, opened from the dock (`HomeRenderer.toggleScreen`),
+  closed by its control bar or by pressing the same dock button again.
+
+`HomeScreens` (app module) wires the features and the link router. The other
+layouts (Classic, Navigator) keep everything on the one main panel because
+they draw their own dock. Tested: compiled by CI only; not seen on a headset.
