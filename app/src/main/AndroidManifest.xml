@@ -61,6 +61,28 @@
             branch (isaac's choice 12-15). If Home can't start it opens
             the flat Betta screen instead (HomeActivity).
         -->
+        <!--
+            The shell launch broadcast (specs 29, 46): systemux:// routes and
+            app targets from other apps and system parts. Same router as
+            Home's own links; dropped when Home is not running. Only senders
+            that hold INTERNAL_SYSTEM_WINDOW (system and platform-signed
+            parts, root) can reach it; loosen that if apps should send it too.
+        -->
+        <receiver
+            android:name=".ShellLaunchReceiver"
+            android:permission="android.permission.INTERNAL_SYSTEM_WINDOW"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.oculus.vrshell.intent.action.LAUNCH" />
+                <action android:name="com.oculus.vrshell.intent.action.OVERLAY" />
+                <data android:scheme="systemux" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.oculus.vrshell.intent.action.LAUNCH" />
+                <action android:name="com.oculus.vrshell.intent.action.OVERLAY" />
+            </intent-filter>
+        </receiver>
+
         <activity-alias
             android:name=".HomeSlot"
             android:targetActivity=".HomeActivity"
