@@ -17,6 +17,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 #include <android/log.h>
 #include "env.h"
@@ -885,13 +886,50 @@ static int build_lines(Home *h, Vertex *out, int max, int *roomCount, const XrPo
     return n;
 }
 
+// ---- Where the frame's time goes ---------------------------------------------
+// Milliseconds per step, logged once a second as average and worst over the
+// second ("prof"). wait = xrWaitFrame (pacing, not work); acquire = waiting for
+// a swapchain image (a GPU or compositor stall shows here); the rest is the
+// app's own work between xrBeginFrame and xrEndFrame.
+enum { P_WAIT, P_INPUT, P_LOCATE, P_ROOM, P_PANELS, P_OVERLAY, P_END, P_ACQUIRE, P_WORK, P_COUNT };
+static const char *const prof_names[P_COUNT] = {"wait", "input", "locate", "room", "panels",
+                                                "overlay", "end", "acquire", "work"};
+static struct { double sum[P_COUNT], max[P_COUNT]; int frames; double since; } prof;
+
+static double now_ms(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return t.tv_sec * 1000.0 + t.tv_nsec / 1e6;
+}
+
+static void prof_add(int step, double ms) {
+    prof.sum[step] += ms;
+    if (ms > prof.max[step]) prof.max[step] = ms;
+}
+
+static void prof_frame_done(double now) {
+    prof.frames++;
+    if (prof.since == 0) prof.since = now;
+    if (now - prof.since < 1000) return;
+    char line[256];
+    int n = snprintf(line, sizeof line, "prof %d frames:", prof.frames);
+    for (int i = 0; i < P_COUNT && n < (int)sizeof line; i++)
+        n += snprintf(line + n, sizeof line - (size_t)n, " %s %.1f/%.1f", prof_names[i],
+                      prof.sum[i] / prof.frames, prof.max[i]);
+    LOGI("%s (avg/max ms)", line);
+    memset(&prof, 0, sizeof prof);
+    prof.since = now;
+}
+
 static uint32_t acquire(Chain *c) {
+    double t0 = now_ms();
     uint32_t index = 0;
     XrSwapchainImageAcquireInfo ai = {XR_TYPE_SWAPCHAIN_IMAGE_ACQUIRE_INFO};
     xrAcquireSwapchainImage(c->handle, &ai, &index);
     XrSwapchainImageWaitInfo wi = {XR_TYPE_SWAPCHAIN_IMAGE_WAIT_INFO};
     wi.timeout = XR_INFINITE_DURATION;
     xrWaitSwapchainImage(c->handle, &wi);
+    prof_add(P_ACQUIRE, now_ms() - t0);
     glBindFramebuffer(GL_FRAMEBUFFER, c->fbos[index]);
     glViewport(0, 0, (GLsizei)c->width, (GLsizei)c->height);
     return index;
@@ -906,13 +944,17 @@ static void release(Chain *c) {
 static void frame(Home *h, const float *stMatrices) {
     XrFrameWaitInfo fwi = {XR_TYPE_FRAME_WAIT_INFO};
     XrFrameState fs = {XR_TYPE_FRAME_STATE};
+    double tWait = now_ms();
     if (XR_FAILED(xrWaitFrame(h->session, &fwi, &fs))) return;
+    double tBegin = now_ms();
+    prof_add(P_WAIT, tBegin - tWait);
     XrFrameBeginInfo fbi = {XR_TYPE_FRAME_BEGIN_INFO};
     if (XR_FAILED(xrBeginFrame(h->session, &fbi))) return;
 
     if (h->wantRecenter) { h->wantRecenter = false; recenter(h, fs.predictedDisplayTime); }
 
     // Input
+    double tInput = now_ms();
     const XrActiveActionSet active = {h->actions, XR_NULL_PATH};
     XrActionsSyncInfo sync = {XR_TYPE_ACTIONS_SYNC_INFO};
     sync.countActiveActionSets = 1;
@@ -1042,6 +1084,9 @@ static void frame(Home *h, const float *stMatrices) {
     XrCompositionLayerProjectionView opv[2];
     XrCompositionLayerQuad quads[MAX_PANELS];
 
+    double tRender = now_ms();
+    prof_add(P_INPUT, tRender - tInput);
+    double tRoom = tRender, tPanels = tRender, tOverlay = tRender;
     if (fs.shouldRender) {
         XrViewLocateInfo vli = {XR_TYPE_VIEW_LOCATE_INFO};
         vli.viewConfigurationType = XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO;
@@ -1051,6 +1096,8 @@ static void frame(Home *h, const float *stMatrices) {
         XrView views[2] = {{XR_TYPE_VIEW}, {XR_TYPE_VIEW}};
         uint32_t nv = 0;
         xrLocateViews(h->session, &vli, &vs, 2, &nv, views);
+        tRoom = now_ms();
+        prof_add(P_LOCATE, tRoom - tRender);
 
         Vertex lines[400];
         int roomCount = 0;
@@ -1107,6 +1154,8 @@ static void frame(Home *h, const float *stMatrices) {
         proj.views = pv;
         if (!h->overlaySession) layers[layerCount++] = (const XrCompositionLayerBaseHeader *)&proj;
 
+        tPanels = now_ms();
+        prof_add(P_ROOM, tPanels - tRoom);
         // The panels: copy each surface into its quad layer's image and
         // draw the cursor on the one the pointer is on.
         glUseProgram(h->panelProgram);
@@ -1146,6 +1195,8 @@ static void frame(Home *h, const float *stMatrices) {
             layers[layerCount++] = (const XrCompositionLayerBaseHeader *)q;
         }
 
+        tOverlay = now_ms();
+        prof_add(P_PANELS, tOverlay - tPanels);
         // Lasers and controllers go in a second projection layer after the
         // panels, so a panel never hides them. Transparent where nothing is drawn.
         if (useOverlay && lineCount > roomCount) {
@@ -1180,12 +1231,18 @@ static void frame(Home *h, const float *stMatrices) {
         }
     }
 
+    double tEnd = now_ms();
+    if (fs.shouldRender) prof_add(P_OVERLAY, tEnd - tOverlay);
     XrFrameEndInfo fei = {XR_TYPE_FRAME_END_INFO};
     fei.displayTime = fs.predictedDisplayTime;
     fei.environmentBlendMode = XR_ENVIRONMENT_BLEND_MODE_OPAQUE;
     fei.layerCount = layerCount;
     fei.layers = layers;
     xrEndFrame(h->session, &fei);
+    double tDone = now_ms();
+    prof_add(P_END, tDone - tEnd);
+    prof_add(P_WORK, tDone - tBegin);  // everything between xrBeginFrame and the end of xrEndFrame
+    prof_frame_done(tDone);
 }
 
 // ---- JNI ------------------------------------------------------------------
