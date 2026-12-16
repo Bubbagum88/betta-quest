@@ -9,9 +9,7 @@ import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.graphics.drawable.Drawable;
 import android.widget.Button;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -30,7 +28,6 @@ final public class DestinationFeature implements ShellFeature {
     private static final String TAG = "Betta/Destination";
     private Context context;
     private TextView heading;
-    private ImageView icon;
     private Button primary;
     private Button secondary;
     private String prelaunchApp;
@@ -50,7 +47,6 @@ final public class DestinationFeature implements ShellFeature {
         root = LayoutInflater.from(context).inflate(R.layout.destination_view, parent, false);
 
         heading = root.findViewById(R.id.dest_heading);
-        icon = root.findViewById(R.id.dest_icon);
 
         primary = root.findViewById(R.id.dest_primary);
         VrButtons.apply(primary, VrButtons.Style.PRIMARY);
@@ -95,7 +91,6 @@ final public class DestinationFeature implements ShellFeature {
         if (heading == null || context == null) return;
         if (prelaunchApp != null && !prelaunchApp.isEmpty()) {
             heading.setText(labelFor(prelaunchApp));
-            showIcon(prelaunchApp);
             primary.setText("Open");
             secondary.setText("Cancel");
             VrButtons.apply(secondary, VrButtons.Style.SECONDARY);
@@ -117,7 +112,6 @@ final public class DestinationFeature implements ShellFeature {
         }
         pausedApp = pkg;
         heading.setText(pkg != null ? labelFor(pkg) : "App paused");
-        showIcon(pkg);
     }
 
     /**
@@ -140,20 +134,6 @@ final public class DestinationFeature implements ShellFeature {
                     + (result.output.isEmpty() ? "" : ", " + result.output));
             view.post(() -> host.sendCommand("quitAndHide"));
         }, "destination-quit").start();
-    }
-
-    /** The app's own icon (spec 19: package manager label and icon); hidden when unknown. */
-    private void showIcon(String pkg) {
-        if (icon == null) return;
-        Drawable d = null;
-        if (pkg != null) {
-            try {
-                d = context.getPackageManager().getApplicationIcon(pkg);
-            } catch (PackageManager.NameNotFoundException ignored) {
-            }
-        }
-        icon.setImageDrawable(d);
-        icon.setVisibility(d == null ? View.GONE : View.VISIBLE);
     }
 
     private String labelFor(String pkg) {
