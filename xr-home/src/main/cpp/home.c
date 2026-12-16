@@ -79,6 +79,7 @@ typedef struct {
     XrAction gripAction;
     XrActionSet actions;
     XrAction aimAction, selectAction, backAction;
+    bool selectDown[HANDS];          // each hand's trigger, for the outline and laser colour
     XrPath handPath[HANDS];
     // Hands (optional)
     bool handExts;           // both hand extensions enabled at instance creation
@@ -835,13 +836,17 @@ static int build_lines(Home *h, Vertex *out, int max, int *roomCount, const XrPo
         XrVector3f e = (active && h->hitPanel >= 0) ? hitPoint
                                           : (XrVector3f){o.x + d.x * 3, o.y + d.y * 3, o.z + d.z * 3};
         float a = active ? 0.9f : 0.3f;
-        out[n++] = (Vertex){o.x, o.y, o.z, 0.6f, 0.8f, 1.0f, a};
-        out[n++] = (Vertex){e.x, e.y, e.z, 0.6f, 0.8f, 1.0f, a * 0.4f};
+        // A pulled trigger turns the laser white so a press shows even when nothing is hit.
+        float cr = h->selectDown[hand] ? 1.0f : 0.6f, cg = h->selectDown[hand] ? 1.0f : 0.8f;
+        out[n++] = (Vertex){o.x, o.y, o.z, cr, cg, 1.0f, a};
+        out[n++] = (Vertex){e.x, e.y, e.z, cr, cg, 1.0f, a * 0.4f};
     }
     for (int hand = 0; hand < HANDS && n + CTL_VERTS <= max; hand++) {
         if (!gripValid[hand]) continue;
-        n = hand == HAND_LEFT ? build_controller(out, n, grip[hand], 0.5f, 0.9f, 1.0f)
-                              : build_controller(out, n, grip[hand], 1.0f, 0.8f, 0.5f);
+        // White while that hand's trigger is pulled; otherwise blue (left) or amber (right).
+        if (h->selectDown[hand]) n = build_controller(out, n, grip[hand], 1.0f, 1.0f, 1.0f);
+        else n = hand == HAND_LEFT ? build_controller(out, n, grip[hand], 0.5f, 0.9f, 1.0f)
+                                   : build_controller(out, n, grip[hand], 1.0f, 0.8f, 0.5f);
     }
     return n;
 }
@@ -891,6 +896,7 @@ static void frame(Home *h, const float *stMatrices) {
         if (XR_SUCCEEDED(xrGetActionStateBoolean(h->session, &gi, &b)) && b.isActive &&
             b.changedSinceLastSync && b.currentState)
             h->activeHand = hand;  // the hand that last pulled its trigger points
+        h->selectDown[hand] = b.isActive && b.currentState;
         if (hand == h->activeHand) h->pressed = b.isActive && b.currentState;
 
         XrSpaceLocation loc = {XR_TYPE_SPACE_LOCATION};
