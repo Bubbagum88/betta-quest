@@ -1,0 +1,10 @@
+#!/bin/sh
+# Runs on a PC with cc, python3 and zlib: sh xr-home/test/run.sh
+set -e
+here=$(cd "$(dirname "$0")" && pwd)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+python3 -I "$here/make_fixture.py" "$tmp/scene.zip"
+echo "not a zip" > "$tmp/bad.zip"
+cc -Wall -Wextra -fsanitize=address,undefined -o "$tmp/scene_test" "$here/scene_test.c" "$here/../src/main/cpp/scene.c" -lz -lm
+"$tmp/scene_test" "$tmp/scene.zip" "$tmp/bad.zip"
