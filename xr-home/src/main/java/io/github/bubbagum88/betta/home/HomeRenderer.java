@@ -71,8 +71,8 @@ public final class HomeRenderer extends Thread {
                                      float x, float y, float z, float yaw);
     static native int nativePanelTexture(long handle, int index);
     static native void nativeRemovePanel(long handle, int index);
-    static native void nativeBeginDrag(long handle, int win, int bar, boolean resize, float scaleLo,
-                                       float scaleHi, float widthDeg0);
+    static native void nativeBeginDrag(long handle, int win, int bar, boolean resize, int side,
+                                       float scaleLo, float scaleHi, float widthDeg0);
     static native void nativeEndDrag(long handle, float[] out);
     static native void nativeSetPanelPose(long handle, int index, float widthM, float x, float y,
                                           float z, float yaw);
@@ -749,24 +749,44 @@ public final class HomeRenderer extends Thread {
     /** Render thread only: the move or resize under way. The native side follows the pointer. */
     private Drag drag;
 
-    /** Grab on a control bar: close is a touch, the middle moves, the grip resizes. */
+    /** Grab on a control bar: the buttons are touches, the grip resizes, the rest moves. */
     private boolean startDrag(Panel bar, float xPx) {
         Panel w = bar.owner;
         if (w == null) return false;
         // The buttons at the left end are touches, not a drag; the rest of the strip moves
         // the window, and the grip at the right end resizes it.
         if (xPx < ControlBar.BUTTONS_W) return false;
+        boolean resize = xPx > bar.width - ControlBar.GRIP_W;
+        return beginDrag(w, bar, resize, 1);
+    }
+
+    /**
+     * Grab on a window's corner: a resize, as the system does it (spec 47
+     * section 3: the four corners are the resize handles, and the pointer
+     * counts as on one within 24 dp of the sides). Only an app window that
+     * allows free resizing; anywhere else the grab is a touch for the app.
+     */
+    private boolean startCornerResize(Panel w, float xPx, float yPx) {
+        if (w.app == null || w.bar == null || !w.canResize) return false;
+        int side = PanelGeometry.resizeCorner(xPx, yPx, w.width, w.height,
+                PanelGeometry.RESIZE_EDGE_DP * w.scale);
+        if (side == 0) return false;
+        Log.i(TAG, "resize from the " + (side < 0 ? "left" : "right") + " corner of " + w.app);
+        return beginDrag(w, w.bar, true, side);
+    }
+
+    private boolean beginDrag(Panel w, Panel bar, boolean resize, int side) {
         Drag d = new Drag();
         d.window = w;
         d.bar = bar;
-        d.resize = xPx > bar.width - ControlBar.GRIP_W;
+        d.resize = resize;
         if (d.resize && !w.canResize) return false;   // the app opts out of free resizing
         d.w0 = w.width;
         d.h0 = w.height;
         int[] lim = w.limits != null ? w.limits : PanelGeometry.resizeLimits(null);
         float lo = Math.max(lim[0] / (float) d.w0, lim[2] / (float) d.h0);
         float hi = Math.min(lim[1] / (float) d.w0, lim[3] / (float) d.h0);
-        nativeBeginDrag(handle, w.index, bar.index, d.resize, lo, hi, PanelGeometry.degrees(d.w0, PPD));
+        nativeBeginDrag(handle, w.index, bar.index, d.resize, side, lo, hi, PanelGeometry.degrees(d.w0, PPD));
         drag = d;
         return true;
     }
@@ -1002,6 +1022,10 @@ public final class HomeRenderer extends Thread {
             } else if (down && downPanel < 0 && hit >= 0 && panels[hit] != null
                     && panels[hit].owner != null
                     && startDrag(panels[hit], out[1] * panels[hit].width)) {
+                consumed = true;
+            } else if (down && downPanel < 0 && hit >= 0 && panels[hit] != null
+                    && startCornerResize(panels[hit], out[1] * panels[hit].width,
+                            out[2] * panels[hit].height)) {
                 consumed = true;
             }
             if (!consumed && p != null) {

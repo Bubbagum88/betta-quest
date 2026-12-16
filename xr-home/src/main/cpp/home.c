@@ -133,6 +133,7 @@ typedef struct {
     // follow the ray in the same frame, so a fast hand cannot outrun the grab.
     struct {
         bool active, resize;
+        float side;              // resize: +1 grabbed at the right (grip, right corners), -1 at the left
         int win, bar;
         float hitYaw0, hitY0, yaw0, y0, dist, widthM0, widthDeg0, lo, hi;
         float yaw, y, widthM, scale;
@@ -847,8 +848,9 @@ static void drag_update(Home *h, XrVector3f hit) {
         float y = h->drag.y0 + (hitY - h->drag.hitY0);
         h->drag.y = y < 0.3f ? 0.3f : (y > 2.6f ? 2.6f : y);
     } else {
-        // Dragging the grip out widens the window on both sides of its centre.
-        float grown = -wrap_angle(hy - h->drag.hitYaw0) * 180.0f / (float)M_PI * 2.0f;
+        // Dragging a right-hand handle to the right, or a left-hand one to the left,
+        // widens the window on both sides of its centre (yaw grows to the left).
+        float grown = -h->drag.side * wrap_angle(hy - h->drag.hitYaw0) * 180.0f / (float)M_PI * 2.0f;
         float s = (h->drag.widthDeg0 + grown) / h->drag.widthDeg0;
         h->drag.scale = s < h->drag.lo ? h->drag.lo : (s > h->drag.hi ? h->drag.hi : s);
         h->drag.widthM = h->drag.widthM0 * h->drag.scale;
@@ -1356,12 +1358,13 @@ JNIEXPORT jint JNICALL JNI(nativeAddPanel)(JNIEnv *env, jclass cls, jlong handle
 
 // Moves and scales a panel (render thread, between frames); the pixel size
 // stays. Same position convention as nativeAddPanel.
-// Starts moving (resize false) or resizing a window by its control bar, from where
-// the pointer is now. scaleLo / scaleHi bound a resize; widthDeg0 is the window's
+// Starts moving (resize false) or resizing a window, from where the pointer is now:
+// by its control bar, or for a resize by one of the window's corners (side -1 left,
+// 1 right). The grab is held on the bar's plane, which is the window's plane. scaleLo / scaleHi bound a resize; widthDeg0 is the window's
 // width in degrees of view.
 JNIEXPORT void JNICALL JNI(nativeBeginDrag)(JNIEnv *env, jclass cls, jlong handle, jint win, jint bar,
-                                            jboolean resize, jfloat scaleLo, jfloat scaleHi,
-                                            jfloat widthDeg0) {
+                                            jboolean resize, jint side, jfloat scaleLo,
+                                            jfloat scaleHi, jfloat widthDeg0) {
     (void)env; (void)cls;
     Home *h = (Home *)(intptr_t)handle;
     if (win < 0 || win >= MAX_PANELS || bar < 0 || bar >= MAX_PANELS) return;
@@ -1370,6 +1373,7 @@ JNIEXPORT void JNICALL JNI(nativeBeginDrag)(JNIEnv *env, jclass cls, jlong handl
     float off = h->stage ? 0.0f : 1.6f;
     h->drag.active = true;
     h->drag.resize = resize;
+    h->drag.side = side < 0 ? -1.0f : 1.0f;
     h->drag.win = win;
     h->drag.bar = bar;
     h->drag.hitYaw0 = atan2f(-h->hitPoint.x, -h->hitPoint.z);

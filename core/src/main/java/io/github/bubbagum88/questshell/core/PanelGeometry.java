@@ -112,4 +112,28 @@ public final class PanelGeometry {
         }
         return centres;
     }
+
+    /** VrShell's resize zone: within this many dp of a window's side (spec 47 section 3). */
+    public static final int RESIZE_EDGE_DP = 24;
+
+    /**
+     * Which resize corner a point on a window is in (spec 47 section 3: the
+     * system resizes a window from its four corners; the pointer counts as on
+     * a resize edge within {@link #RESIZE_EDGE_DP} of the side). A corner is
+     * where a vertical and a horizontal edge zone meet.
+     *
+     * @param x     pointer x in window pixels, 0 at the left
+     * @param y     pointer y in window pixels, 0 at the top
+     * @param zone  the edge zone in the same pixels (24 dp times layout scale
+     *              and any supersampling)
+     * @return -1 for a left corner, 1 for a right corner, 0 for none
+     */
+    public static int resizeCorner(float x, float y, float width, float height, float zone) {
+        if (x < 0 || y < 0 || x > width || y > height) return 0;
+        boolean top = y <= zone, bottom = y >= height - zone;
+        if (!top && !bottom) return 0;
+        if (x <= zone) return -1;
+        if (x >= width - zone) return 1;
+        return 0;
+    }
 }
