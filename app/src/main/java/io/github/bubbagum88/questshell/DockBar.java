@@ -338,7 +338,6 @@ final class DockBar implements ShellFeature {
         tiles.addView(buildIconTile(context, runningState(app.packageName), iconView -> {
             iconView.setImageDrawable(app.icon);
             iconView.setContentDescription(app.label);
-            iconView.setBackgroundResource(io.github.bubbagum88.questshell.core.R.drawable.vr_icon_mask);
             VrTooltips.attach(iconView, app.label, PanelInput.MAIN_LAYER, "top", cmd -> host.sendCommand(cmd));
         }, v -> {
             VrTooltips.hide(cmd -> host.sendCommand(cmd));
@@ -389,7 +388,6 @@ final class DockBar implements ShellFeature {
                                View.OnLongClickListener onLongClick) {
         View tile = LayoutInflater.from(context).inflate(R.layout.dock_icon_tile, tiles, false);
         ImageView iconView = tile.findViewById(R.id.dock_tile_icon);
-        iconView.setClipToOutline(true);
         iconView.setOnClickListener(onClick);
         VrDepth.set(iconView, VrDepth.DEFAULT_DEPTH);
         if (onLongClick != null) iconView.setOnLongClickListener(onLongClick);

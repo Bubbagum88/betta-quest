@@ -6,12 +6,11 @@
     android:orientation="vertical"
     android:paddingTop="5dp">
 
-    <ImageView
+    <io.github.bubbagum88.questshell.core.HighlightImageView
         android:id="@+id/dock_tile_icon"
         android:layout_width="40dp"
         android:layout_height="40dp"
         android:defaultFocusHighlightEnabled="false"
-        android:foreground="@drawable/vr_tile_highlight"
         android:scaleType="fitCenter" />
 
     <View
