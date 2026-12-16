@@ -157,16 +157,34 @@ public final class HomeRenderer extends Thread {
      * way, as a VrShell window.
      */
     boolean openAppWindow(Intent intent) {
-        if (intent.getComponent() == null || handle == 0) return false;
-        if (isVrApp(intent.getComponent().getPackageName())) return false;  // it takes the view itself
+        if (handle == 0) return false;
+        // Any start that names one activity: a launcher tile, a settings page, a share, an
+        // uninstall, an open-file. An implicit intent is resolved the way Android would; if that
+        // needs a choice, the chooser itself opens in the window and the app it starts stays there.
+        android.content.ComponentName target = intent.getComponent();
+        if (target == null) {
+            android.content.pm.ResolveInfo found = activity.getPackageManager()
+                    .resolveActivity(intent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY);
+            if (found == null || found.activityInfo == null) {
+                Log.w(TAG, "escape: nothing answers " + intent);
+                return false;
+            }
+            target = new android.content.ComponentName(found.activityInfo.packageName, found.activityInfo.name);
+        }
+        if (isVrApp(target.getPackageName())) return false;  // it takes the view itself
         if (!root.ensureStarted()) {
-            Log.w(TAG, "escape: no root helper, so " + intent.getComponent().flattenToShortString()
+            Log.w(TAG, "escape: no root helper, so " + target.flattenToShortString()
                     + " cannot open in a window");
             return false;
         }
-        String component = intent.getComponent().flattenToShortString();
+        String component = target.flattenToShortString();
+        // A plain launcher start (no data or extras) reopens the app's existing window; anything
+        // carrying data is a new request and gets its own window.
+        boolean plain = intent.getComponent() != null && intent.getData() == null
+                && (intent.getExtras() == null || intent.getExtras().isEmpty())
+                && Intent.ACTION_MAIN.equals(intent.getAction());
         glTasks.add(() -> {
-            if (restoreMinimized(component, -1)) return;   // opened again: bring the window back
+            if (plain && restoreMinimized(component, -1)) return;   // opened again: bring the window back
             Panel p = newAppPanel(component);
             if (p == null) {
                 Log.w(TAG, "escape: no free panel for " + component);
@@ -174,17 +192,20 @@ public final class HomeRenderer extends Thread {
                 return;
             }
             int displayId = p.display.getDisplay().getDisplayId();
-            Log.i(TAG, "app window " + p.index + " on display " + displayId + ": " + component);
-            root.launch(displayId, component, ok -> {
+            Log.i(TAG, "app window " + p.index + " on display " + displayId + ": " + intent);
+            RootClient.Result done = ok -> {
                 if (!ok) {
-                    Log.w(TAG, "escape: root launch failed for " + component + "; opening it on the flat screen");
+                    Log.w(TAG, "escape: root launch failed for " + intent + "; opening it on the flat screen");
                     glTasks.add(() -> closePanel(p));
                     main.post(() -> activity.startActivity(intent));
                 }
-            });
+            };
+            if (plain) root.launch(displayId, component, done);
+            else root.launchIntent(displayId, intent, done);
         });
         return true;
     }
+
 
     /**
      * A new app window with its display and control bar, placed by the

@@ -102,6 +102,34 @@ final class RootClient {
         });
     }
 
+    /**
+     * Starts a whole Intent (data, type, extras) on a display. Fails (result
+     * false) when the intent can't be sent: an extra holding a binder or a
+     * file descriptor can't be marshalled.
+     */
+    void launchIntent(int displayId, android.content.Intent intent, Result result) {
+        android.os.Parcel parcel = android.os.Parcel.obtain();
+        String hex;
+        try {
+            intent.writeToParcel(parcel, 0);
+            byte[] bytes = parcel.marshall();
+            StringBuilder sb = new StringBuilder(bytes.length * 2);
+            for (byte b : bytes) sb.append(String.format("%02x", b & 0xff));
+            hex = sb.toString();
+        } catch (RuntimeException e) {
+            Log.w(TAG, "can't send " + intent + " to the root helper: " + e);
+            result.done(false);
+            return;
+        } finally {
+            parcel.recycle();
+        }
+        worker.execute(() -> {
+            String answer = send("intent " + displayId + " " + hex);
+            Log.i(TAG, "launch " + intent + " on " + displayId + ": " + answer);
+            result.done(answer != null && answer.startsWith("ok"));
+        });
+    }
+
     void touch(int displayId, int action, float x, float y, long downTime) {
         worker.execute(() -> send("touch " + displayId + " " + action + " " + x + " " + y + " " + downTime));
     }
