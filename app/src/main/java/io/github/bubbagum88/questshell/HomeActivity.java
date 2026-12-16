@@ -71,7 +71,13 @@ public class HomeActivity extends Activity {
             return content;
         });
         screens = new HomeScreens(this, this, renderer);
-        if (split(this)) renderer.setDock((ui, activity) -> screens.dock(ui));
+        if (split(this)) {
+            // Stock's arrangement (decomp-vs-lineage section 3): the Library is an
+            // 800 x 500 panel named on its control bar, the dock its own bar below.
+            renderer.setMainSize(800, 500);
+            renderer.setMainTitle("Library");
+            renderer.setDock((ui, activity) -> screens.dock(ui));
+        }
         // No OpenXR runtime (or no panel): open Betta's flat screen, so
         // Home as the HOME app never leaves the headset without a launcher.
         renderer.setOnSetupFailed(() -> startActivity(

@@ -27,6 +27,18 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 public final class HomeRenderer extends Thread {
     static final String TAG = "BettaHome";
     static final int MAIN_W = 1280, MAIN_H = 800, DPI = 160;
+    /** The main panel's size in pixels: Betta's screen, 1280 x 800 unless the host asks for stock's. */
+    private volatile int mainW = MAIN_W, mainH = MAIN_H;
+
+    /**
+     * The main panel's size (before {@link #start}). Stock's Library is 800 x 500
+     * (spec 17 capture: "resizes #main to 800x500").
+     */
+    public void setMainSize(int w, int h) { mainW = w; mainH = h; }
+
+    /** The name on the main panel's control bar ("Betta" unless the host names its screen, e.g. "Library"). */
+    private volatile String mainTitle = "Betta";
+    public void setMainTitle(String title) { mainTitle = title; }
     /** VIRTUAL_DISPLAY_FLAG_DESTROY_CONTENT_ON_REMOVAL (hidden): close the app with its window. */
     private static final int FLAG_DESTROY_CONTENT_ON_REMOVAL = 1 << 8;
 
@@ -77,6 +89,10 @@ public final class HomeRenderer extends Thread {
     static native void nativeSetPanelPose(long handle, int index, float widthM, float x, float y,
                                           float z, float yaw);
     static native void nativeSetPanelHidden(long handle, int index, boolean hidden);
+    static native void nativeSetPanelCorners(long handle, int index, float top, float bottom);
+
+    /** Stock's corner radius in panel pixels (spec 17 capture: layerSurfaceGeometryBorderRadius 20). */
+    static final float CORNER = 20f;
     static native boolean nativeResizePanel(long handle, int index, int widthPx, int heightPx,
                                             float widthM);
     static native boolean nativeSetEnvironment(long handle, String scenePath);
@@ -294,7 +310,7 @@ public final class HomeRenderer extends Thread {
             if (!any) { appCount = 0; edgeDeg[0] = edgeDeg[1] = 0f; }
             int side = (appCount++ % 2 == 0) ? -1 : 1;
             float widthDeg = PanelGeometry.degrees(w, PPD);
-            if (edgeDeg[0] == 0f) { edgeDeg[0] = edgeDeg[1] = PanelGeometry.degrees(MAIN_W, PPD) / 2f; }
+            if (edgeDeg[0] == 0f) { edgeDeg[0] = edgeDeg[1] = PanelGeometry.degrees(mainW, PPD) / 2f; }
             int s = side < 0 ? 0 : 1;
             float centreDeg = edgeDeg[s] + GAP_DEG + widthDeg / 2f;
             edgeDeg[s] = centreDeg + widthDeg / 2f;
@@ -588,17 +604,17 @@ public final class HomeRenderer extends Thread {
      */
     public void setDock(PanelContent.Factory dock) { this.dock = dock; }
 
-    /** VrShell's bar layer size on the Quest 1 (spec 17 capture): a separate bar, wider than the panel. */
-    static final int DOCK_W = 1329, DOCK_H = 88;
+    /** Stock's bar (decomp-vs-lineage section 1): 68 px tall (spec 17 capture), about 799 px (50 degrees) wide. */
+    static final int DOCK_W = 799, DOCK_H = 68;
 
     /** Render thread: the dock panel, its own bar centred under the main panel's control bar. */
     private void addDock(Panel mainPanel, PanelContent.Factory factory) {
-        float mainW = mainPanel.widthM;
-        float mainH = mainW * MAIN_H / MAIN_W;
-        float barH = mainW * ControlBar.H / MAIN_W;
+        float metresPerPx = mainPanel.widthM / mainW;
+        float hMain = metresPerPx * mainH;
+        float barH = metresPerPx * ControlBar.H;
         float wM = widthM(DOCK_W, MAIN_DIST);   // same pixels per degree as the main panel
         float dockH = wM * DOCK_H / DOCK_W;
-        float y = mainPanel.y - mainH / 2f - barH - 0.05f - dockH / 2f;
+        float y = mainPanel.y - hMain / 2f - barH - 0.05f - dockH / 2f;
         Panel d = addPanel(DOCK_W, DOCK_H, wM, 0, y, -MAIN_DIST, 0);
         if (d == null) { Log.w(TAG, "no free panel for the dock"); return; }
         d.key = "dock";
@@ -623,7 +639,7 @@ public final class HomeRenderer extends Thread {
     public void toggleScreen(String key, String title, int widthPx, int h, PanelContent.Factory factory) {
         // A window of W pixels covers W / ppd degrees at any distance (spec 47), so a screen no
         // wider than the main panel stays inside its span and never reaches the app windows beside it.
-        final int w = Math.min(widthPx, MAIN_W);
+        final int w = Math.min(widthPx, mainW);
         glTasks.add(() -> {
             if (handle == 0) return;
             for (Panel q : panels) {
@@ -700,7 +716,7 @@ public final class HomeRenderer extends Thread {
         float heightM = w.widthM * w.height / w.width;
         float barH = w.widthM * ControlBar.H / (w.width / w.scale);
         b.widthM = w.widthM;
-        b.y = w.y - heightM / 2f - barH / 2f - 0.02f;
+        b.y = w.y - heightM / 2f - barH / 2f;   // joined under the window, no gap (stock)
         b.yaw = w.yaw;
         b.dist = w.dist;
         place(b);
@@ -732,6 +748,9 @@ public final class HomeRenderer extends Thread {
         if (b == null) { Log.w(TAG, "no free panel for a control bar"); return; }
         b.owner = w;
         w.bar = b;
+        // A window and its bar read as one rounded card: the window's top corners, the bar's bottom.
+        nativeSetPanelCorners(handle, w.index, CORNER * w.scale, 0f);
+        nativeSetPanelCorners(handle, b.index, 0f, CORNER);
         placeBar(w);
         DisplayManager dm = activity.getSystemService(DisplayManager.class);
         b.display = dm.createVirtualDisplay("BettaHomeBar" + b.index, w.width / w.scale, ControlBar.H, DPI, b.surface, 0);
@@ -816,7 +835,7 @@ public final class HomeRenderer extends Thread {
      * Minimised windows keep their slot, so they come back where they were.
      */
     private void relayout() {
-        float half = PanelGeometry.degrees(MAIN_W, PPD) / 2f;
+        float half = PanelGeometry.degrees(mainW, PPD) / 2f;
         for (int s = 0; s < 2; s++) {
             final boolean right = s == 0;   // newAppPanel: side -1 (yaw < 0) is slot 0
             java.util.List<Panel> row = new java.util.ArrayList<>();
@@ -905,8 +924,8 @@ public final class HomeRenderer extends Thread {
         }
         int max = nativeMaxPanels();
         panels = new Panel[max];
-        Panel home = addPanel(MAIN_W * SS, MAIN_H * SS, widthM(MAIN_W, MAIN_DIST), 0, 1.4f, -MAIN_DIST, 0);
-        Log.i(TAG, "panel model: " + PPD + " px per degree, supersample " + SS + ", Betta's screen " + PanelGeometry.degrees(MAIN_W, PPD) + " degrees wide");
+        Panel home = addPanel(mainW * SS, mainH * SS, widthM(mainW, MAIN_DIST), 0, 1.4f, -MAIN_DIST, 0);
+        Log.i(TAG, "panel model: " + PPD + " px per degree, supersample " + SS + ", Betta's screen " + PanelGeometry.degrees(mainW, PPD) + " degrees wide");
         if (home == null) {
             Log.e(TAG, "no panel for Betta's screen");
             nativeDestroy(handle);
@@ -917,10 +936,10 @@ public final class HomeRenderer extends Thread {
         DisplayManager dm = activity.getSystemService(DisplayManager.class);
         // Flags 0: a private display that shows only this app's own windows.
         home.scale = SS;
-        home.display = dm.createVirtualDisplay("BettaHomePanel", MAIN_W * SS, MAIN_H * SS, DPI * SS, home.surface, 0);
+        home.display = dm.createVirtualDisplay("BettaHomePanel", mainW * SS, mainH * SS, DPI * SS, home.surface, 0);
         // Betta's own screen: no close (Home is the HOME app; leaving it drops to the flat
         // launcher) and the keyboard button where a window has minimise. Replaces the old top bar.
-        addBar(home, "Betta", null, "\u2328", this::openKeyboardForApp, null);
+        addBar(home, mainTitle, null, "\u2328", this::openKeyboardForApp, null);
         main.post(() -> {
             home.presentation = new PanelPresentation(activity, home.display.getDisplay(), content,
                     () -> { if (handle != 0) nativeRequestExit(handle); }, this::openAppWindow,
