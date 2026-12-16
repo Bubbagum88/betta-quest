@@ -102,6 +102,21 @@ public final class HomeRenderer extends Thread {
     static native void nativeRecenter(long handle);
     static native void nativeDestroy(long handle);
 
+    /** Each controller's grip in STAGE (x, y, z, 1 if valid), left (0) then right (1), copied each frame. */
+    private final float[] stageGrips = new float[8];
+
+    /**
+     * Where a controller is held, in STAGE (where Monado's floor and boundary
+     * live), as of the last frame; null when it isn't tracked. Any thread;
+     * a reading may be one frame stale.
+     */
+    public float[] stageGrip(int hand) {
+        float[] g = stageGrips;
+        int o = 4 * hand;
+        if (hand < 0 || hand > 1 || g[o + 3] < 0.5f) return null;
+        return new float[] {g[o], g[o + 1], g[o + 2]};
+    }
+
     /** One panel: a surface the native side copies into a quad layer. */
     private static final class Panel {
         int index;
@@ -962,7 +977,7 @@ public final class HomeRenderer extends Thread {
         float[] st = new float[16 * max];
         float[] identity = new float[16];
         android.opengl.Matrix.setIdentityM(identity, 0);
-        float[] out = new float[8];
+        float[] out = new float[16];
         int downPanel = -1;
         long downTime = 0;
         boolean exitAsked = false;
@@ -1005,6 +1020,7 @@ public final class HomeRenderer extends Thread {
             }
             if (!alive) break;
 
+            System.arraycopy(out, 8, stageGrips, 0, 8);
             int hit = (int) out[0];
             boolean down = hit >= 0 && out[3] > 0.5f;
             if (downPanel >= 0 && panels[downPanel] == null) downPanel = -1;  // closed while held
