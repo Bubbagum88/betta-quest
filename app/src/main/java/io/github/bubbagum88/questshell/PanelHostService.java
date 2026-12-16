@@ -37,8 +37,7 @@ public final class PanelHostService extends Service {
         @Override public int requestPanel(String pkg, String component, int taskId, int userId) {
             if (!fromSystem()) return -1;
             if (userId != 0) return -1;                   // user 0 only, for now
-            if (pkg == null || NEVER.contains(pkg) || pkg.equals(getPackageName())) return -1;
-            if (isHome(pkg)) return -1;
+            if (!mayWindow(PanelHostService.this, pkg)) return -1;
             HomeRenderer home = HomeRenderer.current();
             if (home == null) return -1;                  // Home is not running
             int id = home.requestFrameworkWindow(pkg, component, taskId, ANSWER_MS);
@@ -67,11 +66,12 @@ public final class PanelHostService extends Service {
         return ok;
     }
 
-    /** Whether pkg is a home (launcher) app. */
-    private boolean isHome(String pkg) {
+    /** Whether an app may get a window in Home: not the shell itself, the lock screen, or a home app. */
+    static boolean mayWindow(android.content.Context context, String pkg) {
+        if (pkg == null || NEVER.contains(pkg) || pkg.equals(context.getPackageName())) return false;
         Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(pkg);
-        List<ResolveInfo> found = getPackageManager().queryIntentActivities(home, PackageManager.MATCH_DEFAULT_ONLY);
-        return !found.isEmpty();
+        List<ResolveInfo> found = context.getPackageManager().queryIntentActivities(home, PackageManager.MATCH_DEFAULT_ONLY);
+        return found.isEmpty();
     }
 
     @Override public void onCreate() {

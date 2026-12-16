@@ -1,45 +1,58 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Spec 53 (v50 pause panel): 32 dp margin on the start and bottom edges,
+     the title block above a row of shortcuts (24 dp gap), then Resume and
+     Quit 172 dp wide, 12 dp apart (spec 53 gives them 40 dp tall; the shared
+     button style's own minimum height still applies). The panel is
+     bottom-left aligned, as in stock. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:gravity="center"
+    android:gravity="bottom|start"
     android:orientation="vertical"
-    android:padding="24dp">
+    android:paddingStart="32dp"
+    android:paddingEnd="32dp"
+    android:paddingTop="32dp"
+    android:paddingBottom="32dp">
 
     <TextView
         android:id="@+id/dest_heading"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:gravity="center"
-        android:paddingBottom="24dp"
+        android:layout_marginBottom="24dp"
         android:textColor="@color/vr_text_primary"
         android:textSize="24sp"
         android:textStyle="bold" />
 
+    <!-- Shortcuts (spec 19): Betta has Sharing; photo, video and cast live there. -->
     <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:gravity="center"
+        android:layout_marginBottom="24dp"
         android:orientation="horizontal">
-
-        <Button
-            android:id="@+id/dest_primary"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="12dp"
-            android:text="Resume" />
-
-        <Button
-            android:id="@+id/dest_secondary"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="12dp"
-            android:text="Quit" />
 
         <Button
             android:id="@+id/dest_sharing"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Sharing" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/dest_primary"
+            android:layout_width="172dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="12dp"
+            android:text="Resume" />
+
+        <Button
+            android:id="@+id/dest_secondary"
+            android:layout_width="172dp"
+            android:layout_height="wrap_content"
+            android:text="Quit" />
     </LinearLayout>
 </LinearLayout>

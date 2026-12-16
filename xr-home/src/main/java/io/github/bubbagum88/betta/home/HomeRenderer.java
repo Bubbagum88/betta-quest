@@ -27,7 +27,6 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 public final class HomeRenderer extends Thread {
     static final String TAG = "BettaHome";
     static final int MAIN_W = 1280, MAIN_H = 800, DPI = 160;
-    static final int APP_W = 1024, APP_H = 640;
     /** VIRTUAL_DISPLAY_FLAG_DESTROY_CONTENT_ON_REMOVAL (hidden): close the app with its window. */
     private static final int FLAG_DESTROY_CONTENT_ON_REMOVAL = 1 << 8;
 
@@ -40,6 +39,15 @@ public final class HomeRenderer extends Thread {
 
     /** Pixels per degree (spec 47): ro.ovr.displaydensity, else 16. Read once. */
     static final int PPD = PanelGeometry.ppdFromProperty(systemProperty("ro.ovr.displaydensity"));
+
+    /**
+     * Supersample of Betta's own screen (1 to 3, default 1): its surface has SS times the
+     * pixels and SS times the density, so it looks the same size and draws text from more
+     * pixels. For comparing sharpness on a headset: adb shell setprop persist.betta.home.ss 2,
+     * then restart Home. Windows of other apps and the keyboard are not scaled (their control
+     * bars are in pixels).
+     */
+    static final int SS = PanelGeometry.ssFromProperty(systemProperty("persist.betta.home.ss"));
 
     private static String systemProperty(String key) {
         try {
@@ -55,7 +63,10 @@ public final class HomeRenderer extends Thread {
         return PanelGeometry.flatWidthM(widthPx, PPD, distanceM);
     }
 
-    static native long nativeCreate(Activity activity);
+    /** Intent extra: run as an overlay session over the running app (spec 42). */
+    public static final String EXTRA_OVERLAY = "io.github.bubbagum88.betta.OVERLAY";
+
+    static native long nativeCreate(Activity activity, boolean overlay);
     static native int nativeAddPanel(long handle, int widthPx, int heightPx, float widthM,
                                      float x, float y, float z, float yaw);
     static native int nativePanelTexture(long handle, int index);
@@ -68,7 +79,7 @@ public final class HomeRenderer extends Thread {
     static native boolean nativeResizePanel(long handle, int index, int widthPx, int heightPx,
                                             float widthM);
     static native int nativeMaxPanels();
-    static native boolean nativeFrame(long handle, float[] stMatrices, float[] out);
+    static native boolean nativeFrame(long handle, float[] stMatrices, float[] out, int dirty);
     static native void nativeRequestExit(long handle);
     static native void nativeRecenter(long handle);
     static native void nativeDestroy(long handle);
@@ -77,7 +88,9 @@ public final class HomeRenderer extends Thread {
     private static final class Panel {
         int index;
         int width, height;
+        int scale = 1;                    // supersample: width and height are scale times the logical size
         SurfaceTexture texture;
+        long lastStamp = -1;              // the texture's timestamp at the last redraw
         Surface surface;
         VirtualDisplay display;
         PanelPresentation presentation;   // Betta's screen only
@@ -85,6 +98,8 @@ public final class HomeRenderer extends Thread {
         String app;                       // app windows: the component shown
         int displayId = -1;               // app windows: the display they run on
         boolean framework;                // opened for the framework, which launches the app
+        int[] limits;                     // app windows: resize limits {minW, maxW, minH, maxH}
+        boolean canResize = true;
         int taskId;
         // Where the window sits: yaw (radians) and distance in the plane, height of its centre.
         float yaw, dist, y, widthM;
@@ -162,34 +177,128 @@ public final class HomeRenderer extends Thread {
      * A new app window with its display and control bar, placed by the
      * side-by-side rule. Render thread. Null: no free panel.
      */
+    /** The size of an app window whose activity names none (spec 11). */
+    static final int DEFAULT_APP_W = 800, DEFAULT_APP_H = 500;
+
+    private android.content.pm.ActivityInfo activityInfo(String component) {
+        try {
+            android.content.ComponentName cn = android.content.ComponentName.unflattenFromString(component);
+            return cn == null ? null : activity.getPackageManager().getActivityInfo(cn,
+                    android.content.pm.PackageManager.GET_META_DATA);
+        } catch (android.content.pm.PackageManager.NameNotFoundException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static final String PLACES = "betta_home_windows";
+
+    /**
+     * The app's own say on resizing (spec 47 section 3): meta-data
+     * supports_free_resizing (default true) and free_resizing_limits.
+     */
+    private void readResizeRules(Panel p, String component) {
+        String limits = null;
+        try {
+            android.content.ComponentName cn = android.content.ComponentName.unflattenFromString(component);
+            if (cn != null) {
+                android.os.Bundle md = activity.getPackageManager().getActivityInfo(cn,
+                        android.content.pm.PackageManager.GET_META_DATA).metaData;
+                if (md != null) {
+                    p.canResize = md.getBoolean("com.oculus.vrshell.supports_free_resizing", true);
+                    limits = md.getString("com.oculus.vrshell.free_resizing_limits");
+                }
+            }
+        } catch (android.content.pm.PackageManager.NameNotFoundException | RuntimeException e) {
+            Log.w(TAG, "no manifest data for " + component + ": " + e);
+        }
+        p.limits = PanelGeometry.resizeLimits(limits);
+    }
+
+    private void savePlace(Panel w) {
+        if (w.app == null) return;
+        activity.getSharedPreferences(PLACES, 0).edit()
+                .putFloat(w.app + ":yaw", w.yaw).putFloat(w.app + ":y", w.y)
+                .putFloat(w.app + ":widthM", w.widthM)
+                .putInt(w.app + ":w", w.width).putInt(w.app + ":h", w.height).apply();
+    }
+
     private Panel newAppPanel(String component) {
             // App windows go outwards from Betta's screen, side by side with a
             // gap: right, left, further right... (spec 47 section 2). The edge
             // of each side is the angle where the next window starts.
+            // The size the app asks for: its activity's default width and height, else 800x500
+            // (spec 11, "panel activity" start size; the 2D-window path is not read, so this is
+            // a guess that it does the same). Dp and px are the same at the display's 160 dpi.
+            int w = DEFAULT_APP_W, h = DEFAULT_APP_H;
+            android.content.pm.ActivityInfo info = activityInfo(component);
+            if (info != null && info.windowLayout != null && info.windowLayout.width > 0
+                    && info.windowLayout.height > 0) {
+                float density = activity.getResources().getDisplayMetrics().density;
+                w = Math.round(info.windowLayout.width / density);
+                h = Math.round(info.windowLayout.height / density);
+            }
+            w = PanelGeometry.clamp(w, PanelGeometry.MIN_W, PanelGeometry.MAX_W);
+            h = PanelGeometry.clamp(h, PanelGeometry.MIN_H, PanelGeometry.MAX_H);
             boolean any = false;
             for (Panel q : panels) if (q != null && q.app != null) any = true;
             if (!any) { appCount = 0; edgeDeg[0] = edgeDeg[1] = 0f; }
             int side = (appCount++ % 2 == 0) ? -1 : 1;
-            float widthDeg = PanelGeometry.degrees(APP_W, PPD);
+            float widthDeg = PanelGeometry.degrees(w, PPD);
             if (edgeDeg[0] == 0f) { edgeDeg[0] = edgeDeg[1] = PanelGeometry.degrees(MAIN_W, PPD) / 2f; }
             int s = side < 0 ? 0 : 1;
             float centreDeg = edgeDeg[s] + GAP_DEG + widthDeg / 2f;
             edgeDeg[s] = centreDeg + widthDeg / 2f;
             float yaw = side * (float) Math.toRadians(centreDeg);
             float r = APP_DIST;
-            Panel p = addPanel(APP_W, APP_H, widthM(APP_W, r), (float) (-Math.sin(yaw) * r), 1.4f,
+            float wm = widthM(w, r), py = 1.4f;
+            // Where the user last left this app's window (saved on every move or resize).
+            android.content.SharedPreferences saved = activity.getSharedPreferences(PLACES, 0);
+            if (saved.contains(component + ":yaw")) {
+                yaw = saved.getFloat(component + ":yaw", yaw);
+                py = saved.getFloat(component + ":y", py);
+                wm = saved.getFloat(component + ":widthM", wm);
+                w = saved.getInt(component + ":w", w);
+                h = saved.getInt(component + ":h", h);
+            }
+            Panel p = addPanel(w, h, wm, (float) (-Math.sin(yaw) * r), py,
                     (float) (-Math.cos(yaw) * r), yaw);
             if (p == null) return null;
             p.app = component;
+            readResizeRules(p, component);
             DisplayManager dm = activity.getSystemService(DisplayManager.class);
-            p.display = dm.createVirtualDisplay("BettaHomeApp" + p.index, APP_W, APP_H, DPI,
+            p.display = dm.createVirtualDisplay("BettaHomeApp" + p.index, w, h, DPI,
                     p.surface, FLAG_DESTROY_CONTENT_ON_REMOVAL);
             p.displayId = p.display.getDisplay().getDisplayId();
+            if (windowsPaused) p.display.setSurface(null);
             addBar(p, component.contains("/") ? component.substring(0, component.indexOf('/')) : component, true);
             return p;
     }
 
     // ---- Windows the framework asks for (docs/PANEL-API.md) ----------------
+
+    private volatile boolean windowsPaused;
+
+    /**
+     * Pauses or resumes every app window (not Betta's own screen, the bars or
+     * the keyboard). Pause detaches the window's surface, which turns its
+     * virtual display off, the contract spec 43 section 3 names for a panel
+     * in the background; resume attaches it again. Home calls it with its own
+     * pause and resume, so apps stop drawing while a VR app is in front.
+     * Whether the framework also pauses the activity on a display with no
+     * surface is not confirmed on a headset (see docs/APP-COMPAT.md).
+     */
+    public void setWindowsPaused(boolean paused) {
+        windowsPaused = paused;
+        main.post(() -> {
+            Panel[] all = panels;
+            if (all == null) return;
+            for (Panel p : all.clone()) {
+                if (p == null || p.app == null || p.display == null) continue;
+                p.display.setSurface(paused ? null : p.surface);
+                Log.i(TAG, (paused ? "paused " : "resumed ") + p.app + " on display " + p.displayId);
+            }
+        });
+    }
 
     /** Told when a window opened for the framework closes (control bar, or Home leaving). */
     public interface PanelClosedListener { void onPanelClosed(int displayId); }
@@ -335,7 +444,7 @@ public final class HomeRenderer extends Thread {
         Panel b = w.bar;
         if (b == null) return;
         float heightM = w.widthM * w.height / w.width;
-        float barH = w.widthM * ControlBar.H / w.width;
+        float barH = w.widthM * ControlBar.H / (w.width / w.scale);
         b.widthM = w.widthM;
         b.y = w.y - heightM / 2f - barH / 2f - 0.02f;
         b.yaw = w.yaw;
@@ -350,13 +459,13 @@ public final class HomeRenderer extends Thread {
 
     /** Gives a window its control bar (render thread). */
     private void addBar(Panel w, String title, boolean closable) {
-        Panel b = addPanel(w.width, ControlBar.H, w.widthM, 0, 0, -1, 0);
+        Panel b = addPanel(w.width / w.scale, ControlBar.H, w.widthM, 0, 0, -1, 0);
         if (b == null) { Log.w(TAG, "no free panel for a control bar"); return; }
         b.owner = w;
         w.bar = b;
         placeBar(w);
         DisplayManager dm = activity.getSystemService(DisplayManager.class);
-        b.display = dm.createVirtualDisplay("BettaHomeBar" + b.index, w.width, ControlBar.H, DPI, b.surface, 0);
+        b.display = dm.createVirtualDisplay("BettaHomeBar" + b.index, w.width / w.scale, ControlBar.H, DPI, b.surface, 0);
         main.post(() -> {
             b.barView = new ControlBar(activity, b.display.getDisplay(), title, closable,
                     () -> glTasks.add(() -> closePanel(w)));
@@ -380,9 +489,10 @@ public final class HomeRenderer extends Thread {
         d.window = w;
         d.bar = bar;
         d.resize = xPx > bar.width - ControlBar.GRIP_W;
+        if (d.resize && !w.canResize) return false;   // the app opts out of free resizing
         d.w0 = w.width;
         d.h0 = w.height;
-        int[] lim = PanelGeometry.resizeLimits(null);
+        int[] lim = w.limits != null ? w.limits : PanelGeometry.resizeLimits(null);
         float lo = Math.max(lim[0] / (float) d.w0, lim[2] / (float) d.h0);
         float hi = Math.min(lim[1] / (float) d.w0, lim[3] / (float) d.h0);
         nativeBeginDrag(handle, w.index, bar.index, d.resize, lo, hi, PanelGeometry.degrees(d.w0, PPD));
@@ -401,7 +511,7 @@ public final class HomeRenderer extends Thread {
         w.yaw = r[0];
         w.y = r[1];
         w.widthM = r[2];
-        if (!d.resize || Math.abs(r[3] - 1f) < 0.01f) { placeBar(w); return; }
+        if (!d.resize || Math.abs(r[3] - 1f) < 0.01f) { placeBar(w); savePlace(w); return; }
         int nw = Math.round(d.w0 * r[3]), nh = Math.round(d.h0 * r[3]);
         if (!nativeResizePanel(handle, w.index, nw, nh, w.widthM)) { placeBar(w); return; }
         w.width = nw;
@@ -416,6 +526,7 @@ public final class HomeRenderer extends Thread {
             if (b.display != null) b.display.resize(nw, ControlBar.H, DPI);
         }
         placeBar(w);
+        savePlace(w);
         Log.i(TAG, "window " + w.index + " resized to " + nw + "x" + nh + " px");
     }
 
@@ -464,7 +575,7 @@ public final class HomeRenderer extends Thread {
     }
 
     @Override public void run() {
-        handle = nativeCreate(activity);
+        handle = nativeCreate(activity, activity.getIntent().getBooleanExtra(EXTRA_OVERLAY, false));
         current = this;
         if (handle == 0) {
             Log.e(TAG, "OpenXR setup failed; see the lines above");
@@ -473,8 +584,8 @@ public final class HomeRenderer extends Thread {
         }
         int max = nativeMaxPanels();
         panels = new Panel[max];
-        Panel home = addPanel(MAIN_W, MAIN_H, widthM(MAIN_W, MAIN_DIST), 0, 1.4f, -MAIN_DIST, 0);
-        Log.i(TAG, "panel model: " + PPD + " px per degree, Betta's screen " + PanelGeometry.degrees(MAIN_W, PPD) + " degrees wide");
+        Panel home = addPanel(MAIN_W * SS, MAIN_H * SS, widthM(MAIN_W, MAIN_DIST), 0, 1.4f, -MAIN_DIST, 0);
+        Log.i(TAG, "panel model: " + PPD + " px per degree, supersample " + SS + ", Betta's screen " + PanelGeometry.degrees(MAIN_W, PPD) + " degrees wide");
         if (home == null) {
             Log.e(TAG, "no panel for Betta's screen");
             nativeDestroy(handle);
@@ -484,7 +595,8 @@ public final class HomeRenderer extends Thread {
         }
         DisplayManager dm = activity.getSystemService(DisplayManager.class);
         // Flags 0: a private display that shows only this app's own windows.
-        home.display = dm.createVirtualDisplay("BettaHomePanel", MAIN_W, MAIN_H, DPI, home.surface, 0);
+        home.scale = SS;
+        home.display = dm.createVirtualDisplay("BettaHomePanel", MAIN_W * SS, MAIN_H * SS, DPI * SS, home.surface, 0);
         addBar(home, "Betta", false);
         main.post(() -> {
             home.presentation = new PanelPresentation(activity, home.display.getDisplay(), content,
@@ -508,15 +620,18 @@ public final class HomeRenderer extends Thread {
             Runnable task;
             while ((task = glTasks.poll()) != null) task.run();
             if (stopping && !exitAsked) { nativeRequestExit(handle); exitAsked = true; }
+            int dirty = 0;
             for (int i = 0; i < max; i++) {
                 Panel p = panels[i];
                 if (p == null) { System.arraycopy(identity, 0, st, 16 * i, 16); continue; }
                 p.texture.updateTexImage();
+                long stamp = p.texture.getTimestamp();
+                if (stamp != p.lastStamp) { p.lastStamp = stamp; dirty |= 1 << i; }
                 float[] m = new float[16];
                 p.texture.getTransformMatrix(m);
                 System.arraycopy(m, 0, st, 16 * i, 16);
             }
-            if (!nativeFrame(handle, st, out)) break;
+            if (!nativeFrame(handle, st, out, dirty)) break;
 
             int hit = (int) out[0];
             boolean down = hit >= 0 && out[3] > 0.5f;

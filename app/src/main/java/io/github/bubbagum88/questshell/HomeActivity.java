@@ -27,6 +27,8 @@ public class HomeActivity extends Activity {
             java.util.function.Consumer<String> router = BettaPanels.router(ui, ui);
             screen.setRouter(router);
             ShellLinks.setRouter(router);   // the shell launch broadcast lands here
+            // Every surface is on this one screen: the dock gear's settings link selects Settings here.
+            screen.setOpensInPlace(true);
             // Reset view: there is no VrShell here to send the command to, so Home recenters itself.
             screen.setCommandSender(commands -> {
                 for (String command : commands) {
@@ -62,6 +64,19 @@ public class HomeActivity extends Activity {
                 + ", panel ready=" + (home != null));
         if (test && home != null) home.showTest(true);
         // Not ready yet: the extra stays in getIntent() and the panel reads it when it is made.
+    }
+
+    /** Another app came in front: stop the app windows drawing until Home is back. */
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (renderer != null) renderer.setWindowsPaused(true);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (renderer != null) renderer.setWindowsPaused(false);
     }
 
     /**

@@ -53,4 +53,12 @@ public class PanelGeometryTest {
         assertEquals(1200, PanelGeometry.dpToPx(1.5f, 800));
         assertEquals(2, PanelGeometry.dpToPx(1.0f, 1.5f));
     }
+
+    @Test public void supersampleIsOneToThree() {
+        assertEquals(1, PanelGeometry.ssFromProperty(null));
+        assertEquals(1, PanelGeometry.ssFromProperty("x"));
+        assertEquals(1, PanelGeometry.ssFromProperty("0"));
+        assertEquals(2, PanelGeometry.ssFromProperty(" 2 "));
+        assertEquals(3, PanelGeometry.ssFromProperty("9"));
+    }
 }

@@ -53,6 +53,12 @@ public final class AndroidSettings {
         allow("global", "auto_time_zone", BOOL);
         // Power (spec 27): Android's keep-awake-while-charging bitmask.
         allow("global", "stay_on_while_plugged_in", "[0-7]");
+        // Night light (spec 14, 25): Android's night display.
+        allow("secure", "night_display_activated", BOOL);
+        allow("secure", "night_display_auto_mode", "[0-2]");
+        allow("secure", "night_display_color_temperature", "[0-9]{4}");
+        // Do not disturb (spec 27): 0 off, 1 priority only, 2 total silence, 3 alarms only.
+        allow("global", "zen_mode", "[0-3]");
         // Developer (spec 27).
         allow("global", "adb_enabled", BOOL);
     }

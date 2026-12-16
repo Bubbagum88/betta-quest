@@ -101,6 +101,11 @@ final class NavigatorLayout implements ShellLayout {
             }
         };
         select[0].run();
+        host.setSlotSelector(slot -> {
+            for (int i = 0; i < pages.size(); i++) {
+                if (pages.get(i).slot() == slot) { open[0] = i; select[0].run(); return; }
+            }
+        });
         LinearLayout.LayoutParams railParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         railParams.gravity = Gravity.CENTER_VERTICAL;

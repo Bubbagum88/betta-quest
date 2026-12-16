@@ -102,6 +102,13 @@ public final class QuickSettingsFeature implements ShellFeature {
 
         battery = label(row, gap);
 
+        // Betta's own settings: reachable from here, never only from the bar's dev tab.
+        Button betta = new Button(context);
+        betta.setText("Settings");
+        betta.setAllCaps(false);
+        betta.setOnClickListener(v -> { if (host != null) host.open("systemux://settings"); });
+        row.addView(betta);
+
         TextView volumeLabel = label(row, gap);
         volumeLabel.setText("Volume");
         volume = new SeekBar(context);
@@ -136,7 +143,9 @@ public final class QuickSettingsFeature implements ShellFeature {
         radios = new LinearLayout(context);
         radios.setOrientation(LinearLayout.HORIZONTAL);
         radios.setGravity(Gravity.CENTER_VERTICAL);
-        column.addView(radios);
+        HorizontalScrollView radioScroll = new HorizontalScrollView(context);
+        radioScroll.addView(radios);
+        column.addView(radioScroll);
         return column;
     }
 
@@ -321,13 +330,9 @@ public final class QuickSettingsFeature implements ShellFeature {
         Button button = new Button(context);
         button.setText(text);
         button.setAllCaps(false);
-        button.setOnClickListener(v -> {
-            try {
-                context.startActivity(new Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            } catch (ActivityNotFoundException e) {
-                Toast.makeText(context, "No settings page for this here", Toast.LENGTH_LONG).show();
-            }
-        });
+        // Through the host, so Home opens the page in a window inside Home
+        // instead of leaving it for Android's flat screen.
+        button.setOnClickListener(v -> host.startSystemActivity(new Intent(action)));
         return button;
     }
 }

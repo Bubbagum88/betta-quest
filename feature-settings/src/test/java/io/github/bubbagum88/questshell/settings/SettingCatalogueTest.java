@@ -90,4 +90,32 @@ public class SettingCatalogueTest {
         assertEquals("", adb.detail("ok off - -"));
         assertEquals("adbwifi on", adb.writeCommand("on"));
     }
+
+    @Test
+    public void languageChoicesAreAllOnTheHelpersList() {
+        SettingItem language = SettingCatalogue.groups().stream().flatMap(g -> g.items.stream())
+                .filter(x -> x.id.equals("language")).findFirst().get();
+        assertEquals("get locale", language.readCommand);
+        for (RootOptions.Option o : language.options) {
+            assertTrue(o.value, io.github.bubbagum88.questshell.core.Locales.allowed(o.value));
+            assertEquals("locale " + o.value, language.writeCommand(o.value));
+        }
+        assertEquals(0, language.selected("ok en-US"));
+        assertEquals(2, language.selected("ok de-DE"));
+        assertEquals(0, language.selected("ok -"));   // nothing saved: the default
+    }
+
+    @Test
+    public void timeZoneChoicesAreAllOnTheHelpersList() {
+        SettingItem zone = SettingCatalogue.groups().stream().flatMap(g -> g.items.stream())
+                .filter(x -> x.id.equals("time_zone")).findFirst().get();
+        assertEquals("get timezone", zone.readCommand);
+        for (RootOptions.Option o : zone.options) {
+            assertTrue(o.value, io.github.bubbagum88.questshell.core.TimeZones.allowed(o.value));
+            assertEquals("timezone " + o.value, zone.writeCommand(o.value));
+        }
+        assertTrue(zone.selected("ok Asia/Tokyo") >= 0);
+        assertEquals(-1, zone.selected("ok Asia/Kathmandu"));
+        assertTrue(zone.selected("ok Europe/Paris") >= 0);
+    }
 }

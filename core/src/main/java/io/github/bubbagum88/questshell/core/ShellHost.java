@@ -39,6 +39,13 @@ public interface ShellHost {
      */
     void open(String link);
 
+    /**
+     * A layout hands over how to bring a surface to the front (select its
+     * page). Called once as the screen is built; a host that shows all the
+     * surfaces on one screen uses it to open a link in place.
+     */
+    default void setSlotSelector(java.util.function.Consumer<Slot> selector) {}
+
     default void sendCommand(String... commands) {}
 
     default void resetView() {
