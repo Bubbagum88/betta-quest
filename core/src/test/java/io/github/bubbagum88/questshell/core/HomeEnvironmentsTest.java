@@ -80,4 +80,14 @@ public class HomeEnvironmentsTest {
     public void refusesShellInAPackageName() {
         HomeEnvironments.selectCommand("a.b'; reboot; '");
     }
+
+    @Test
+    public void safeUninstallResetsFirstOnlyWhenSelected() {
+        String def = "apk://x.def/assets/scene.zip";
+        assertEquals("oculuspreferences --reset environment_selected && pm uninstall x.one",
+                HomeEnvironments.safeUninstallCommand("x.one", "apk://x.one/assets/scene.zip", def));
+        assertEquals("pm uninstall x.one", HomeEnvironments.safeUninstallCommand("x.one", "default", def));
+        assertNull(HomeEnvironments.safeUninstallCommand("x.def", "default", def));
+        assertNull(HomeEnvironments.safeUninstallCommand("com.oculus.environment.prod.dome", "", ""));
+    }
 }

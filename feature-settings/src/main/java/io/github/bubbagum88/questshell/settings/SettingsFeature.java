@@ -40,6 +40,7 @@ public final class SettingsFeature implements ShellFeature {
             .add("display", "brightness", "Brightness (test)", new BrightnessSection(), "screen", "brightness")
             .add("display", "backlight", "Backlight", new HelperSections.Backlight(), "persistence", "screen")
             .add("display", "stereo", "3D", new StereoSection(), "3d", "stereo", "depth")
+            .add("display", "homes", "Homes", new HomesSection(), "home", "environment", "room", "dome", "scene")
             .add("display", "appearance", "Appearance", new AppearanceSection(), "theme", "layout", "colour", "color", "skin")
             .add("apps", "android", "Android settings", new AndroidPagesSection(),
                     "apps", "permissions", "developer", "android")
