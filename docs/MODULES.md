@@ -101,6 +101,13 @@ types what that keyboard submits, with stock's backspace, action-key and next
 rules. Declared in its manifest; Android binds it once it is enabled and chosen.
 See [SERVICE-IME.md](SERVICE-IME.md).
 
+## service-library (system services, stream 5)
+Headless: the app library. Installed, launchable apps from Android's package
+manager, rebuilt when packages change, with stock's library column names. It is
+published as `core.services.Library` and served read-only by a content provider
+at `<app id>.library` (full rows for root/system, three public columns for
+anyone). See [SERVICE-LIBRARY.md](SERVICE-LIBRARY.md).
+
 ## service-applock (system services, stream 5)
 Headless: app lock state (spec 57). The locked list, master switch and
 launching app under stock's key names in the settings store, published as
