@@ -13,6 +13,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+import io.github.bubbagum88.questshell.core.services.AppLocks;
+
 /**
  * App lock (spec 57): an app marked locked starts only after the device lock
  * is entered, and locking or unlocking asks for it too. The list lives in
@@ -20,6 +22,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * write VrShell's own keys, so Betta enforces it at its own launch step).
  * Asking for the device lock is the platform's job, supplied by the app
  * through {@link #setPrompt}; with none, nothing can be locked or unlocked.
+ * When the app lock service runs ({@link AppLocks}, docs/SERVICE-APPLOCK.md),
+ * the list and the master switch live there under stock's key names instead,
+ * and a list saved here before is moved over once.
  */
 public final class AppLock {
     /** Asks the user for the device lock; calls {@code confirmed} on success only. */
@@ -40,6 +45,11 @@ public final class AppLock {
     public AppLock(Context context) {
         this.context = context;
         prefs = Storage.prefs(context, FILE);
+        AppLocks service = AppLocks.Holder.get();
+        if (service != null && prefs.contains(KEY)) {
+            for (String pkg : ownList()) service.setLocked(pkg, true);
+            prefs.edit().remove(KEY).apply();
+        }
     }
 
     public static void setPrompt(Prompt p) { prompt = p; }
@@ -47,6 +57,11 @@ public final class AppLock {
     public static void unwatch(Runnable listener) { LISTENERS.remove(listener); }
 
     public List<String> list() {
+        AppLocks service = AppLocks.Holder.get();
+        return service != null ? service.lockedPackages() : ownList();
+    }
+
+    private List<String> ownList() {
         List<String> out = new ArrayList<>();
         try {
             JSONArray array = new JSONArray(prefs.getString(KEY, "[]"));
@@ -60,7 +75,10 @@ public final class AppLock {
     /** Locked only when it is on the list and a device lock is actually set. */
     public boolean isLocked(String pkg) {
         Prompt p = prompt;
-        return list().contains(pkg) && p != null && p.deviceLockSet(context);
+        if (p == null) return false;
+        AppLocks service = AppLocks.Holder.get();
+        if (service != null) return service.isLocked(pkg, p.deviceLockSet(context));
+        return list().contains(pkg) && p.deviceLockSet(context);
     }
 
     /** Whether the menu can offer Lock/Unlock here at all. */
@@ -88,7 +106,12 @@ public final class AppLock {
             return;
         }
         p.ask(context, (locked ? "Lock " : "Unlock ") + app.label, () -> {
-            prefs.edit().putString(KEY, new JSONArray(with(list(), app.packageName, locked)).toString()).apply();
+            AppLocks service = AppLocks.Holder.get();
+            if (service != null) {
+                service.setLocked(app.packageName, locked);
+            } else {
+                prefs.edit().putString(KEY, new JSONArray(with(list(), app.packageName, locked)).toString()).apply();
+            }
             Toast.makeText(context, app.label + (locked ? " is locked" : " is unlocked"), Toast.LENGTH_SHORT).show();
             for (Runnable r : LISTENERS) r.run();
         });
@@ -100,6 +123,8 @@ public final class AppLock {
             launch.run();
             return;
         }
+        AppLocks service = AppLocks.Holder.get();
+        if (service != null) service.setLaunching(app.packageName);
         prompt.ask(context, "Open " + app.label, launch);
     }
 }

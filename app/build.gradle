@@ -69,4 +69,5 @@ dependencies {
     implementation project(':service-quicksettings')
     implementation project(':service-ime')
     implementation project(':service-library')
+    implementation project(':service-applock')
 }
