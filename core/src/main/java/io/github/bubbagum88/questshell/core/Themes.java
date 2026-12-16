@@ -39,8 +39,20 @@ public final class Themes {
             .shape(8, 6)
             .build();
 
+    /** A lighter slate with the rounder, softer corners of the Quest 2 panels. */
+    public static final Theme HARBOR_SOFT = Theme.builder("harbor-soft", "Harbor Soft")
+            .colors(0xFF2A3346, 0xFF37425A, 0xFF46526C, 0xFF313B52)
+            .text(0xFFF2F5FA, 0xFFC2CBDB)
+            .accent(0xFFF2AA42, 0xFF1B2230)
+            .danger(0xFFF08088)
+            .dock(0xE6313B52, 0x26FFFFFF)
+            .tile(0xFF46526C)
+            .focus(0xFF5EC8B8)
+            .shape(40, 30)
+            .build();
+
     private static final List<Theme> ALL = Collections.unmodifiableList(
-            Arrays.asList(DAYLIGHT, HARBOR, HARBOR_SQUARE));
+            Arrays.asList(DAYLIGHT, HARBOR, HARBOR_SQUARE, HARBOR_SOFT));
 
     private Themes() {}
 
