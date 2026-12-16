@@ -21,6 +21,8 @@ public enum ShellDestination {
     SETTINGS("settings", true),
     NOTIFICATIONS("notifications", true),
     PROFILE("profile", true),
+    /** Betta's sharing panel (spec 22); a host with no panel for it still hands it to Meta. */
+    SHARING("sharing", true),
 
     // Recognised destinations Betta does not have a screen for yet. Kept so a
     // router can fall back to Meta instead of dropping the route.
@@ -30,7 +32,6 @@ public enum ShellDestination {
     BROWSER("browser", false),
     FILE("file", false),
     GALLERY("gallery", false),
-    SHARING("sharing", false),
     SEARCH("search", false),
     STORAGE_MANAGER("storage_manager", false),
     KEYBOARD("keyboard", false),

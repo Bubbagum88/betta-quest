@@ -92,17 +92,24 @@ public final class PanelGeometry {
     }
 
     /**
-     * Where an auto-placed window moves to when another window closes (spec 47
-     * section 2: windows sit side by side outward from the centre, so a closed
-     * one leaves a gap). A window on the same side and further out moves
-     * inward by the closed window's width plus the gap; others stay.
-     * Angles are yaw in radians, negative one side and positive the other.
+     * Side-by-side packing (spec 47 section 2, VrShell's side-by-side layout).
+     * Windows on one side of an anchor sit edge to edge, outward from it: each
+     * centre is the previous outer edge plus the gap plus half its own width.
+     * VrShell runs this every time a window's size changes, so a window that
+     * grows or closes pushes or pulls the ones further out, and none overlap.
+     *
+     * @param edgeDeg   the anchor's outer edge, degrees from the centre line
+     * @param widthsDeg the windows' widths in degrees, nearest the anchor first
+     * @param gapDeg    the gap between neighbours, degrees
+     * @return each window's centre, degrees from the centre line (same order)
      */
-    public static float closeGapYaw(float yaw, float closedYaw, float closedWidthDeg, float gapDeg) {
-        if (yaw == 0f || closedYaw == 0f || (yaw < 0f) != (closedYaw < 0f)) return yaw;
-        if (Math.abs(yaw) <= Math.abs(closedYaw)) return yaw;
-        float shift = (float) Math.toRadians(closedWidthDeg + gapDeg);
-        float moved = Math.abs(yaw) - shift;
-        return Math.signum(yaw) * Math.max(moved, 0f);
+    public static float[] packOutward(float edgeDeg, float[] widthsDeg, float gapDeg) {
+        float[] centres = new float[widthsDeg.length];
+        float edge = edgeDeg;
+        for (int i = 0; i < widthsDeg.length; i++) {
+            centres[i] = edge + gapDeg + widthsDeg[i] / 2f;
+            edge = centres[i] + widthsDeg[i] / 2f;
+        }
+        return centres;
     }
 }

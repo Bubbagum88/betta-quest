@@ -588,13 +588,15 @@ public final class HomeRenderer extends Thread {
      */
     public void setDock(PanelContent.Factory dock) { this.dock = dock; }
 
-    static final int DOCK_W = 1280, DOCK_H = 100;
+    /** VrShell's bar layer size on the Quest 1 (spec 17 capture): a separate bar, wider than the panel. */
+    static final int DOCK_W = 1329, DOCK_H = 88;
 
-    /** Render thread: the dock panel, centred under the main panel's control bar. */
+    /** Render thread: the dock panel, its own bar centred under the main panel's control bar. */
     private void addDock(Panel mainPanel, PanelContent.Factory factory) {
-        float wM = mainPanel.widthM;
-        float mainH = wM * MAIN_H / MAIN_W;
-        float barH = wM * ControlBar.H / MAIN_W;
+        float mainW = mainPanel.widthM;
+        float mainH = mainW * MAIN_H / MAIN_W;
+        float barH = mainW * ControlBar.H / MAIN_W;
+        float wM = widthM(DOCK_W, MAIN_DIST);   // same pixels per degree as the main panel
         float dockH = wM * DOCK_H / DOCK_W;
         float y = mainPanel.y - mainH / 2f - barH - 0.05f - dockH / 2f;
         Panel d = addPanel(DOCK_W, DOCK_H, wM, 0, y, -MAIN_DIST, 0);
@@ -638,6 +640,41 @@ public final class HomeRenderer extends Thread {
         });
     }
 
+    /**
+     * Opens a screen on a panel of its own like {@link #toggleScreen}, but
+     * replaces one already open under the same key instead of closing it, and
+     * can leave out the control bar (a system dialog has none: it closes
+     * through its own buttons).
+     */
+    public void openScreen(String key, String title, int widthPx, int h, PanelContent.Factory factory,
+                           boolean withBar) {
+        final int w = Math.min(widthPx, MAIN_W);
+        glTasks.add(() -> {
+            if (handle == 0) return;
+            for (Panel q : panels) {
+                if (q != null && key.equals(q.key)) closePanel(q);
+            }
+            Panel m = panels[0];
+            float dist = MAIN_DIST - 0.3f;
+            Panel p = addPanel(w, h, widthM(w, dist), 0, m.y, -dist, 0);
+            if (p == null) { Log.w(TAG, "no free panel for " + key); return; }
+            p.key = key;
+            showSimple(p, factory);
+            if (withBar) addBar(p, title, true);
+            Log.i(TAG, "screen " + key + " opened, " + w + "x" + h + (withBar ? "" : ", no bar"));
+        });
+    }
+
+    /** Closes the screen open under this key, if any. */
+    public void closeScreen(String key) {
+        glTasks.add(() -> {
+            if (handle == 0) return;
+            for (Panel q : panels) {
+                if (q != null && key.equals(q.key)) { closePanel(q); Log.i(TAG, "screen " + key + " closed"); }
+            }
+        });
+    }
+
     private Panel addPanel(int w, int h, float widthM, float x, float y, float z, float yaw) {
         int index = nativeAddPanel(handle, w, h, widthM, x, y, z, yaw);
         if (index < 0) return null;
@@ -676,16 +713,21 @@ public final class HomeRenderer extends Thread {
 
     /** Gives a window its control bar (render thread). */
     private void addBar(Panel w, String title, boolean closable) {
+        // Back goes to the app in the window as the Back key on its display, which is
+        // what an Android app expects from a back button (spec 20: back is a custom
+        // action the window's side handles).
         addBar(w, title, closable ? () -> glTasks.add(() -> closePanel(w)) : null,
-                w.app != null ? "\u2013" : null, () -> glTasks.add(() -> setMinimized(w, true)));
+                w.app != null ? "\u2013" : null, () -> glTasks.add(() -> setMinimized(w, true)),
+                w.app != null ? () -> back(w) : null);
     }
 
+
     /**
-     * A control bar with its own buttons: {@code onClose} for the red close
-     * (null: none), {@code minLabel} / {@code onMin} for the round button left
-     * of it (null: none). Main thread runs the callbacks.
+     * A control bar with its own buttons (left to right: close, the middle
+     * button, back), each null for none. Main thread runs the callbacks.
      */
-    private void addBar(Panel w, String title, Runnable onClose, String minLabel, Runnable onMin) {
+    private void addBar(Panel w, String title, Runnable onClose, String minLabel, Runnable onMin,
+                        Runnable onBack) {
         Panel b = addPanel(w.width / w.scale, ControlBar.H, w.widthM, 0, 0, -1, 0);
         if (b == null) { Log.w(TAG, "no free panel for a control bar"); return; }
         b.owner = w;
@@ -694,7 +736,7 @@ public final class HomeRenderer extends Thread {
         DisplayManager dm = activity.getSystemService(DisplayManager.class);
         b.display = dm.createVirtualDisplay("BettaHomeBar" + b.index, w.width / w.scale, ControlBar.H, DPI, b.surface, 0);
         main.post(() -> {
-            b.barView = new ControlBar(activity, b.display.getDisplay(), title, onClose, minLabel, onMin);
+            b.barView = new ControlBar(activity, b.display.getDisplay(), title, onClose, minLabel, onMin, onBack);
             b.barView.show();
         });
     }
@@ -711,9 +753,9 @@ public final class HomeRenderer extends Thread {
     private boolean startDrag(Panel bar, float xPx) {
         Panel w = bar.owner;
         if (w == null) return false;
-        // The round button and the red close sit just left of the grip: touches, not a drag.
-        if (xPx > bar.width - ControlBar.GRIP_W - ControlBar.CLOSE_W - ControlBar.MIN_W
-                && xPx <= bar.width - ControlBar.GRIP_W) return false;
+        // The buttons at the left end are touches, not a drag; the rest of the strip moves
+        // the window, and the grip at the right end resizes it.
+        if (xPx < ControlBar.BUTTONS_W) return false;
         Drag d = new Drag();
         d.window = w;
         d.bar = bar;
@@ -737,11 +779,13 @@ public final class HomeRenderer extends Thread {
         float[] r = new float[4];
         nativeEndDrag(handle, r);
         Panel w = d.window;
-        w.auto = false;   // the user put it here: the layout leaves it alone
+        // A move puts the window where the user wants it: the layout leaves it alone.
+        // A resize keeps it in the layout, which then makes room (spec 47 section 2).
+        if (!d.resize) w.auto = false;
         w.yaw = r[0];
         w.y = r[1];
         w.widthM = r[2];
-        if (!d.resize || Math.abs(r[3] - 1f) < 0.01f) { placeBar(w); savePlace(w); return; }
+        if (!d.resize || Math.abs(r[3] - 1f) < 0.01f) { placeBar(w); if (!w.auto) savePlace(w); return; }
         int nw = Math.round(d.w0 * r[3]), nh = Math.round(d.h0 * r[3]);
         if (!nativeResizePanel(handle, w.index, nw, nh, w.widthM)) { placeBar(w); return; }
         w.width = nw;
@@ -756,28 +800,48 @@ public final class HomeRenderer extends Thread {
             if (b.display != null) b.display.resize(nw, ControlBar.H, DPI);
         }
         placeBar(w);
-        savePlace(w);
+        if (w.auto) relayout(); else savePlace(w);
         Log.i(TAG, "window " + w.index + " resized to " + nw + "x" + nh + " px");
     }
 
     /**
-     * An auto-placed window closed: the auto-placed windows further out on its
-     * side move in to fill the gap, and that side's edge moves with them (so the
-     * next window opens next to the last one). Windows the user moved stay put.
+     * VrShell's side-by-side layout (spec 47 section 2, read from libshell's
+     * layout code): whenever a window's size changes or one closes, the
+     * windows are laid edge to edge again with a fixed gap, so a window that
+     * grows pushes its outer neighbours out and a closed one leaves no hole.
+     * VrShell keeps the window being resized still and moves the rest, the
+     * centre slot included. Betta keeps its own screen still instead (it is
+     * Home's centre), and packs each side outward from its edge. Only
+     * auto-placed windows take part; a window the user moved stays put.
+     * Minimised windows keep their slot, so they come back where they were.
      */
-    private void closeGap(Panel closed) {
-        for (Panel q : panels) {
-            if (q == null || q.app == null || !q.auto) continue;
-            float yaw = PanelGeometry.closeGapYaw(q.yaw, closed.yaw, closed.widthDeg, GAP_DEG);
-            if (yaw == q.yaw) continue;
-            q.yaw = yaw;
-            place(q);
-            placeBar(q);
+    private void relayout() {
+        float half = PanelGeometry.degrees(MAIN_W, PPD) / 2f;
+        for (int s = 0; s < 2; s++) {
+            final boolean right = s == 0;   // newAppPanel: side -1 (yaw < 0) is slot 0
+            java.util.List<Panel> row = new java.util.ArrayList<>();
+            for (Panel q : panels) {
+                if (q == null || q.app == null || !q.auto || q.yaw == 0f) continue;
+                if ((q.yaw < 0f) == right) row.add(q);
+            }
+            row.sort((a, b) -> Float.compare(Math.abs(a.yaw), Math.abs(b.yaw)));
+            float[] widths = new float[row.size()];
+            for (int i = 0; i < widths.length; i++) {
+                widths[i] = PanelGeometry.degrees(row.get(i).width, PPD);
+            }
+            float[] centres = PanelGeometry.packOutward(half, widths, GAP_DEG);
+            for (int i = 0; i < centres.length; i++) {
+                Panel q = row.get(i);
+                q.widthDeg = widths[i];
+                float yaw = (right ? -1f : 1f) * (float) Math.toRadians(centres[i]);
+                if (yaw == q.yaw) continue;
+                q.yaw = yaw;
+                place(q);
+                placeBar(q);
+            }
+            edgeDeg[s] = centres.length == 0 ? half
+                    : centres[centres.length - 1] + widths[widths.length - 1] / 2f;
         }
-        int s = closed.yaw < 0 ? 0 : 1;
-        edgeDeg[s] = Math.max(PanelGeometry.degrees(MAIN_W, PPD) / 2f,
-                edgeDeg[s] - (closed.widthDeg + GAP_DEG));
-        Log.i(TAG, "closed the gap left by " + closed.app);
     }
 
     private void closePanel(Panel p) {
@@ -795,7 +859,7 @@ public final class HomeRenderer extends Thread {
         panels[p.index] = null;
         if (p == tray) { tray = null; trayRow = null; }
         if (p.app != null && p.minimized) refreshTray();
-        if (p.app != null && p.auto) closeGap(p);
+        if (p.app != null && p.auto) { Log.i(TAG, "closed " + p.app + ": windows close up"); relayout(); }
         if (lastApp == p) lastApp = null;
         nativeRemovePanel(handle, p.index);
         VirtualDisplay display = p.display;
@@ -856,7 +920,7 @@ public final class HomeRenderer extends Thread {
         home.display = dm.createVirtualDisplay("BettaHomePanel", MAIN_W * SS, MAIN_H * SS, DPI * SS, home.surface, 0);
         // Betta's own screen: no close (Home is the HOME app; leaving it drops to the flat
         // launcher) and the keyboard button where a window has minimise. Replaces the old top bar.
-        addBar(home, "Betta", null, "\u2328", this::openKeyboardForApp);
+        addBar(home, "Betta", null, "\u2328", this::openKeyboardForApp, null);
         main.post(() -> {
             home.presentation = new PanelPresentation(activity, home.display.getDisplay(), content,
                     () -> { if (handle != 0) nativeRequestExit(handle); }, this::openAppWindow,
@@ -990,7 +1054,7 @@ public final class HomeRenderer extends Thread {
         });
     }
 
-    /** B / Y on a panel: Back in an app window, nothing on Betta's screen yet. */
+    /** B / Y on a panel, or the control bar's back: Back in an app window, nothing on Betta's screen yet. */
     private void back(Panel p) {
         if (p.app != null) root.key(p.display.getDisplay().getDisplayId(), KeyEvent.KEYCODE_BACK);
     }

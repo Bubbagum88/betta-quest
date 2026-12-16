@@ -62,18 +62,28 @@ public class PanelGeometryTest {
         assertEquals(3, PanelGeometry.ssFromProperty("9"));
     }
 
-    @Test public void closingAWindowPullsOuterOnesOnTheSameSideInward() {
-        float closed = (float) Math.toRadians(-40);
-        float outer = (float) Math.toRadians(-100);
-        float moved = PanelGeometry.closeGapYaw(outer, closed, 30f, 4f);
-        assertEquals(Math.toRadians(-66), moved, 1e-4);
+    @Test public void packingPutsWindowsEdgeToEdgeOutwardFromTheAnchor() {
+        // Anchor edge at 40 deg, gap 4: a 30 deg window centres at 59, a 20 deg one at 88.
+        float[] c = PanelGeometry.packOutward(40f, new float[] {30f, 20f}, 4f);
+        assertEquals(59f, c[0], 1e-4);
+        assertEquals(88f, c[1], 1e-4);
     }
 
-    @Test public void closingAWindowLeavesInnerAndOtherSideAlone() {
-        float closed = (float) Math.toRadians(-40);
-        float inner = (float) Math.toRadians(-20);
-        float other = (float) Math.toRadians(100);
-        assertEquals(inner, PanelGeometry.closeGapYaw(inner, closed, 30f, 4f), 0f);
-        assertEquals(other, PanelGeometry.closeGapYaw(other, closed, 30f, 4f), 0f);
+    @Test public void aWiderWindowPushesTheOnesFurtherOut() {
+        float[] before = PanelGeometry.packOutward(40f, new float[] {30f, 20f}, 4f);
+        float[] after = PanelGeometry.packOutward(40f, new float[] {50f, 20f}, 4f);
+        assertEquals(before[1] + 20f, after[1], 1e-4);
+        // Its inner edge stays one gap from the anchor.
+        assertEquals(44f, after[0] - 25f, 1e-4);
+    }
+
+    @Test public void closingTheInnerWindowPullsTheOuterOneIn() {
+        // The 30 deg window closed: the 20 deg one now sits one gap from the anchor.
+        float[] c = PanelGeometry.packOutward(40f, new float[] {20f}, 4f);
+        assertEquals(54f, c[0], 1e-4);
+    }
+
+    @Test public void packingNothingGivesNothing() {
+        assertEquals(0, PanelGeometry.packOutward(40f, new float[0], 4f).length);
     }
 }

@@ -78,4 +78,18 @@ public class SystemDialogTest {
     @Test public void aFreshDialogHasNoPendingLaunch() {
         assertFalse(SystemDialog.of(SystemDialog.Type.CONTROLLER_REQUIRED).hasPendingLaunch());
     }
+
+    @Test public void routeNameBecomesCommonIdWithUnderscores() {
+        SystemDialog d = SystemDialog.forRoute(Route.parse("systemux://dialog/app-download-failure-low-storage"));
+        org.junit.Assert.assertEquals("app-download-failure-low-storage", d.name());
+        org.junit.Assert.assertEquals("common_system_dialog_app_download_failure_low_storage", d.commonId());
+        org.junit.Assert.assertEquals(SystemDialog.Type.LOW_STORAGE, d.type());
+    }
+
+    @Test public void nameSurvivesPendingLaunchAndTypeOnlyHasNone() {
+        SystemDialog d = SystemDialog.forRoute(Route.parse("systemux://dialog/app_launch_blocked_controller_required"))
+                .withPendingLaunch(Route.parse("systemux://library"));
+        org.junit.Assert.assertEquals("common_system_dialog_app_launch_blocked_controller_required", d.commonId());
+        org.junit.Assert.assertNull(SystemDialog.of(SystemDialog.Type.EXIT).commonId());
+    }
 }

@@ -58,27 +58,125 @@ public final class SharingFeature implements ShellFeature {
 
     @Override public boolean fillsSpace() { return false; }
 
+    // The stock panel's title and settings link are replaced by this panel's own control bar title.
+
+    /**
+     * The panel, arranged as the v50 sharing panel lays out its own
+     * (quest1-DECOMP, SystemUX v50 sharing layout and dimens, read for sizes
+     * and arrangement only; our own code, glyphs for art): 24 dp padding, the
+     * bold centred title, a row of action tiles 84 dp tall and 16 dp apart
+     * (cast, photo, video; stock's livestream tile is dropped, it is Meta's
+     * account service), then "Recent" and a grid of the newest captures, 4
+     * across and 2 down, each 176 x 138 dp with 16 dp gaps and 8 dp corners.
+     */
     @Override
     public View createView(ShellHost host, ViewGroup parent) {
         context = parent.getContext();
+        float d = context.getResources().getDisplayMetrics().density;
         LinearLayout column = new LinearLayout(context);
         column.setOrientation(LinearLayout.VERTICAL);
+        int pad = Math.round(24 * d);
+        column.setPadding(pad, pad, pad, pad);
 
-        Button photo = button(column, "Take photo");
-        photo.setOnClickListener(v -> photo());
+        TextView title = new TextView(context);
+        title.setText("Sharing");
+        title.setTextSize(14);
+        title.setTypeface(title.getTypeface(), android.graphics.Typeface.BOLD);
+        title.setGravity(android.view.Gravity.CENTER);
+        title.setPadding(0, 0, 0, Math.round(20 * d));
+        column.addView(title, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        recordButton = button(column, Captures.recordLabel(recording));
-        recordButton.setOnClickListener(v -> toggleRecording());
-
-        castButton = button(column, Captures.castLabel(casting));
+        LinearLayout tiles = new LinearLayout(context);
+        tiles.setOrientation(LinearLayout.HORIZONTAL);
+        castButton = tile(tiles, "\u25AD", Captures.castLabel(casting), 0);
         castButton.setOnClickListener(v -> toggleCast());
+        Button photo = tile(tiles, "\u25C9", "Photo", 16);
+        photo.setOnClickListener(v -> photo());
+        recordButton = tile(tiles, "\u25CF", Captures.recordLabel(recording), 16);
+        recordButton.setOnClickListener(v -> toggleRecording());
+        column.addView(tiles, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        column.addView(note(column,
-                "Casting to a browser asks the headset's own cast service; it "
-                        + "may refuse a request that is not from Meta's own app. "
-                        + "Casting to a TV isn't built yet. Captures are saved "
-                        + "to the headset and appear in Files."));
+        TextView recent = new TextView(context);
+        recent.setText("Recent");
+        recent.setTextSize(14);
+        recent.setTypeface(recent.getTypeface(), android.graphics.Typeface.BOLD);
+        recent.setPadding(0, Math.round(32 * d), 0, Math.round(4 * d));
+        column.addView(recent);
+
+        grid = new android.widget.GridLayout(context);
+        grid.setColumnCount(GRID_COLUMNS);
+        column.addView(grid);
+        loadRecents();
         return column;
+    }
+
+    private static final int GRID_COLUMNS = 4, GRID_ROWS = 2;
+    private android.widget.GridLayout grid;
+
+    /** An action tile: a glyph over a label, sharing the row in equal parts, 84 dp tall. */
+    private Button tile(LinearLayout row, String glyph, String label, int gapDp) {
+        float d = context.getResources().getDisplayMetrics().density;
+        Button b = io.github.bubbagum88.questshell.core.VrButtons.make(context, glyph + "\n" + label,
+                io.github.bubbagum88.questshell.core.VrButtons.Style.SECONDARY, null);
+        b.setMinHeight(0);
+        b.setMinimumHeight(0);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Math.round(84 * d), 1f);
+        lp.leftMargin = Math.round(gapDp * d);
+        row.addView(b, lp);
+        return b;
+    }
+
+    /** The newest captures, read off the main thread (MediaStore is slow), then drawn. */
+    private void loadRecents() {
+        Context app = context.getApplicationContext();
+        new Thread(() -> {
+            List<RecentCaptures.Item> items = RecentCaptures.newest(app, GRID_COLUMNS * GRID_ROWS);
+            main.post(() -> drawRecents(app, items));
+        }, "betta-sharing-recents").start();
+    }
+
+    private void drawRecents(Context app, List<RecentCaptures.Item> items) {
+        if (grid == null) return;
+        grid.removeAllViews();
+        float d = context.getResources().getDisplayMetrics().density;
+        if (items.isEmpty()) {
+            TextView none = note(grid, "No photos or videos yet. Captures appear here.");
+            grid.addView(none);
+            return;
+        }
+        int w = Math.round(176 * d), h = Math.round(138 * d), gap = Math.round(16 * d);
+        for (RecentCaptures.Item item : items) {
+            android.widget.ImageView thumb = new android.widget.ImageView(context);
+            thumb.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+            bg.setCornerRadius(8 * d);
+            bg.setColor(0x33000000);
+            thumb.setBackground(bg);
+            thumb.setClipToOutline(true);
+            thumb.setContentDescription(item.name);
+            thumb.setOnClickListener(v -> open(item));
+            android.widget.GridLayout.LayoutParams lp = new android.widget.GridLayout.LayoutParams();
+            lp.width = w;
+            lp.height = h;
+            lp.setMargins(0, 0, gap, gap);
+            grid.addView(thumb, lp);
+            new Thread(() -> {
+                android.graphics.Bitmap bmp = RecentCaptures.thumbnail(app, item, w, h);
+                if (bmp != null) main.post(() -> thumb.setImageBitmap(bmp));
+            }, "betta-sharing-thumb").start();
+        }
+    }
+
+    private void open(RecentCaptures.Item item) {
+        try {
+            context.startActivity(new Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(item.uri, item.mime)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (RuntimeException e) {
+            toast("No app here opens " + item.name);
+        }
     }
 
     @Override public void onAppsChanged(List<AppEntry> apps) {}
@@ -142,7 +240,13 @@ public final class SharingFeature implements ShellFeature {
 
     private boolean start(Intent intent) {
         try {
-            context.startService(intent);
+            // startService answers null, not an exception, when the service
+            // doesn't exist (Lineage has no Horizon): say so instead of
+            // reporting a capture that never happened.
+            if (context.startService(intent) == null) {
+                toast("No capture service on this headset yet");
+                return false;
+            }
             return true;
         } catch (RuntimeException e) {
             toast("The headset's capture service didn't answer");
@@ -152,13 +256,6 @@ public final class SharingFeature implements ShellFeature {
 
     private void toast(String s) {
         Toast.makeText(context, s, Toast.LENGTH_SHORT).show();
-    }
-
-    private Button button(ViewGroup parent, String label) {
-        Button b = new Button(context);
-        b.setText(label);
-        parent.addView(b);
-        return b;
     }
 
     private TextView note(ViewGroup parent, String s) {

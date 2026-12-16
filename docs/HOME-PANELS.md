@@ -14,7 +14,7 @@ spec it follows. Behaviour only; no Meta code. Companion docs: [APP-COMPAT.md](A
 | Native loop | `xr-home/src/main/cpp/home.c` | OpenXR session, input, panel quads, drag maths, swapchains |
 | Panel geometry | `core/.../PanelGeometry.java` (tested) | Pixel, degree and metre arithmetic from spec 47 |
 | Betta's screen | `PanelPresentation`, `HomeContent` | The shell UI (dock, Library, Settings) drawn on a virtual display |
-| Control bar | `ControlBar.java` | The strip under an app window: close, name, minimise, resize grip (spec 20) |
+| Control bar | `ControlBar.java` | The strip under a window, in the system bar's order: close, minimise, back, centred name, resize grip (spec 20) |
 | Keyboard | `Keyboard.java` | Home's own on-screen keyboard (specs 30, 38) |
 | Launch links | `ShellLaunchReceiver`, `ShellLinks`, `core/LaunchTarget` | The shell launch broadcast to Home's router (specs 29, 46) |
 | Resolver | `DisplayResolverService` | Answers the framework's "which display for this activity" (spec 55) |
@@ -40,15 +40,24 @@ Two doors, same result: a panel plus a virtual display the app is launched on.
    with the display id, and the framework launches the app there. Home answers within about 3.5 s or the answer is
    the default display. One window per task; a repeat launch gets the same display back (and restores it if minimised).
 
-Placement: windows go side by side outward from Betta's screen, separated by `GAP_DEG`. The first size is what
+Placement: windows go side by side outward from Betta's screen, separated by `GAP_DEG`, with VrShell's
+side-by-side rule (spec 47 section 2, read from libshell's layout code): whenever a window is resized or closed,
+the windows on each side are packed edge to edge again (`relayout`, `PanelGeometry.packOutward`), so a window that
+grows pushes its outer neighbours out and a closed one leaves no hole. VrShell keeps the resized window still and
+moves the others, the centre slot included; Betta keeps its own screen still. A window the user moved stays out of
+the layout; a minimised one keeps its slot. VrShell's gap is a dp value scaled by layout scale; the number itself
+was not read, so `GAP_DEG` (4 degrees, 64 px at 16 ppd) is Betta's. The first size is what
 the app asks for (its layout default), else 800x500, clamped by `PanelGeometry.resizeLimits`.
 A window's place, size and limits are saved per component (`betta_home_windows` preferences) and used next time.
 
 ## The control bar and dragging (spec 20)
 
-The bar is its own panel under the window, same yaw and width. Zones by x position: close (left 96 px), the name
-(move), minimise, grip (right 96 px, resize). Close and minimise are touches sent to the bar's view; move and
-resize start a **native drag**: while it is active the pointer is captured by the bar plane and the window and bar
+The bar is its own panel under the window, same yaw and width, 48 px tall. Its layout follows the v50 system's
+control bar (SystemUX's layout resource): borderless buttons at the left, close, minimise, back, then the window's
+name centred across the strip. The system also has pin, cast and a "more" menu (not built yet) and resizes from
+corner handles; Betta has a resize grip at the right end instead. Back sends the Back key to the app on its window's
+display (spec 20 makes back an action the window handles). Zones by x position: the three button slots (left 144 px)
+are touches sent to the bar's view; the grip (right 64 px) resizes; anything else moves. Move and resize start a **native drag**: while it is active the pointer is captured by the bar plane and the window and bar
 are placed from the pose read in the same frame, so a fast hand stays attached. A drag ends on release; the new place is saved,
 and a resize makes a new swapchain, resizes the surface buffer and the virtual display.
 
@@ -88,6 +97,6 @@ clamps a screen to the main panel's width, so a future wider screen cannot reach
 
 ## Known gaps
 
-Neighbours do not move aside or close gaps; no cylinder layout; no shelf in the dock itself (the tray is its own panel); panel apps
+No cylinder layout; no shelf in the dock itself (the tray is its own panel); panel apps
 (`panel_activity`) open as plain windows; the framework hook is not in any image yet; and everything above awaits
 a headset check. The ranked list is in `/mnt/project-files/betta/gap-list-2026-12-16.md`.
