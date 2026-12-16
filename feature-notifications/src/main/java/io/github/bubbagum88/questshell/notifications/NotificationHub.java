@@ -139,6 +139,10 @@ public final class NotificationHub {
         StatusBarNotification sbn = raw.get(note.key);
         if (sbn == null || sbn.getNotification().contentIntent == null) return false;
         try {
+            // The app's own PendingIntent: the system starts it on the main display, so a
+            // notification that opens an activity leaves Home (docs/ESCAPE-PATHS.md).
+            Log.w(TAG, "escape to the flat screen: notification from " + note.packageName
+                    + " opens through its own PendingIntent");
             sbn.getNotification().contentIntent.send();
         } catch (PendingIntent.CanceledException e) {
             return false;

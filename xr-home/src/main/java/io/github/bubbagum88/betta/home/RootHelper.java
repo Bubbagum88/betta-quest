@@ -30,6 +30,7 @@ import java.nio.charset.StandardCharsets;
  *
  * <pre>
  * launch DISPLAY COMPONENT              am start --display DISPLAY -n COMPONENT
+ * intent DISPLAY HEX                    a whole Intent (a marshalled Parcel, hex), started on DISPLAY
  * touch DISPLAY ACTION X Y DOWNTIME     one MotionEvent on DISPLAY
  * key DISPLAY KEYCODE                   key down + up on DISPLAY
  * text DISPLAY HEX                      UTF-8 text (hex-encoded), typed as key events
@@ -107,6 +108,27 @@ public final class RootHelper {
                 String text = new String(readAll(p), StandardCharsets.UTF_8);
                 int code = p.waitFor();
                 return (code == 0 && !text.contains("Error") ? "ok " : "err ") + text.trim();
+            }
+            case "intent": {
+                // The whole intent (action, data, type, extras, flags), so a share, an uninstall
+                // or an open-file lands in a window too, not only a launcher start.
+                int display = Integer.parseInt(a[1]);
+                String hex = a.length > 2 ? a[2] : "";
+                if (hex.isEmpty() || hex.length() % 2 != 0 || !hex.matches("[0-9a-f]*")) return "err bad intent";
+                byte[] bytes = new byte[hex.length() / 2];
+                for (int i = 0; i < bytes.length; i++)
+                    bytes[i] = (byte) Integer.parseInt(hex.substring(2 * i, 2 * i + 2), 16);
+                android.os.Parcel parcel = android.os.Parcel.obtain();
+                android.content.Intent intent;
+                try {
+                    parcel.unmarshall(bytes, 0, bytes.length);
+                    parcel.setDataPosition(0);
+                    intent = android.content.Intent.CREATOR.createFromParcel(parcel);
+                } finally {
+                    parcel.recycle();
+                }
+                intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                return starter().start(intent, display);
             }
             case "touch": {
                 int display = Integer.parseInt(a[1]);
@@ -374,6 +396,42 @@ public final class RootHelper {
     }
 
     /** InputManager.injectInputEvent and InputEvent.setDisplayId: hidden APIs, AOSP 10. */
+    private static Starter starter;
+
+    private static Starter starter() throws Exception {
+        if (starter == null) starter = new Starter();
+        return starter;
+    }
+
+    /**
+     * Starts an Intent on a display the way {@code am start --display} does
+     * (the activity task manager's startActivityAsUser, as the shell package),
+     * but with the whole Intent instead of what a command line can carry.
+     */
+    private static final class Starter {
+        private final Object atm;
+        private final Method start;
+
+        Starter() throws Exception {
+            atm = Class.forName("android.app.ActivityTaskManager").getMethod("getService").invoke(null);
+            Method found = null;
+            for (Method m : atm.getClass().getMethods()) {
+                if (m.getName().equals("startActivityAsUser") && m.getParameterTypes().length == 11) found = m;
+            }
+            if (found == null) throw new NoSuchMethodException("startActivityAsUser(11)");
+            start = found;
+        }
+
+        String start(android.content.Intent intent, int display) throws Exception {
+            android.app.ActivityOptions options = android.app.ActivityOptions.makeBasic();
+            options.setLaunchDisplayId(display);
+            int result = (Integer) start.invoke(atm, null, "com.android.shell", intent, intent.getType(),
+                    null, null, 0, 0, null, options.toBundle(), 0);
+            // Android's start results: 0 and up started or brought forward; below 0 failed.
+            return (result >= 0 ? "ok " : "err ") + result;
+        }
+    }
+
     private static final class Injector {
         private final Object inputManager;
         private final Method inject;

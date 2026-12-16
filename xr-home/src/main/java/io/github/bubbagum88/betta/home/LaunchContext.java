@@ -27,35 +27,36 @@ final class LaunchContext extends ContextWrapper {
     @Override public void startActivity(Intent intent) {
         Intent window = asWindow(intent);
         if (window != null && windows.open(window)) return;
+        escape(intent, window == null ? "nothing answers it" : "no window available");
         activity.startActivity(intent);
     }
 
     @Override public void startActivity(Intent intent, Bundle options) {
+        // Options (animations, display) say nothing a window needs; treat it as the plain start.
+        Intent window = asWindow(intent);
+        if (window != null && windows.open(window)) return;
+        escape(intent, window == null ? "nothing answers it (with options)" : "no window available");
         activity.startActivity(intent, options);
     }
 
     /**
+     * Every launch that leaves Home for the flat Android screen goes through
+     * here, so one log line names it: {@code adb logcat -d -s BettaHome | findstr escape}.
+     */
+    private static void escape(Intent intent, String why) {
+        android.util.Log.w(HomeRenderer.TAG, "escape to the flat screen: " + why + ": " + intent);
+    }
+
+    /**
      * The intent to open in a window inside Home, or null to start it the
-     * usual way (which leaves Home for a flat screen). Windows take an
-     * explicit component: a launcher start (ACTION_MAIN with the launcher
-     * category), or a system page named by component (Android settings, no
-     * launcher category). A settings action with no component
-     * ({@code android.settings.WIFI_SETTINGS}) is resolved to the page that
-     * answers it, so Settings never drops to a flat screen.
+     * usual way (which leaves Home for a flat screen). Every start that names
+     * or resolves to an activity goes to a window: launcher tiles, settings
+     * pages, shares, uninstalls, open-file. Home's renderer resolves implicit
+     * intents and refuses VR apps (they take the view).
      */
     private Intent asWindow(Intent intent) {
-        if (intent.getComponent() != null) {
-            boolean launcher = Intent.ACTION_MAIN.equals(intent.getAction())
-                    && intent.hasCategory(Intent.CATEGORY_LAUNCHER);
-            boolean systemPage = Intent.ACTION_MAIN.equals(intent.getAction())
-                    && "com.android.settings".equals(intent.getComponent().getPackageName());
-            return launcher || systemPage ? intent : null;
-        }
-        String action = intent.getAction();
-        if (action == null || !action.startsWith("android.settings.")) return null;
-        android.content.pm.ResolveInfo found = getPackageManager().resolveActivity(intent, 0);
-        if (found == null || found.activityInfo == null) return null;
-        return new Intent(Intent.ACTION_MAIN).setComponent(new android.content.ComponentName(
-                found.activityInfo.packageName, found.activityInfo.name));
+        if (intent.getComponent() != null) return intent;
+        return getPackageManager().resolveActivity(intent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY) != null
+                ? intent : null;
     }
 }
