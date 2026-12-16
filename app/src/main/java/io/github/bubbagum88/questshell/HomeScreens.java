@@ -21,6 +21,7 @@ import io.github.bubbagum88.questshell.notifications.ToastFeature;
 import io.github.bubbagum88.questshell.profile.ProfileFeature;
 import io.github.bubbagum88.questshell.quicksettings.QuickSettingsFeature;
 import io.github.bubbagum88.questshell.settings.SettingsFeature;
+import io.github.bubbagum88.questshell.sharing.SharingFeature;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -164,6 +165,8 @@ final class HomeScreens {
                 case QUICK_SETTINGS: feature = new QuickSettingsFeature(); title = "Quick settings"; w = 700; h = 600; break;
                 case NOTIFICATIONS: feature = new NotificationsFeature(true); title = "Notifications"; w = 640; h = 640; break;
                 case PROFILE: feature = new ProfileFeature(); title = "Profile"; w = 640; h = 560; break;
+                // Four 176 dp thumbnails with 16 dp gaps plus 24 dp padding (stock sharing panel).
+                case SHARING: feature = new SharingFeature(); title = "Sharing"; w = 800; h = 560; break;
                 default:
                     base.openScreen(destination, route);   // Library/Home: already here; the rest: Meta's
                     return;
