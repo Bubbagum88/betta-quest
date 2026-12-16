@@ -133,11 +133,40 @@ Root pages ask Magisk for root the first time; pick "Forever".
 
 ### This branch: LineageOS
 
-The `lineage` branch is the build for LineageOS on the Quest 1. It has no
-VrShell panel services, no `systemux` build and no Magisk module, because
-Lineage has no VrShell or SystemUX to plug into. The plan is in
-[docs/LINEAGE-PORT.md](docs/LINEAGE-PORT.md) and
-[docs/LINEAGE-MAP.md](docs/LINEAGE-MAP.md) (on `main` once merged).
+The `lineage` branch is the build for [LineageOS on the Quest 1](docs/LINEAGE-PORT.md)
+(Android 10, Lineage 17.1). It has no VrShell panel services, no `systemux`
+build and no Magisk module, because Lineage has no VrShell or SystemUX to plug
+into. Betta takes their place on top of the Android and OpenXR stack:
+
+- **Betta Home** is Android's HOME app. It is an OpenXR client (the Khronos
+  loader, `KHR_android_create_instance` and `KHR_opengl_es_enable` only), so it
+  does not depend on Meta's runtime. On this build the runtime is
+  [Monado](https://gitlab.freedesktop.org/monado/monado), with a Quest 1
+  driver in [monado-quest1](https://github.com/Bubbagum88/monado-quest1).
+  Poses reach Betta through a small shared-memory file, so tracking can be
+  swapped without changing Betta.
+- **What Home does:** a room (Betta's own dome, or a plain grid), panels sized
+  by pixels per degree that you can move, resize and close with a control bar,
+  other Android apps as windows on panels (Betta's own launches so far), laser
+  and gaze pointing, controller outlines drawn in front of the panels, eye
+  height and recenter, a keyboard panel, and a controller test panel that maps
+  raw buttons and shows Monado's frame timing.
+- **Layouts and themes:** selectable layouts and separate themes, plus a
+  universal bar. Settings follows the same structure, with Android-backed pages
+  and root pages (fan, LED, backlight, pairing, root access) through the
+  image's root helper, which only Betta's own signing key may call.
+- **Status:** all of this is built by CI. Only the parts named in the PRs were
+  seen on a headset, and the Lineage image itself is still in bring-up
+  (controller input into Home is the main open item). Check the pull
+  requests and [docs/SPEC-PARITY.md](docs/SPEC-PARITY.md) for what is
+  done, partial and open against the behaviour specs.
+
+Plans and maps: [docs/LINEAGE-PORT.md](docs/LINEAGE-PORT.md),
+[docs/LINEAGE-MAP.md](docs/LINEAGE-MAP.md),
+[docs/LINEAGE-IMAGE.md](docs/LINEAGE-IMAGE.md),
+[docs/SETTINGS-LINEAGE.md](docs/SETTINGS-LINEAGE.md),
+[docs/PANEL-API.md](docs/PANEL-API.md) and
+[docs/OVERLAY-FEATURES.md](docs/OVERLAY-FEATURES.md).
 
 ## Removing it
 
@@ -243,3 +272,13 @@ specs (clean room), not from Meta's code.
   features (window sizes, time used) have been removed from Betta.
 - Betta Home uses the [Khronos OpenXR loader](https://github.com/KhronosGroup/OpenXR-SDK)
   (Apache-2.0).
+- [Monado](https://gitlab.freedesktop.org/monado/monado), the open-source
+  OpenXR runtime (Boost Software License 1.0), which Betta Home runs on in the
+  Lineage build, and the Monado contributors. The Quest 1 driver and compositor
+  work is in [monado-quest1](https://github.com/Bubbagum88/monado-quest1).
+- The LineageOS device tree for the Quest 1 (monterey) is by literallycat
+  and the LineageOS contributors; the Lineage image work is in
+  [lineage_device_oculus_monterey](https://github.com/Bubbagum88/lineage_device_oculus_monterey).
+- The behaviour specs Betta is written from are the clean-room research in
+  [quest1-DECOMP](https://github.com/Bubbagum88/quest1-DECOMP). Betta's code
+  cites the specs, not Meta's code.
