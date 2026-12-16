@@ -41,6 +41,7 @@ final class StackedLayout implements ShellLayout {
                     : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                             ViewGroup.LayoutParams.WRAP_CONTENT));
         }
+        if (theme != Themes.DAYLIGHT) ThemeApply.apply(root, theme);
         return root;
     }
 }

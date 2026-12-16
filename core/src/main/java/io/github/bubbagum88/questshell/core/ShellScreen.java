@@ -250,8 +250,9 @@ public final class ShellScreen implements ShellHost {
     @Override
     public void refresh() {
         for (ShellFeature feature : features) feature.onAppsChanged(apps);
-        if (view != null && Layouts.current(ui).themed()) {
-            Theme theme = Themes.current(ui);
+        Theme theme = Themes.current(ui);
+        // Daylight is the stock palette, so it needs no recolouring (and must not flatten night mode).
+        if (view != null && (Layouts.current(ui).themed() || theme != Themes.DAYLIGHT)) {
             main.post(() -> { if (view != null && !destroyed) ThemeApply.apply(view, theme); });
         }
     }
