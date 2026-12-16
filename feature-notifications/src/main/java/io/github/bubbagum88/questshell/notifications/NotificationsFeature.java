@@ -97,7 +97,16 @@ public final class NotificationsFeature implements ShellFeature {
         watching = true;
         NotificationHub.watch(redraw);
         draw();
+        // Without access the page offers only buttons, one of which leaves for Android's own page.
+        // Betta has root on this image: ask for the access once, quietly, instead.
+        if (!NotificationHub.connected() && !autoGrantTried) {
+            autoGrantTried = true;
+            grantWithRoot();
+        }
     }
+
+    /** One silent root grant per process; the buttons stay for a retry. */
+    private static boolean autoGrantTried;
 
     @Override
     public void onHide() {
