@@ -131,6 +131,9 @@ final class ClassicLayout implements ShellLayout {
         LinearLayout.LayoutParams panelParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
         panelParams.topMargin = pad / 2;
+        // The panel is inset so the dock below it reads wider than the panel (Q2).
+        panelParams.leftMargin = Math.round(40 * dp);
+        panelParams.rightMargin = Math.round(40 * dp);
         root.addView(panel, panelParams);
 
         // A small grab handle under the panel (Q2): one flat rounded bar.
@@ -146,11 +149,11 @@ final class ClassicLayout implements ShellLayout {
         if (bar != null) {
             FrameLayout strip = new FrameLayout(ui);
             strip.setBackground(rounded(theme.dockBg, theme.radiusPill * dp));
-            strip.setPadding(pad, pad / 2, pad, pad / 2);
+            strip.setPadding(pad, pad, pad, pad);
             strip.addView(bar);
             LinearLayout.LayoutParams stripParams = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            stripParams.topMargin = pad;
+            stripParams.topMargin = pad / 2;
             root.addView(strip, stripParams);
         }
         ThemeApply.apply(root, theme);
