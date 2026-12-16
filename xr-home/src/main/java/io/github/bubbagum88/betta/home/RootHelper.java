@@ -54,6 +54,7 @@ import java.nio.charset.StandardCharsets;
  * locale TAG                           the system language, a tag from core's Locales list
  * get locale                            the saved language tag (persist.sys.locale), or "-"
  * prop NAME                            a read-only property from core's SystemProps list
+ * get mac                             the Wi-Fi hardware address (wlan0), or "-"
  * get wifi|bluetooth|theme              "on" or "off"; the theme as "day", "night" or "auto"
  * </pre>
  * The last two serve Betta's Settings on LineageOS. They take no free text:
@@ -198,6 +199,11 @@ public final class RootHelper {
                     }
                     boolean on = port.matches("[0-9]+") && !port.equals("0");
                     return "ok " + (on ? "on" : "off") + " " + ip + " " + (on ? port : "-");
+                }
+                if (a.length == 2 && a[1].equals("mac")) {
+                    java.io.File f = new java.io.File("/sys/class/net/wlan0/address");
+                    String mac = f.canRead() ? readFile(f.getPath()) : "";
+                    return "ok " + (mac.matches("([0-9a-f]{2}:){5}[0-9a-f]{2}") ? mac : "-");
                 }
                 if (a.length == 2 && a[1].equals("timezone")) {
                     Process p = new ProcessBuilder("getprop", "persist.sys.timezone").redirectErrorStream(true).start();
