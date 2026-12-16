@@ -591,22 +591,44 @@ public final class HomeRenderer extends Thread {
         int downPanel = -1;
         long downTime = 0;
         boolean exitAsked = false;
+        float[] scratch = new float[16];
+        long profSince = System.nanoTime(), profTex = 0, profNative = 0, profTexMax = 0, profNativeMax = 0;
+        int profFrames = 0;
         while (true) {
             Runnable task;
             while ((task = glTasks.poll()) != null) task.run();
             if (stopping && !exitAsked) { nativeRequestExit(handle); exitAsked = true; }
             int dirty = 0;
+            long t0 = System.nanoTime();
             for (int i = 0; i < max; i++) {
                 Panel p = panels[i];
                 if (p == null) { System.arraycopy(identity, 0, st, 16 * i, 16); continue; }
                 p.texture.updateTexImage();
                 long stamp = p.texture.getTimestamp();
-                if (stamp != p.lastStamp) { p.lastStamp = stamp; dirty |= 1 << i; }
-                float[] m = new float[16];
-                p.texture.getTransformMatrix(m);
-                System.arraycopy(m, 0, st, 16 * i, 16);
+                if (stamp != p.lastStamp) {
+                    p.lastStamp = stamp;
+                    dirty |= 1 << i;
+                    // The matrix only changes with a new frame; no allocation per frame.
+                    p.texture.getTransformMatrix(scratch);
+                    System.arraycopy(scratch, 0, st, 16 * i, 16);
+                }
             }
-            if (!nativeFrame(handle, st, out, dirty)) break;
+            long t1 = System.nanoTime();
+            boolean alive = nativeFrame(handle, st, out, dirty);
+            long t2 = System.nanoTime();
+            // Once a second: the Java side of a frame (texture latch, then the touch work after
+            // nativeFrame) next to nativeFrame itself, whose own breakdown is the native "prof" line.
+            profTex += t1 - t0; profTexMax = Math.max(profTexMax, t1 - t0);
+            profNative += t2 - t1; profNativeMax = Math.max(profNativeMax, t2 - t1);
+            profFrames++;
+            if (t2 - profSince >= 1_000_000_000L) {
+                Log.i(TAG, String.format("prof java %d frames: latch %.1f/%.1f nativeFrame %.1f/%.1f (avg/max ms)",
+                        profFrames, profTex / 1e6 / profFrames, profTexMax / 1e6,
+                        profNative / 1e6 / profFrames, profNativeMax / 1e6));
+                profSince = t2;
+                profFrames = 0; profTex = profNative = profTexMax = profNativeMax = 0;
+            }
+            if (!alive) break;
 
             int hit = (int) out[0];
             boolean down = hit >= 0 && out[3] > 0.5f;
