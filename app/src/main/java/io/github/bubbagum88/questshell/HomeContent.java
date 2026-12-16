@@ -44,6 +44,9 @@ final class HomeContent implements PanelContent {
         root.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         body.addView(screen.view());
         toggle.setText("Controller test");
+        // Stock Betta has no button row over the Library: the switch shows only while the
+        // test is up (to get back). The test opens with the intent extra (docs/HEADSET-CHECK.md).
+        toggle.setVisibility(View.GONE);
         Log.i(TAG, "home content created");
     }
 
@@ -56,6 +59,7 @@ final class HomeContent implements PanelContent {
         body.removeAllViews();
         body.addView(on ? test.view() : screen.view());
         toggle.setText(on ? "Back to Betta" : "Controller test");
+        toggle.setVisibility(on ? View.VISIBLE : View.GONE);
         if (shown) (on ? test : screen).onShow();
     }
 

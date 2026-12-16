@@ -61,11 +61,28 @@ final class HomeScreens {
         return c;
     }
 
-    /** The dock panel: the dock bar alone, on a clear background so only the bar shows. */
+    /**
+     * The dock panel: the dock bar alone, with no "Dock" heading (the stock dock
+     * panel has none) on the stock panel background.
+     */
     PanelContent dock(Context ui) {
-        PanelContent c = content(ui, Collections.singletonList(new DockFeature()), "");
-        c.view().setBackgroundColor(android.graphics.Color.TRANSPARENT);
-        return c;
+        return content(ui, Collections.singletonList(new Untitled(new DockFeature())), "");
+    }
+
+    /** A feature shown without the Stacked layout's heading. */
+    private static final class Untitled implements ShellFeature {
+        private final ShellFeature f;
+        Untitled(ShellFeature f) { this.f = f; }
+        @Override public String title() { return ""; }
+        @Override public io.github.bubbagum88.questshell.core.Slot slot() { return f.slot(); }
+        @Override public boolean fillsSpace() { return f.fillsSpace(); }
+        @Override public View createView(io.github.bubbagum88.questshell.core.ShellHost host,
+                                         android.view.ViewGroup parent) { return f.createView(host, parent); }
+        @Override public void onAppsChanged(List<io.github.bubbagum88.questshell.core.AppEntry> apps) { f.onAppsChanged(apps); }
+        @Override public void onShow() { f.onShow(); }
+        @Override public void onHide() { f.onHide(); }
+        @Override public void onLink(Route route) { f.onLink(route); }
+        @Override public void onCommand(String command) { f.onCommand(command); }
     }
 
     /** One Betta screen for a panel of its own. */
@@ -113,6 +130,7 @@ final class HomeScreens {
         android.widget.PopupWindow w = new android.widget.PopupWindow(v,
                 Math.round(340 * d), Math.round(460 * d), true);
         w.setOutsideTouchable(true);
+        w.setElevation(0f);   // the card draws its own rounded background (vr_dock_bg), as on stock
         w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
         w.setOnDismissListener(() -> { card.onHide(); card.destroy(); if (menu == w) menu = null; });
         menu = w;

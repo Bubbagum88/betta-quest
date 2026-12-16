@@ -12,28 +12,37 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * The bar under a window: close on the left, the window's name in the middle
- * (grab it to move the window), minimise and a grip on the right (grab the
- * grip to resize).
+ * The strip under a window, in stock Betta's colours: the window's name (grab
+ * it to move the window), a round button (minimise, or the keyboard on Betta's
+ * own screen), the red close, and the resize grip at the right end.
  * Moving and resizing are decided by {@link HomeRenderer} from where on the bar
- * the pointer went down, using the {@code CLOSE_W} / {@code GRIP_W} zones.
+ * the pointer went down, using the {@code MIN_W} / {@code CLOSE_W} / {@code GRIP_W} zones.
  */
 final class ControlBar extends Presentation {
     static final int H = 56;
-    /** Width in panel pixels of the close and grip zones. */
+    /** Width in panel pixels of the grip (left), minimise and close (right) zones. */
     static final int CLOSE_W = 96, GRIP_W = 96, MIN_W = 96;
 
+    /** Stock Betta's colours (core colors.xml, the Betta Classic theme): light strip, dark text. */
+    private static final int BG = 0xFFE2E8F0, INK = 0xFF0F172A, MUTED = 0xFF64748B,
+            CLOSE = 0xFFDC2626, BUTTON = 0xFFCBD5E1;
+
     private final String title;
-    private final boolean closable;
     private final Runnable onClose;
+    private final String minLabel;
     private final Runnable onMinimize;
 
-    ControlBar(Activity activity, Display display, String title, boolean closable, Runnable onClose,
-                Runnable onMinimize) {
+    /**
+     * @param onClose the red button at the right end; null for none
+     * @param minLabel the round button left of it ("–" for minimise, the
+     *     keyboard sign on Betta's own screen); null for none
+     */
+    ControlBar(Activity activity, Display display, String title, Runnable onClose,
+               String minLabel, Runnable onMinimize) {
         super(activity, display);
         this.title = title;
-        this.closable = closable;
         this.onClose = onClose;
+        this.minLabel = minLabel;
         this.onMinimize = onMinimize;
     }
 
@@ -42,30 +51,49 @@ final class ControlBar extends Presentation {
         LinearLayout row = new LinearLayout(getContext());
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setBackgroundColor(Color.rgb(30, 36, 54));
+        row.setBackgroundColor(BG);
 
-        TextView close = zone(closable ? "✕" : "", CLOSE_W);
-        if (closable) close.setOnClickListener(v -> onClose.run());
-        TextView name = zone(title, 0);
+        // Left to right: the name (grab it to move), then the round minimise and red
+        // close buttons near the right end as on stock Betta's window strip, and the
+        // resize grip last (HomeRenderer.startDrag reads these zones by x).
+        TextView grip = zone("\u2922", GRIP_W, 0, MUTED);
+        TextView name = zone(title, 0, 0, MUTED);
         name.setTextSize(18);
-        TextView grip = zone("⤢", GRIP_W);
-        row.addView(close);
         row.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
-        if (closable) {   // an app window; Betta's own screen has nothing to minimise to
-            TextView min = zone("–", MIN_W);
+        if (minLabel != null) {
+            TextView min = zone(minLabel, MIN_W, BUTTON, INK);
             min.setOnClickListener(v -> onMinimize.run());
             row.addView(min);
+        } else {
+            row.addView(zone("", MIN_W, 0, INK));
+        }
+        if (onClose != null) {
+            TextView close = zone("\u2715", CLOSE_W, CLOSE, Color.WHITE);
+            close.setOnClickListener(v -> onClose.run());
+            row.addView(close);
+        } else {
+            row.addView(zone("", CLOSE_W, 0, INK));
         }
         row.addView(grip);
         setContentView(row);
     }
 
-    private TextView zone(String text, int widthPx) {
+    /** A zone of the strip; {@code circle} != 0 draws a round button of that colour behind the text. */
+    private TextView zone(String text, int widthPx, int circle, int ink) {
         TextView t = new TextView(getContext());
         t.setText(text);
-        t.setTextSize(24);
-        t.setTextColor(Color.WHITE);
+        t.setTextSize(circle != 0 ? 18 : 24);
+        t.setTextColor(ink);
         t.setGravity(Gravity.CENTER);
+        if (circle != 0) {
+            android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
+            d.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            d.setColor(circle);
+            // A 40 px circle centred in the zone.
+            int inset = (Math.min(widthPx, H) - 40) / 2;
+            t.setBackground(new android.graphics.drawable.InsetDrawable(d,
+                    (widthPx - 40) / 2, inset, (widthPx - 40) / 2, inset));
+        }
         if (widthPx > 0) t.setLayoutParams(new LinearLayout.LayoutParams(widthPx, ViewGroup.LayoutParams.MATCH_PARENT));
         return t;
     }
