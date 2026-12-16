@@ -64,6 +64,8 @@ import java.nio.charset.StandardCharsets;
  * capture video start                   screenrecord into ScreenGrab's video path, detached; "ok PATH"
  * capture video stop                    SIGINT to screenrecord, wait for the file, media-scan it; "ok PATH"
  * get capture                           "on" while a screenrecord runs, else "off"
+ * playspace LINE                        one floor/boundary command for Monado (core's Playspace checks it)
+ * get playspace                         Monado's playspace status file, lines joined with "|"
  * </pre>
  * The last two serve Betta's Settings on LineageOS. They take no free text:
  * each argument is checked against a fixed list before anything runs.
@@ -199,6 +201,11 @@ public final class RootHelper {
                 return "ok";
             }
             case "get": {
+                if (a.length == 2 && a[1].equals("playspace")) {
+                    java.io.File f = new java.io.File(io.github.bubbagum88.questshell.core.Playspace.STATUS_FILE);
+                    if (!f.canRead()) return "err no playspace (Monado not running?)";
+                    return "ok " + readFile(f.getPath()).replace("\n", "|");
+                }
                 if (a.length == 2 && a[1].equals("capture"))
                     return "ok " + (screenrecordRunning() ? "on" : "off");
                 if (a.length == 2 && a[1].equals("backlight"))
@@ -359,6 +366,18 @@ public final class RootHelper {
                 Process p = new ProcessBuilder("cmd", "uimode", "night", mode).redirectErrorStream(true).start();
                 String text = new String(readAll(p), StandardCharsets.UTF_8).trim();
                 return (p.waitFor() == 0 ? "ok " : "err ") + text;
+            }
+            case "playspace": {
+                // Floor and boundary for Monado on Lineage. The line is rebuilt
+                // from the arguments and must be one core's Playspace makes.
+                String line = String.join(" ", java.util.Arrays.copyOfRange(a, 1, a.length));
+                if (!io.github.bubbagum88.questshell.core.Playspace.valid(line)) return "err bad playspace";
+                java.io.File f = new java.io.File(io.github.bubbagum88.questshell.core.Playspace.COMMAND_FILE);
+                if (!f.exists()) return "err no playspace (Monado not running?)";
+                // Append: Monado empties the file once it has applied what is there.
+                java.nio.file.Files.write(f.toPath(), (line + "\n").getBytes(StandardCharsets.UTF_8),
+                        java.nio.file.StandardOpenOption.APPEND);
+                return "ok";
             }
             case "capture": {
                 // Lineage has no Horizon media service, so the Sharing panel's
