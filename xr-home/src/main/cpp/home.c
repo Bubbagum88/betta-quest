@@ -639,7 +639,14 @@ static void poll_events(Home *h) {
         if (ev.type == XR_TYPE_EVENT_DATA_SESSION_STATE_CHANGED) {
             const XrEventDataSessionStateChanged *s = (const void *)&ev;
             h->state = s->state;
-            LOGI("session state %d", h->state);
+            {
+                static const char *const names[] = {"UNKNOWN", "IDLE", "READY", "SYNCHRONIZED", "VISIBLE",
+                                                    "FOCUSED", "STOPPING", "LOSS_PENDING", "EXITING"};
+                LOGI("session state %d %s%s", h->state,
+                     (unsigned)h->state < 9 ? names[h->state] : "?",
+                     h->state == XR_SESSION_STATE_SYNCHRONIZED && h->running
+                         ? " (another client has the focus: Home keeps its session, not drawn)" : "");
+            }
             if (h->state == XR_SESSION_STATE_FOCUSED) h->wantRecenter = true;
             if (h->state == XR_SESSION_STATE_FOCUSED) log_profiles(h, "focused");
             if (h->state == XR_SESSION_STATE_READY) {
