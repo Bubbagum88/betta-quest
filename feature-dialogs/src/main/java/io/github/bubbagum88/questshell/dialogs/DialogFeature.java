@@ -11,6 +11,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.CheckBox;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.RadioButton;
@@ -34,6 +35,8 @@ import java.util.List;
 /** System dialog host for AndroidDialogPanelService. */
 public final class DialogFeature implements ShellFeature {
     private static final String TAG = "Betta/Dialog";
+    /** The v50 system dialog's button height and gap (its layout). */
+    private static final int BUTTON_HEIGHT_DP = 40, BUTTON_GAP_DP = 12;
 
     private ShellHost host;
     private Context context;
@@ -43,6 +46,8 @@ public final class DialogFeature implements ShellFeature {
     private TextView infoView;
     private LinearLayout controls;
     private LinearLayout buttons;
+    /** Header slots for the back and icon buttons, and the full-width tertiary row. */
+    private ViewGroup headerStart, headerEnd, tertiary;
 
     private String currentDialogId;
     private String currentDialogHost;
@@ -73,6 +78,9 @@ public final class DialogFeature implements ShellFeature {
         infoView = root.findViewById(R.id.dialog_info);
         controls = root.findViewById(R.id.dialog_controls);
         buttons = root.findViewById(R.id.dialog_buttons);
+        headerStart = root.findViewById(R.id.dialog_header_start);
+        headerEnd = root.findViewById(R.id.dialog_header_end);
+        tertiary = root.findViewById(R.id.dialog_tertiary);
         scrollView = root.findViewById(R.id.dialog_scroll);
         return root;
     }
@@ -137,7 +145,7 @@ public final class DialogFeature implements ShellFeature {
 
     private void renderCustom(JSONObject obj, String dialogId, String dialogHost) throws JSONException {
         controls.removeAllViews();
-        buttons.removeAllViews();
+        clearButtons();
         selectionGatedButtons.clear();
         scrollGatedButtons.clear();
 
@@ -222,27 +230,37 @@ public final class DialogFeature implements ShellFeature {
         if (backBtn != null) {
             String backAction = backBtn.getString("action");
             boolean backAutoClose = backBtn.optBoolean("autoClose", true);
-            Button b = VrButtons.make(context, context.getString(R.string.dialog_back),
-                    VrButtons.Style.SECONDARY, v -> sendResult(dialogId, dialogHost, backAction, backAutoClose));
-            buttons.addView(b, VrButtons.gapParams(context, 10, 0));
+            Button b = VrButtons.make(context, "\u2190", VrButtons.Style.SECONDARY,
+                    v -> sendResult(dialogId, dialogHost, backAction, backAutoClose));
+            b.setContentDescription(context.getString(R.string.dialog_back));
+            b.setPadding(0, 0, 0, 0);
+            b.setMinHeight(0); b.setMinimumHeight(0);
+            headerStart.addView(b, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }
 
-        addButton(obj.optJSONObject("tertiaryButton"), VrButtons.Style.SECONDARY, dialogId, dialogHost);
-        addButton(obj.optJSONObject("secondaryButton"), VrButtons.Style.SECONDARY, dialogId, dialogHost);
-        addButton(obj.optJSONObject("primaryButton"), VrButtons.Style.PRIMARY, dialogId, dialogHost);
+        addButton(obj.optJSONObject("tertiaryButton"), VrButtons.Style.SECONDARY, dialogId, dialogHost, tertiary);
+        addButton(obj.optJSONObject("secondaryButton"), VrButtons.Style.SECONDARY, dialogId, dialogHost, buttons);
+        addButton(obj.optJSONObject("primaryButton"), VrButtons.Style.PRIMARY, dialogId, dialogHost, buttons);
 
         JSONObject iconBtn = obj.optJSONObject("iconButton");
         if (iconBtn != null) {
             String iconAction = iconBtn.getString("action");
             boolean iconAutoClose = iconBtn.optBoolean("autoClose", true);
             String iconName = iconBtn.getString("icon");
+            // A 36 dp round button holds a glyph, not a word (stock draws an icon there).
             String iconLabel = "settings".equals(iconName) ? context.getString(R.string.dialog_icon_settings)
                     : context.getString(R.string.dialog_icon_info);
-            Button b = VrButtons.make(context, iconLabel, VrButtons.Style.SECONDARY,
-                    v -> sendResult(dialogId, dialogHost, iconAction, iconAutoClose));
-            buttons.addView(b, 0, VrButtons.gapParams(context, 10, 0));
+            Button b = VrButtons.make(context, "settings".equals(iconName) ? "\u2699" : "i",
+                    VrButtons.Style.SECONDARY, v -> sendResult(dialogId, dialogHost, iconAction, iconAutoClose));
+            b.setContentDescription(iconLabel);
+            b.setPadding(0, 0, 0, 0);
+            b.setMinHeight(0); b.setMinimumHeight(0);
+            headerEnd.addView(b, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }
 
+        layoutButtons();
         if (!scrollGatedButtons.isEmpty() && scrollView != null) {
             scrollView.setOnScrollChangeListener((v, sx, sy, osx, osy) -> updateScrollGatedButtons());
             scrollView.post(this::updateScrollGatedButtons);
@@ -339,7 +357,7 @@ public final class DialogFeature implements ShellFeature {
 
     private void renderCommon(String dialogId, String dialogHost) {
         controls.removeAllViews();
-        buttons.removeAllViews();
+        clearButtons();
         highlightView.setVisibility(View.GONE);
         infoView.setVisibility(View.GONE);
         bodyView.setVisibility(View.VISIBLE);
@@ -422,16 +440,17 @@ public final class DialogFeature implements ShellFeature {
         if (twoButtons) {
             Button cancel = VrButtons.make(context, context.getString(negLabel),
                     VrButtons.Style.SECONDARY, v -> sendResult(dialogId, dialogHost, negAction, true));
-            buttons.addView(cancel, VrButtons.gapParams(context, 10, 0));
+            buttons.addView(cancel);
         }
         String finalAction = posAction;
         buttons.addView(VrButtons.make(context, context.getString(posLabel),
                 VrButtons.Style.PRIMARY, v -> sendResult(dialogId, dialogHost, finalAction, true)));
+        layoutButtons();
     }
 
     private void showError() {
         controls.removeAllViews();
-        buttons.removeAllViews();
+        clearButtons();
         highlightView.setVisibility(View.GONE);
         infoView.setVisibility(View.GONE);
         titleView.setText(R.string.dialog_error_title);
@@ -439,10 +458,11 @@ public final class DialogFeature implements ShellFeature {
         bodyView.setText(context.getString(R.string.dialog_error_body));
         buttons.addView(VrButtons.make(context, context.getString(R.string.dialog_close),
                 VrButtons.Style.DANGER, v -> host.sendCommand("quitAndHide")));
+        layoutButtons();
     }
 
     private void addButton(JSONObject btn, VrButtons.Style defaultStyle,
-                           String dialogId, String dialogHost) throws JSONException {
+                           String dialogId, String dialogHost, ViewGroup into) throws JSONException {
         if (btn == null) return;
         String text = btn.getString("text");
         String action = btn.getString("action");
@@ -464,13 +484,44 @@ public final class DialogFeature implements ShellFeature {
         view.setEnabled(!disabled && (!needSelection || !listSelection.isEmpty()) && !canScroll);
         if (!disabled && needSelection) selectionGatedButtons.add(view);
         if (!disabled && needScroll) scrollGatedButtons.add(view);
-        LinearLayout.LayoutParams lp = VrButtons.gapParams(context, 10, 0);
-        if (buttons.getChildCount() > 0) {
-            View prev = buttons.getChildAt(buttons.getChildCount() - 1);
-            prev.setLayoutParams(VrButtons.gapParams(context, 10, 0));
+        into.addView(view);
+    }
+
+    private void clearButtons() {
+        buttons.removeAllViews();
+        headerStart.removeAllViews();
+        headerEnd.removeAllViews();
+        tertiary.removeAllViews();
+    }
+
+    /**
+     * The v50 system dialog's button arrangement (read from its layout):
+     * secondary and primary share one row in equal halves, 40 dp tall, 12 dp
+     * apart (one button alone takes the whole row); the tertiary button takes
+     * the full width below, 12 dp under the row.
+     */
+    private void layoutButtons() {
+        float d = context.getResources().getDisplayMetrics().density;
+        int h = Math.round(BUTTON_HEIGHT_DP * d), gap = Math.round(BUTTON_GAP_DP * d);
+        int count = buttons.getChildCount();
+        for (int i = 0; i < count; i++) {
+            View b = buttons.getChildAt(i);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, h, 1f);
+            lp.leftMargin = i == 0 ? 0 : gap;
+            b.setLayoutParams(lp);
+            b.setMinimumHeight(0);
+            if (b instanceof Button) ((Button) b).setMinHeight(0);
         }
-        lp.rightMargin = 0;
-        buttons.addView(view, lp);
+        for (int i = 0; i < tertiary.getChildCount(); i++) {
+            View b = tertiary.getChildAt(i);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, h);
+            lp.topMargin = gap;
+            b.setLayoutParams(lp);
+            b.setMinimumHeight(0);
+            if (b instanceof Button) ((Button) b).setMinHeight(0);
+        }
+    }
     }
 
     private void updateSelectionGatedButtons() {

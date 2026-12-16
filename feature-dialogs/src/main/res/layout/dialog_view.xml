@@ -1,19 +1,48 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The system dialog card, arranged as the v50 system dialog panel lays out
+     its own (quest1-DECOMP, SystemUX v50 custom dialog layout, read for
+     sizes and arrangement only): 24 dp padding, a header row with an
+     optional 36 dp back button at the start, the centred bold title (20 sp)
+     and an optional 36 dp icon button at the end; the body (14 sp here, see
+     the doc); secondary and primary buttons sharing one row, 40 dp tall,
+     12 dp apart; a borderless tertiary button the full width below them.
+     Colours come from the theme. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/vr_dock_bg"
+    android:background="@drawable/dialog_card_bg"
     android:orientation="vertical"
-    android:padding="20dp">
+    android:padding="24dp">
 
-    <TextView
-        android:id="@+id/dialog_title"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingBottom="10dp"
-        android:textColor="@color/vr_text_primary"
-        android:textSize="20sp"
-        android:textStyle="bold" />
+        android:layout_marginBottom="12dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <FrameLayout
+            android:id="@+id/dialog_header_start"
+            android:layout_width="36dp"
+            android:layout_height="36dp" />
+
+        <TextView
+            android:id="@+id/dialog_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="12dp"
+            android:gravity="center"
+            android:textColor="@color/vr_text_primary"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <FrameLayout
+            android:id="@+id/dialog_header_end"
+            android:layout_width="36dp"
+            android:layout_height="36dp" />
+    </LinearLayout>
 
     <ScrollView
         android:id="@+id/dialog_scroll"
@@ -27,27 +56,29 @@
             android:orientation="vertical">
 
             <TextView
-                android:id="@+id/dialog_body"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:textColor="@color/vr_text_secondary"
-                android:textSize="15sp" />
-
-            <TextView
                 android:id="@+id/dialog_highlight"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:paddingTop="8dp"
+                android:layout_marginBottom="12dp"
+                android:gravity="center"
                 android:textColor="@color/vr_text_primary"
-                android:textSize="15sp"
+                android:textSize="20sp"
                 android:textStyle="bold"
                 android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/dialog_body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:textColor="@color/vr_text_secondary"
+                android:textSize="14sp" />
 
             <TextView
                 android:id="@+id/dialog_info"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:paddingTop="8dp"
+                android:layout_marginBottom="12dp"
                 android:textColor="@color/vr_text_secondary"
                 android:textSize="13sp"
                 android:visibility="gone" />
@@ -56,8 +87,7 @@
                 android:id="@+id/dialog_controls"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:paddingTop="10dp" />
+                android:orientation="vertical" />
         </LinearLayout>
     </ScrollView>
 
@@ -65,7 +95,12 @@
         android:id="@+id/dialog_buttons"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="end|center_vertical"
-        android:orientation="horizontal"
-        android:paddingTop="14dp" />
+        android:layout_marginTop="12dp"
+        android:orientation="horizontal" />
+
+    <LinearLayout
+        android:id="@+id/dialog_tertiary"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical" />
 </LinearLayout>
