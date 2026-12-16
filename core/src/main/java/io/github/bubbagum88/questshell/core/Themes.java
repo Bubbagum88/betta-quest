@@ -8,7 +8,7 @@ import java.util.List;
 
 /** The themes Betta ships, and the one the user picked (a separate setting from the layout). */
 public final class Themes {
-    public static final String DEFAULT_ID = "daylight";
+    public static final String DEFAULT_ID = "stock-dark";
     private static final String PREFS = "theme";
     private static final String KEY = "theme_id";
 
@@ -19,6 +19,24 @@ public final class Themes {
      * in Settings changed.
      */
     public static final Theme DAYLIGHT = Theme.builder("daylight", "Betta Classic").build();
+
+    /**
+     * The v50 shell's own colour roles (docs/STYLE-VALUES.md "Colour", read from the decomp): panel
+     * gray 80, cards gray 70, menus gray 60, side panel gray 90, primary text gray 10, secondary
+     * white 60 %, primary/selected blue 70, selected outline blue 50, danger red 70, scrim black
+     * 60 %; panel corner 20 dp, tile corner 8 dp. Betta's default on Lineage (isaac 12-16: match
+     * the decomp first). Colours only: the art stays Betta's own.
+     */
+    public static final Theme STOCK_DARK = Theme.builder("stock-dark", "Betta Dark")
+            .colors(0xFF2D2D2D, 0xFF3B3B3B, 0xFF515151, 0xFF232323)
+            .text(0xFFF0F0F0, 0x99FFFFFF)
+            .accent(0xFF024ABE, 0xFFFFFFFF)
+            .danger(0xFFB01717)
+            .dock(0xFF2D2D2D, 0x19FFFFFF)
+            .tile(0xFF3B3B3B)
+            .focus(0xFF317CF2)
+            .shape(20, 8)
+            .build();
 
     /** Deep slate with a warm amber accent and teal secondary. */
     public static final Theme HARBOR = Theme.builder("harbor", "Harbor")
@@ -57,7 +75,7 @@ public final class Themes {
             .build();
 
     private static final List<Theme> ALL = Collections.unmodifiableList(
-            Arrays.asList(DAYLIGHT, HARBOR, HARBOR_SQUARE, HARBOR_SOFT));
+            Arrays.asList(STOCK_DARK, DAYLIGHT, HARBOR, HARBOR_SQUARE, HARBOR_SOFT));
 
     private Themes() {}
 
@@ -66,7 +84,7 @@ public final class Themes {
     /** The theme with this id, or the default when the id is null or unknown. */
     public static Theme byId(String id) {
         for (Theme t : ALL) if (t.id.equals(id)) return t;
-        return DAYLIGHT;
+        return STOCK_DARK;
     }
 
     public static Theme current(Context context) {

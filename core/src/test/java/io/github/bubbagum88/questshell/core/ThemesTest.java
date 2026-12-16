@@ -11,9 +11,10 @@ import org.junit.Test;
 
 public class ThemesTest {
     @Test
-    public void unknownOrMissingIdFallsBackToDaylight() {
-        assertSame(Themes.DAYLIGHT, Themes.byId(null));
-        assertSame(Themes.DAYLIGHT, Themes.byId("nope"));
+    public void unknownOrMissingIdFallsBackToTheDefault() {
+        assertSame(Themes.STOCK_DARK, Themes.byId(null));
+        assertSame(Themes.STOCK_DARK, Themes.byId("nope"));
+        assertSame(Themes.DAYLIGHT, Themes.byId("daylight"));
         assertSame(Themes.HARBOR, Themes.byId("harbor"));
     }
 
