@@ -119,6 +119,7 @@ public final class ShellScreen implements ShellHost {
         filter.addDataScheme("package");
         launcher.registerReceiver(packagesChanged, filter);
         Pins.watch(storeChanged);
+        AppLock.watch(storeChanged);
         Recents.watch(storeChanged);
         for (ShellFeature feature : features) feature.onShow();
         reload();
@@ -133,6 +134,7 @@ public final class ShellScreen implements ShellHost {
         customPrefs.unregisterOnSharedPreferenceChangeListener(prefsChanged);
         launcher.unregisterReceiver(packagesChanged);
         Pins.unwatch(storeChanged);
+        AppLock.unwatch(storeChanged);
         Recents.unwatch(storeChanged);
         for (ShellFeature feature : features) feature.onHide();
     }
@@ -167,6 +169,11 @@ public final class ShellScreen implements ShellHost {
 
     @Override
     public void launch(AppEntry app) {
+        // Spec 57: a locked app starts only after the device lock is entered.
+        new AppLock(ui).gate(app, () -> launchNow(app));
+    }
+
+    private void launchNow(AppEntry app) {
         if (appLauncher != null) {
             appLauncher.accept(app);
             recents.touch(app.packageName);

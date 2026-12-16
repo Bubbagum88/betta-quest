@@ -1,0 +1,105 @@
+package io.github.bubbagum88.questshell.core;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.widget.Toast;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+/**
+ * App lock (spec 57): an app marked locked starts only after the device lock
+ * is entered, and locking or unlocking asks for it too. The list lives in
+ * Betta's own preferences (spec 57 leaves open whether a non-Meta caller may
+ * write VrShell's own keys, so Betta enforces it at its own launch step).
+ * Asking for the device lock is the platform's job, supplied by the app
+ * through {@link #setPrompt}; with none, nothing can be locked or unlocked.
+ */
+public final class AppLock {
+    /** Asks the user for the device lock; calls {@code confirmed} on success only. */
+    public interface Prompt {
+        void ask(Context context, String title, Runnable confirmed);
+        /** Whether a device lock is set at all (nothing is locked without one). */
+        boolean deviceLockSet(Context context);
+    }
+
+    private static final String FILE = "applock";
+    private static final String KEY = "packages";
+    private static final CopyOnWriteArrayList<Runnable> LISTENERS = new CopyOnWriteArrayList<>();
+    private static volatile Prompt prompt;
+
+    private final SharedPreferences prefs;
+    private final Context context;
+
+    public AppLock(Context context) {
+        this.context = context;
+        prefs = Storage.prefs(context, FILE);
+    }
+
+    public static void setPrompt(Prompt p) { prompt = p; }
+    public static void watch(Runnable listener) { LISTENERS.addIfAbsent(listener); }
+    public static void unwatch(Runnable listener) { LISTENERS.remove(listener); }
+
+    public List<String> list() {
+        List<String> out = new ArrayList<>();
+        try {
+            JSONArray array = new JSONArray(prefs.getString(KEY, "[]"));
+            for (int i = 0; i < array.length(); i++) out.add(array.getString(i));
+        } catch (JSONException e) {
+            // A broken list is treated as empty; the next save replaces it.
+        }
+        return out;
+    }
+
+    /** Locked only when it is on the list and a device lock is actually set. */
+    public boolean isLocked(String pkg) {
+        Prompt p = prompt;
+        return list().contains(pkg) && p != null && p.deviceLockSet(context);
+    }
+
+    /** Whether the menu can offer Lock/Unlock here at all. */
+    public boolean available() {
+        return prompt != null;
+    }
+
+    /** Pure list edit, kept apart so it can be tested without Android. */
+    static List<String> with(List<String> list, String pkg, boolean locked) {
+        Set<String> set = new LinkedHashSet<>(list);
+        if (locked) set.add(pkg); else set.remove(pkg);
+        return new ArrayList<>(set);
+    }
+
+    /** Lock or unlock {@code app} after the device lock is entered. */
+    public void setLocked(AppEntry app, boolean locked) {
+        Prompt p = prompt;
+        if (p == null) {
+            Toast.makeText(context, "No device lock is available here.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (locked && !p.deviceLockSet(context)) {
+            Toast.makeText(context, "Set a device lock first; without one nothing can be locked.",
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+        p.ask(context, (locked ? "Lock " : "Unlock ") + app.label, () -> {
+            prefs.edit().putString(KEY, new JSONArray(with(list(), app.packageName, locked)).toString()).apply();
+            Toast.makeText(context, app.label + (locked ? " is locked" : " is unlocked"), Toast.LENGTH_SHORT).show();
+            for (Runnable r : LISTENERS) r.run();
+        });
+    }
+
+    /** Runs {@code launch} at once if the app is not locked, else after the device lock. */
+    public void gate(AppEntry app, Runnable launch) {
+        if (!isLocked(app.packageName)) {
+            launch.run();
+            return;
+        }
+        prompt.ask(context, "Open " + app.label, launch);
+    }
+}

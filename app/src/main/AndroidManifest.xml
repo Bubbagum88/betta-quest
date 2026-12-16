@@ -14,6 +14,7 @@
         tools:ignore="ProtectedPermissions" />
 
     <application
+        android:name=".BettaApp"
         android:label="Betta"
         android:icon="@drawable/ic_launcher"
         android:allowBackup="false"
@@ -84,6 +85,9 @@
         <!-- The framework's way into Betta Home's windows (docs/PANEL-API.md).
              Open to bind; every call checks the caller is the system (uid 1000). -->
         <service android:name=".PanelHostService" android:exported="true" />
+        <activity android:name=".UnlockActivity" android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <!-- The stock shell's 2D display resolver (quest1-DECOMP spec 55): same action and
              bind permission, so a framework that binds Meta's resolver binds this one. The
