@@ -20,8 +20,7 @@ import java.text.DateFormat;
 import java.util.Date;
 
 /**
- * The panel: a top bar (name, clock, Exit) over the content the app gives
- * (Betta's screen). Lives on Home's private VirtualDisplay.
+ * The main panel: the content the app gives (Betta's screen), nothing else. Lives on Home's private VirtualDisplay.
  */
 final class PanelPresentation extends Presentation {
     private final Activity activity;
@@ -57,28 +56,8 @@ final class PanelPresentation extends Presentation {
         super.onCreate(state);
         LinearLayout root = new LinearLayout(getContext());
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.rgb(18, 22, 34));
-
-        LinearLayout bar = new LinearLayout(getContext());
-        bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(24, 8, 24, 8);
-        TextView title = text("Betta Home", 24);
-        clock = text("", 24);
-        clock.setGravity(Gravity.CENTER);
-        Button exit = new Button(getContext());
-        exit.setText("Exit");
-        exit.setAllCaps(false);
-        exit.setOnClickListener(v -> onExit.run());
-        bar.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        bar.addView(clock, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        Button keys = new Button(getContext());
-        keys.setText("Keyboard");
-        keys.setAllCaps(false);
-        keys.setOnClickListener(v -> keyboards.openForApp());
-        bar.addView(keys);
-        bar.addView(exit);
-        root.addView(bar);
+        // No top bar of its own (stock Betta has none): the keyboard button lives on
+        // the control bar under the panel. The content fills the whole panel.
 
         View body;
         try {
@@ -100,7 +79,6 @@ final class PanelPresentation extends Presentation {
                 keyboards.close();
             }
         });
-        tick();
     }
 
     @Override protected void onStart() {
@@ -116,12 +94,6 @@ final class PanelPresentation extends Presentation {
     void destroyContent() {
         if (content != null) content.destroy();
         content = null;
-    }
-
-    private void tick() {
-        if (clock == null) return;
-        clock.setText(DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date()));
-        clock.postDelayed(this::tick, 10_000);
     }
 
     /** Typing into a field on Betta's screen, the way an input method would (spec 30). */

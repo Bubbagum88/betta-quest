@@ -565,6 +565,16 @@ public final class HomeRenderer extends Thread {
 
     /** Gives a window its control bar (render thread). */
     private void addBar(Panel w, String title, boolean closable) {
+        addBar(w, title, closable ? () -> glTasks.add(() -> closePanel(w)) : null,
+                w.app != null ? "\u2013" : null, () -> glTasks.add(() -> setMinimized(w, true)));
+    }
+
+    /**
+     * A control bar with its own buttons: {@code onClose} for the red close
+     * (null: none), {@code minLabel} / {@code onMin} for the round button left
+     * of it (null: none). Main thread runs the callbacks.
+     */
+    private void addBar(Panel w, String title, Runnable onClose, String minLabel, Runnable onMin) {
         Panel b = addPanel(w.width / w.scale, ControlBar.H, w.widthM, 0, 0, -1, 0);
         if (b == null) { Log.w(TAG, "no free panel for a control bar"); return; }
         b.owner = w;
@@ -573,9 +583,7 @@ public final class HomeRenderer extends Thread {
         DisplayManager dm = activity.getSystemService(DisplayManager.class);
         b.display = dm.createVirtualDisplay("BettaHomeBar" + b.index, w.width / w.scale, ControlBar.H, DPI, b.surface, 0);
         main.post(() -> {
-            b.barView = new ControlBar(activity, b.display.getDisplay(), title, closable,
-                    () -> glTasks.add(() -> closePanel(w)),
-                    () -> glTasks.add(() -> setMinimized(w, true)));
+            b.barView = new ControlBar(activity, b.display.getDisplay(), title, onClose, minLabel, onMin);
             b.barView.show();
         });
     }
@@ -591,9 +599,9 @@ public final class HomeRenderer extends Thread {
     /** Grab on a control bar: close is a touch, the middle moves, the grip resizes. */
     private boolean startDrag(Panel bar, float xPx) {
         Panel w = bar.owner;
-        if (w == null || xPx < ControlBar.CLOSE_W) return false;
-        // The minimise button sits just left of the grip; it is a touch, like close.
-        if (w.app != null && xPx > bar.width - ControlBar.GRIP_W - ControlBar.MIN_W
+        if (w == null) return false;
+        // The round button and the red close sit just left of the grip: touches, not a drag.
+        if (xPx > bar.width - ControlBar.GRIP_W - ControlBar.CLOSE_W - ControlBar.MIN_W
                 && xPx <= bar.width - ControlBar.GRIP_W) return false;
         Drag d = new Drag();
         d.window = w;
@@ -733,7 +741,9 @@ public final class HomeRenderer extends Thread {
         // Flags 0: a private display that shows only this app's own windows.
         home.scale = SS;
         home.display = dm.createVirtualDisplay("BettaHomePanel", MAIN_W * SS, MAIN_H * SS, DPI * SS, home.surface, 0);
-        addBar(home, "Betta", false);
+        // Betta's own screen: no close (Home is the HOME app; leaving it drops to the flat
+        // launcher) and the keyboard button where a window has minimise. Replaces the old top bar.
+        addBar(home, "Betta", null, "\u2328", this::openKeyboardForApp);
         main.post(() -> {
             home.presentation = new PanelPresentation(activity, home.display.getDisplay(), content,
                     () -> { if (handle != 0) nativeRequestExit(handle); }, this::openAppWindow,
