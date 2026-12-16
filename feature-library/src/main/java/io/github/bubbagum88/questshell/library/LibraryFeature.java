@@ -210,8 +210,10 @@ public final class LibraryFeature implements ShellFeature {
         FrameLayout card = new FrameLayout(context);
         card.setLayoutParams(new AbsListView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, Math.round(96 * density)));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(theme.tileBg);
+        // Baked depth (design 2026-12-16): lit from above, so the top is a touch lighter than the bottom.
+        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[] {io.github.bubbagum88.questshell.core.Shade.shift(theme.tileBg, 0.06f),
+                        io.github.bubbagum88.questshell.core.Shade.shift(theme.tileBg, -0.08f)});
         bg.setCornerRadius(theme.radiusTile * density);
         card.setBackground(bg);
 
