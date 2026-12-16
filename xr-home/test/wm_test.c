@@ -2,6 +2,7 @@
  * Expected values are worked by hand from spec 47's formulas, not taken
  * from the code under test. */
 #include "../src/main/cpp/wm/wm_geom.h"
+#include "../src/main/cpp/wm/wm_input.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -161,7 +162,66 @@ static void adapt_fade(void) {
     CHECK(wm_fade_step(&s, 0.f, 5.0));
 }
 
+static void input(void) {
+    WmVec3 s, d;
+    WmPose p = {{0, 0.38268343f, 0, 0.92387953f}, {1, 2, 3}}; /* 45 deg yaw left */
+    wm_ray_from_pose(p, &s, &d);
+    NEAR(s.x, 1, 0); NEAR(d.x, -0.70710678f, 1e-5f); NEAR(d.z, -0.70710678f, 1e-5f);
+
+    float sc[4] = {0.2f, 0.9f, 0.5f, 0.9f};
+    CHECK(wm_pick_best(sc, 4) == 1);          /* ties keep the first */
+    float z[3] = {0, 0, 0};
+    CHECK(wm_pick_best(z, 3) == 2);           /* all zero: the last */
+    float z2[3] = {0, 0.3f, 0};
+    CHECK(wm_pick_best(z2, 3) == 1);
+    CHECK(wm_pick_best(z, 0) == -1);
+    CHECK(wm_hit_score(0.5f) > wm_hit_score(2.f));
+
+    CHECK(wm_grab_start(WM_SURF_GRIP_GRAB | WM_SURF_CLICK, false, true) == WM_GRAB_GRIP);
+    CHECK(wm_grab_start(WM_SURF_GRIP_GRAB | WM_SURF_CLICK, true, false) == WM_GRAB_NONE);
+    CHECK(wm_grab_start(WM_SURF_CLICK_GRAB, true, false) == WM_GRAB_TRIGGER);
+    CHECK(wm_grab_start(WM_SURF_CLICK_GRAB, false, true) == WM_GRAB_NONE);
+
+    /* cylinder drag, r 2, from the origin: grab straight ahead at y 0,
+     * then point 30 deg left and up to y 0.5 on the cylinder */
+    WmDrag g;
+    WmPose frame = {{0, 0, 0, 1}, {0, 0, 0}};
+    CHECK(wm_drag_begin(&g, WM_DRAG_CYLINDER, frame, 2.f, (WmVec3){0, 0, 0}, (WmVec3){0, 0, -1}));
+    float a = 30.f * 3.14159265f / 180.f, dx, dy;
+    WmVec3 tgt = {-2.f * sinf(a), 0.5f, -2.f * cosf(a)};
+    float len = sqrtf(tgt.x * tgt.x + tgt.y * tgt.y + tgt.z * tgt.z);
+    CHECK(wm_drag_update(&g, (WmVec3){0, 0, 0}, (WmVec3){tgt.x / len, tgt.y / len, tgt.z / len}, &dx, &dy));
+    NEAR(dx, a, 1e-4f); NEAR(dy, 0.5f, 1e-4f);
+    /* walk all the way round to the left: yaw keeps growing past pi */
+    for (int deg = 40; deg <= 200; deg += 20) {
+        a = deg * 3.14159265f / 180.f;
+        CHECK(wm_drag_update(&g, (WmVec3){0, 0, 0}, (WmVec3){-sinf(a), 0, -cosf(a)}, &dx, &dy));
+    }
+    NEAR(dx, 200.f * 3.14159265f / 180.f, 1e-3f);
+    /* straight up never meets the cylinder: drag aborts */
+    CHECK(!wm_drag_update(&g, (WmVec3){0, 0, 0}, (WmVec3){0, 1, 0}, &dx, &dy));
+    CHECK(!g.active);
+    /* from outside a cylinder pointing away: no grab */
+    CHECK(!wm_drag_begin(&g, WM_DRAG_CYLINDER, frame, 2.f, (WmVec3){0, 0, -5}, (WmVec3){0, 0, -1}));
+
+    /* plane at y 0 from 1.6 m up: 45 deg down hits 1.6 m ahead */
+    CHECK(wm_drag_begin(&g, WM_DRAG_PLANE, frame, 0.f, (WmVec3){0, 1.6f, 0}, (WmVec3){0, -0.70710678f, -0.70710678f}));
+    CHECK(wm_drag_update(&g, (WmVec3){1, 1.6f, 0}, (WmVec3){0, -0.70710678f, -0.70710678f}, &dx, &dy));
+    NEAR(dx, 1.f, 1e-4f); NEAR(dy, 0.f, 1e-4f);
+
+    WmDropTracker t = {-1};
+    WmDropChange c = wm_drop_update(&t, 3);
+    CHECK(c.exited == -1 && c.entered == 3);
+    c = wm_drop_update(&t, 3);
+    CHECK(c.exited == -1 && c.entered == -1);
+    c = wm_drop_update(&t, 5);
+    CHECK(c.exited == 3 && c.entered == 5);
+    c = wm_drop_update(&t, -1);
+    CHECK(c.exited == 5 && c.entered == -1);
+}
+
 int main(void) {
+    input();
     density();
     flat();
     cylinder();

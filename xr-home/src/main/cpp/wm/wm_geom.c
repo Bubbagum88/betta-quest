@@ -44,6 +44,10 @@ static WmQuat qyaw(float yaw) {
 static WmVec3 to_local(const WmPose *p, WmVec3 w) { return qrot(qconj(p->q), sub(w, p->p)); }
 static WmVec3 to_world(const WmPose *p, WmVec3 l) { return add(qrot(p->q, l), p->p); }
 
+WmVec3 wm_qrot(WmQuat q, WmVec3 v) { return qrot(q, v); }
+WmVec3 wm_to_local(const WmPose *p, WmVec3 w) { return to_local(p, w); }
+WmVec3 wm_to_world(const WmPose *p, WmVec3 l) { return to_world(p, l); }
+
 /* ---- pixel model ---- */
 
 static bool parse_int(const char *s, long *out) {

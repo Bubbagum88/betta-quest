@@ -62,6 +62,11 @@ typedef enum {
 typedef struct { float x, y, z; } WmVec3;
 typedef struct { float x, y, z, w; } WmQuat;
 typedef struct { WmQuat q; WmVec3 p; } WmPose;
+/* Rotate a vector by a unit quaternion; world <-> pose-local points. */
+WmVec3 wm_qrot(WmQuat q, WmVec3 v);
+WmVec3 wm_to_local(const WmPose *p, WmVec3 world);
+WmVec3 wm_to_world(const WmPose *p, WmVec3 local);
+
 /* Part of the panel texture actually shown, 0..1 (VrShell's clipping rect). */
 typedef struct { float x, y, w, h; } WmCrop;
 

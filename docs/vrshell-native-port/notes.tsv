@@ -14,3 +14,25 @@ address	status	betta	note
 003cee10	rewritten	xr-home/src/main/cpp/wm/wm_geom.c wm_present	Texture clipping may not expand width/height (Betta clamps crop to 0..1).
 003cef28	rewritten	xr-home/src/main/cpp/wm/wm_geom.c wm_present	Same clipping guard (second overload).
 003cf060	rewritten	xr-home/src/main/cpp/wm/wm_geom.c wm_present	Same clipping guard (third overload).
+0020c208	rewritten	xr-home/src/main/cpp/wm/wm_input.c wm_drag_update	Drag update: ray into drag frame; intersect mode = meet the drag shape, offset = coords(now) - coords(grab), abort with "outside drag shape" on a miss; angular mode (ray yaw/pitch minus grab angles, wrapped, times shape sizes) read but not ported, its units are unresolved; yaw unwrapped by whole turns to stay near last frame.
+0020ca78	rewritten	xr-home/src/main/cpp/wm/wm_input.c coords	Drag offset coordinates per shape: cylinder (yaw, y), plane (x, z), sphere (yaw, pitch); disc and silo refused.
+0020d20c	rewritten	xr-home/src/main/cpp/wm/wm_input.c wm_drop_update	Drop target tracking: first hit carrying a drop target wins; on change the old target gets exit, then the new one enter.
+00210364	rewritten	xr-home/src/main/cpp/wm/wm_input.c wm_drag_update	Interaction-SDK drag controller's update: same rule as 0020c208.
+00210bf4	rewritten	xr-home/src/main/cpp/wm/wm_input.c coords	Interaction-SDK copy of the per-shape offset coordinates.
+0020db38	read	-	Drag controller on background: clears drag state.
+0020db78	read	-	On headset mount the drag state must be empty (invariant).
+00210cf4	read	-	Interaction-SDK drag controller on background: clears drag state.
+00210d48	read	-	Same, second entry point.
+0022aecc	rewritten	xr-home/src/main/cpp/wm/wm_input.c wm_ray_from_pose	Ray collider: max distance must be positive; segment = pose origin to origin + rotation * (0,0,-max).
+0022b0fc	rewritten	xr-home/src/main/cpp/wm/wm_input.c wm_pick_best	Best hit: highest score; while best is 0 a later hit replaces it; empty list is an error.
+0021a194	rewritten	xr-home/src/main/cpp/wm/wm_input.h WM_RAY_MAX_DIST	Controller ray preprocessor: one ray collider per controller, max 100 m.
+00219440	rewritten	xr-home/src/main/cpp/wm/wm_input.c wm_grab_start	Controller grip-grab ray: 100 m collider of kind 2 that only hits grip-grabbable surfaces (window bodies), so grip grabs a window anywhere.
+0021b3d8	rewritten	xr-home/src/main/cpp/wm/wm_input.c wm_grab_start	Controller select-grab ray ("clickgrab"): trigger grabs click-grab surfaces (the drag handle).
+0021cc10	rewritten	xr-home/src/main/cpp/wm/wm_input.c wm_grab_start	Hand grab ray ("clickgrab"): pinch grabs click-grab surfaces, 100 m.
+0021dd20	rewritten	xr-home/src/main/cpp/wm/wm_input.h WM_RAY_MAX_DIST	Hand ray preprocessor: 100 m collider.
+0021e820	read	xr-home/src/main/cpp/wm/wm_input.h WM_RAY_MAX_DIST	Headset (gaze) ray: exactly one headset device; 100 m collider. Betta has no gaze pointer yet.
+00229110	read	xr-home/src/main/cpp/wm/wm_input.h WM_RAY_MAX_DIST	Mouse ray: 100 m collider. Betta has no mouse pointer yet.
+00218720	read	-	Android key buttons (1 and 2): a key press is reported as held only within 0.4 s of its down event unless still down; for Android key devices, not OpenXR controllers.
+001ffef0	read	xr-home/src/main/cpp/wm/wm_input.h WM_SURF_CLICK_GRAB	Click-grab adapter needs a draggable context (the thing that moves).
+001fff40	read	xr-home/src/main/cpp/wm/wm_input.h WM_SURF_CLICK_GRAB	Click-grab adapter hit test forwards to the wrapped hit-testable.
+001ffacc	read	-	Hit-testable adapter: wraps one hit-testable (null is an error).

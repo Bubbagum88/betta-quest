@@ -11,7 +11,7 @@ panel geometry, input, drag and drop, control bar and bar host (quest1-DECOMP
 file named); **dropped** (Betta does not need it, reason given). Notes are our own
 words; no Meta code.
 
-**383 functions: 368 unread, 4 read, 11 rewritten, 0 dropped.**
+**383 functions: 346 unread, 14 read, 23 rewritten, 0 dropped.**
 
 ## Common/Layer/cpp (4/4)
 
@@ -28,13 +28,13 @@ words; no Meta code.
 | --- | --- | --- | --- | --- |
 | `0022ebf4` | `Config.cpp` | unread |  |  |
 
-## Common/Shaka/cpp (0/7)
+## Common/Shaka/cpp (2/7)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
 | `0021fa44` | `InputSystem.cpp` | unread |  |  |
-| `0022aecc` | `RayCollider.cpp` | unread |  |  |
-| `0022b0fc` | `RayCollider.cpp` | unread |  |  |
+| `0022aecc` | `RayCollider.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_input.c wm_ray_from_pose` | Ray collider: max distance must be positive; segment = pose origin to origin + rotation * (0,0,-max). |
+| `0022b0fc` | `RayCollider.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_input.c wm_pick_best` | Best hit: highest score; while best is 0 a later hit replaces it; empty list is an error. |
 | `0022bc64` | `ShakaCore.cpp` | unread |  |  |
 | `0022be10` | `ShakaCore.cpp` | unread |  |  |
 | `0022ddd4` | `ShakaCore.cpp` | unread |  |  |
@@ -58,22 +58,22 @@ words; no Meta code.
 | `0022a548` | `PokeUpdater.cpp` | unread |  |  |
 | `0022a838` | `PokeUpdater.cpp` | unread |  |  |
 
-## Common/Shaka/cpp/Preprocessors (0/13)
+## Common/Shaka/cpp/Preprocessors (8/13)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
 | `00218238` | `AggregatePreprocessor.cpp` | unread |  |  |
-| `00218720` | `AndroidButtonsPreprocessor.cpp` | unread |  |  |
-| `00219440` | `ControllerGripGrabRayPreprocessor.cpp` | unread |  |  |
-| `0021a194` | `ControllerRayPreprocessor.cpp` | unread |  |  |
+| `00218720` | `AndroidButtonsPreprocessor.cpp` | read |  | Android key buttons (1 and 2): a key press is reported as held only within 0.4 s of its down event unless still down; for Android key devices, not OpenXR controllers. |
+| `00219440` | `ControllerGripGrabRayPreprocessor.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_input.c wm_grab_start` | Controller grip-grab ray: 100 m collider of kind 2 that only hits grip-grabbable surfaces (window bodies), so grip grabs a window anywhere. |
+| `0021a194` | `ControllerRayPreprocessor.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_input.h WM_RAY_MAX_DIST` | Controller ray preprocessor: one ray collider per controller, max 100 m. |
 | `0021aa70` | `ControllerScrollPreprocessor.cpp` | unread |  |  |
-| `0021b3d8` | `ControllerSelectGrabRayPreprocessor.cpp` | unread |  |  |
-| `0021cc10` | `HandGrabRayPreprocessor.cpp` | unread |  |  |
+| `0021b3d8` | `ControllerSelectGrabRayPreprocessor.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_input.c wm_grab_start` | Controller select-grab ray ("clickgrab"): trigger grabs click-grab surfaces (the drag handle). |
+| `0021cc10` | `HandGrabRayPreprocessor.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_input.c wm_grab_start` | Hand grab ray ("clickgrab"): pinch grabs click-grab surfaces, 100 m. |
 | `0021d4c8` | `HandPokePreprocessor.cpp` | unread |  |  |
-| `0021dd20` | `HandRayPreprocessor.cpp` | unread |  |  |
-| `0021e820` | `HeadsetRayPreprocessor.cpp` | unread |  |  |
+| `0021dd20` | `HandRayPreprocessor.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_input.h WM_RAY_MAX_DIST` | Hand ray preprocessor: 100 m collider. |
+| `0021e820` | `HeadsetRayPreprocessor.cpp` | read | `xr-home/src/main/cpp/wm/wm_input.h WM_RAY_MAX_DIST` | Headset (gaze) ray: exactly one headset device; 100 m collider. Betta has no gaze pointer yet. |
 | `00222fac` | `InteractionGroupPreprocessor.cpp` | unread |  |  |
-| `00229110` | `MouseRayPreprocessor.cpp` | unread |  |  |
+| `00229110` | `MouseRayPreprocessor.cpp` | read | `xr-home/src/main/cpp/wm/wm_input.h WM_RAY_MAX_DIST` | Mouse ray: 100 m collider. Betta has no mouse pointer yet. |
 | `00229a2c` | `MouseScrollPreprocessor.cpp` | unread |  |  |
 
 ## VrShell/Src/Animation (0/8)
@@ -238,16 +238,16 @@ words; no Meta code.
 | `00313174` | `VrShellMonitor.cpp` | unread |  |  |
 | `00313500` | `VrShellMonitor.cpp` | unread |  |  |
 
-## VrShell/Src/DragDrop (0/17)
+## VrShell/Src/DragDrop (9/17)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
-| `0020c208` | `DragDropController.cpp` | unread |  |  |
-| `0020ca78` | `DragDropController.cpp` | unread |  |  |
+| `0020c208` | `DragDropController.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_input.c wm_drag_update` | Drag update: ray into drag frame; intersect mode = meet the drag shape, offset = coords(now) - coords(grab), abort with "outside drag shape" on a miss; angular mode (ray yaw/pitch minus grab angles, wrapped, times shape sizes) read but not ported, its units are unresolved; yaw unwrapped by whole turns to stay near last frame. |
+| `0020ca78` | `DragDropController.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_input.c coords` | Drag offset coordinates per shape: cylinder (yaw, y), plane (x, z), sphere (yaw, pitch); disc and silo refused. |
 | `0020cb78` | `DragDropController.cpp` | unread |  |  |
-| `0020d20c` | `DragDropController.cpp` | unread |  |  |
-| `0020db38` | `DragDropController.cpp` | unread |  |  |
-| `0020db78` | `DragDropController.cpp` | unread |  |  |
+| `0020d20c` | `DragDropController.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_input.c wm_drop_update` | Drop target tracking: first hit carrying a drop target wins; on change the old target gets exit, then the new one enter. |
+| `0020db38` | `DragDropController.cpp` | read |  | Drag controller on background: clears drag state. |
+| `0020db78` | `DragDropController.cpp` | read |  | On headset mount the drag state must be empty (invariant). |
 | `0020e424` | `ExternalDragController.cpp` | unread |  |  |
 | `0020e5d8` | `ExternalDragController.cpp` | unread |  |  |
 | `0020ecc4` | `ExternalDragController.cpp` | unread |  |  |
@@ -255,10 +255,10 @@ words; no Meta code.
 | `0020f148` | `ExternalDragController.cpp` | unread |  |  |
 | `0020f714` | `ExternalDragController.cpp` | unread |  |  |
 | `0020fce0` | `ISDKDragDropController.cpp` | unread |  |  |
-| `00210364` | `ISDKDragDropController.cpp` | unread |  |  |
-| `00210bf4` | `ISDKDragDropController.cpp` | unread |  |  |
-| `00210cf4` | `ISDKDragDropController.cpp` | unread |  |  |
-| `00210d48` | `ISDKDragDropController.cpp` | unread |  |  |
+| `00210364` | `ISDKDragDropController.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_input.c wm_drag_update` | Interaction-SDK drag controller's update: same rule as 0020c208. |
+| `00210bf4` | `ISDKDragDropController.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_input.c coords` | Interaction-SDK copy of the per-shape offset coordinates. |
+| `00210cf4` | `ISDKDragDropController.cpp` | read |  | Interaction-SDK drag controller on background: clears drag state. |
+| `00210d48` | `ISDKDragDropController.cpp` | read |  | Same, second entry point. |
 
 ## VrShell/Src/Graphics (0/29)
 
@@ -413,16 +413,16 @@ words; no Meta code.
 | `00209f84` | `TrackedKeyboardDeviceManager.cpp` | unread |  |  |
 | `0020a0f8` | `TrackedKeyboardDeviceManager.cpp` | unread |  |  |
 
-## VrShell/Src/Input/Shaka (0/24)
+## VrShell/Src/Input/Shaka (3/24)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
 | `001c2600` | `AndroidDriver.cpp` | unread |  |  |
 | `001c3d2c` | `AndroidDriver.cpp` | unread |  |  |
 | `001c43cc` | `AndroidDriver.cpp` | unread |  |  |
-| `001ffef0` | `ClickGrabHitTestableAdapter.cpp` | unread |  |  |
-| `001fff40` | `ClickGrabHitTestableAdapter.cpp` | unread |  |  |
-| `001ffacc` | `HitTestableAdapter.cpp` | unread |  |  |
+| `001ffef0` | `ClickGrabHitTestableAdapter.cpp` | read | `xr-home/src/main/cpp/wm/wm_input.h WM_SURF_CLICK_GRAB` | Click-grab adapter needs a draggable context (the thing that moves). |
+| `001fff40` | `ClickGrabHitTestableAdapter.cpp` | read | `xr-home/src/main/cpp/wm/wm_input.h WM_SURF_CLICK_GRAB` | Click-grab adapter hit test forwards to the wrapped hit-testable. |
+| `001ffacc` | `HitTestableAdapter.cpp` | read |  | Hit-testable adapter: wraps one hit-testable (null is an error). |
 | `001e6f60` | `IsdkSceneManager.cpp` | unread |  |  |
 | `001e769c` | `IsdkSceneManager.cpp` | unread |  |  |
 | `001e4ae0` | `LegacyInteractionRouter.cpp` | unread |  |  |
