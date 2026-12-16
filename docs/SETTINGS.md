@@ -72,6 +72,23 @@ and Betta's own, plus the nine permissions).
 To add a helper command: add the allowlist in `core` with a test, add the `case` in `RootHelper`,
 document the line in its class comment, then use it from `SettingItem` or a section.
 
+## Export and import
+
+`BackupSection` (Backup page) writes every Android-backed setting to `betta-settings.txt` in Betta's
+external files folder and reads it back. The format and checks are in core's `SettingsFile`
+(`SettingsFileTest`): one `table/key=value` line each; import accepts a line only if
+`AndroidSettings` allows that key and value, so a file from anywhere can set nothing Settings could
+not. `global/adb_enabled` is never exported or imported. Betta's own preferences (pins, names,
+themes) are not in the file yet.
+
+## Android's own pages
+
+`AndroidPagesSection` lists buttons that open Android's pages through the host (a window inside
+Home): Developer options, Apps, Date & time, App notifications, Default apps, Screen lock and
+security, Accessibility services, Text-to-speech, Keyboards. A page is either an explicit component
+(`Settings$...Activity`) or a standard `android.settings.*` action; `LaunchContext` resolves actions
+to the component that answers them.
+
 ## Quick settings
 
 `Radios` lists the switches in the row under the strip: Wi-Fi, Bluetooth, Wireless debugging (all
@@ -92,5 +109,5 @@ across a reboot have not been tested.
 
 Pure rules run with plain `javac` and JUnit, no Android SDK: `AndroidSettingsTest`,
 `SystemPropsTest`, `LocalesTest`, `TimeZonesTest`, `AppCommandsTest` (core), `SettingCatalogueTest`,
-`AboutTextTest`, `SettingsTextTest` (feature-settings), `RadiosTest` (quick settings). The Android
+`AboutTextTest`, `SettingsTextTest` (feature-settings), `SettingsFileTest` (core), `RadiosTest` (quick settings). The Android
 view code is only compiled in CI; none of it has run on a headset.
