@@ -1,7 +1,8 @@
 # Plan: Betta's Settings panel in the stock layout and look
 
-Status: **plan only, nothing built.** Lands after Home's combined panel passes on isaac's headset
-(coordinator, 2026-12-16). Written 2026-12-16.
+Status: **step 1 (frame) written**, not yet seen on a headset; steps 2 to 6 not built. Written
+2026-12-16. isaac (2026-12-16): don't wait for merges, keep going; each step is still checked on the
+headset one at a time.
 
 ## Goal
 
@@ -43,9 +44,13 @@ Betta already has the content: `SettingsPages` (pages and search index), `Settin
 block), `SettingCatalogue` / `SettingItem` (data-driven rows), `CatalogueSection`. What changes is
 the frame and the row widgets, not the data.
 
-1. **Frame (`feature-settings`):** replace the stacked page list with side nav + toolbar + content.
-   The nav lists `SettingsPages.HOME`; the toolbar shows the page title and a back button for
-   sub-pages; search moves to the bar over the nav and uses the existing index.
+1. **Frame (`feature-settings`), written:** the decompiled panel shows the arrangement is two-level,
+   not one nav for everything: the first page is a grid of category tiles (title and a summary line,
+   four columns of 176 × 100) under a 368 × 40 search bar; a tile opens its category, whose side nav
+   lists that category's sections with a round button back to the grid; the content shows one
+   section under a centred toolbar title. Spec 08's fourteen pages became stock's categories
+   (`SettingsPages.HOME` / `LEGACY`); old links keep working. Toolbar Back shows only after opening
+   a search result, and goes to the grid, as stock does. The one-hour reopen rule is `SettingsReopen`.
 2. **Row widgets (`Ui`):** one row view (icon, title, description, action slot) and Betta-drawn
    actions: toggle, arrow, dropdown, slider, button. `Ui.toggle` and `Ui.choice` become rows, so
    every catalogue item gets the stock look without touching the catalogue.

@@ -1,6 +1,7 @@
 package io.github.bubbagum88.questshell.settings;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -14,8 +15,10 @@ public class SettingsPagesTest {
         return new SettingsPages<String>()
                 .add("customization", "led", "Status LED", "LED", "light")
                 .add("network", "adb", "Wireless adb", "ADB", "debugging", "wifi")
+                .add("system", "about", "About", "ABOUT", "version")
                 .add("display", "backlight", "Backlight", "BL", "screen")
-                .add("display", "brightness", "Brightness", "BR", "screen");
+                .add("display", "brightness", "Brightness", "BR", "screen")
+                .add("telemetry", "meta", "Telemetry", "TEL", "privacy");
     }
 
     private static List<String> sections(List<SettingsPages.Entry<String>> entries) {
@@ -25,13 +28,39 @@ public class SettingsPagesTest {
     }
 
     @Test
-    public void homeShowsEveryPageInSpecOrder() {
+    public void gridShowsEveryCategoryInStockOrder() {
         List<SettingsPages.Page<String>> home = pages().home();
-        assertEquals(14, home.size());
-        assertEquals("network", home.get(0).id);
-        assertEquals("display", home.get(2).id);
-        assertEquals("backup", home.get(13).id);
-        assertTrue(home.get(13).entries.isEmpty());
+        assertEquals(9, home.size());
+        assertEquals("system", home.get(0).id);
+        assertEquals("network", home.get(1).id);
+        assertEquals("privacy", home.get(8).id);
+        assertTrue(pages().page("guardian").entries.isEmpty());
+    }
+
+    @Test
+    public void oldPagesLandInTheirCategory() {
+        SettingsPages<String> p = pages();
+        assertEquals("TEL", p.page("privacy").entries.get(0).section);
+        assertEquals("LED", p.page("personalization").entries.get(0).section);
+    }
+
+    @Test
+    public void insideACategoryDisplayComesBeforeTheOldSystemPage() {
+        // About was added before the display sections, but stock's System nav lists display first.
+        assertEquals(List.of("BL", "BR", "ABOUT"), sections(pages().page("system").entries));
+    }
+
+    @Test
+    public void everyOldPageIdHasACategory() {
+        String[] old = {"network", "bluetooth", "display", "sound", "controllers", "guardian", "apps",
+                "storage", "environment", "power", "system", "telemetry", "customization", "backup"};
+        for (String id : old) assertNotNull(id, SettingsPages.categoryOf(id));
+    }
+
+    @Test
+    public void subtitleNamesTheFirstSections() {
+        assertEquals("Backlight, Brightness, About", pages().page("system").subtitle());
+        assertEquals("", pages().page("guardian").subtitle());
     }
 
     @Test
@@ -41,7 +70,7 @@ public class SettingsPagesTest {
     }
 
     @Test
-    public void matchesWithinAGroupFollowHomeOrder() {
+    public void matchesWithinAGroupFollowGridOrder() {
         assertEquals(List.of("BL", "BR"), sections(pages().search("screen")));
     }
 
@@ -51,12 +80,27 @@ public class SettingsPagesTest {
     }
 
     @Test
-    public void linksFindAPageOrASection() {
-        assertEquals("BL", pages().find("display").section);
-        assertEquals("BR", pages().find("display/brightness").section);
-        assertNull(pages().find("display/none"));
-        assertNull(pages().find("nowhere"));
-        assertNull(pages().find("backup"));
+    public void linksFindACategoryAnOldPageOrASection() {
+        SettingsPages<String> p = pages();
+        assertEquals("BL", p.find("system").section);       // a category: its first section
+        assertEquals("BL", p.find("display").section);      // an old page: its first section
+        assertEquals("TEL", p.find("telemetry").section);
+        assertEquals("BR", p.find("display/brightness").section);
+        assertEquals("BR", p.find("system/brightness").section);
+        assertEquals("BR", p.find("brightness").section);   // stock style: the section alone
+        assertNull(p.find("display/none"));
+        assertNull(p.find("nowhere"));
+        assertNull(p.find("backup"));
+        assertNull(p.find("guardian"));
+        assertNull(p.find(""));
+    }
+
+    @Test
+    public void linkRoundTrips() {
+        SettingsPages<String> p = pages();
+        SettingsPages.Entry<String> e = p.find("display/brightness");
+        assertEquals("system/brightness", e.link());
+        assertEquals(e, p.find(e.link()));
     }
 
     @Test(expected = IllegalArgumentException.class)
@@ -65,7 +109,12 @@ public class SettingsPagesTest {
     }
 
     @Test
-    public void resultPathNamesPageAndSection() {
-        assertEquals("Display › Backlight", pages().search("backlight").get(0).path());
+    public void resultPathNamesCategoryAndSection() {
+        assertEquals("System › Backlight", pages().search("backlight").get(0).path());
+    }
+
+    @Test
+    public void catalogueAndTweakPagesAllHaveACategory() {
+        for (SettingCatalogue.Group g : SettingCatalogue.groups()) assertNotNull(g.page, SettingsPages.categoryOf(g.page));
     }
 }
