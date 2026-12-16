@@ -91,6 +91,7 @@ public final class HomeRenderer extends Thread {
     static native void nativeSetPanelHidden(long handle, int index, boolean hidden);
     static native void nativeSetPanelCorners(long handle, int index, float top, float bottom);
     static native void nativeSetPanelHandles(long handle, int index, float zone);
+    static native void nativeSetPanelPitch(long handle, int index, float pitch, float yaw);
 
     /** Stock's corner radius in panel pixels (spec 17 capture: layerSurfaceGeometryBorderRadius 20). */
     static final float CORNER = 20f;
@@ -635,17 +636,25 @@ public final class HomeRenderer extends Thread {
     /** Stock's bar (decomp-vs-lineage section 1): 68 px tall (spec 17 capture), about 799 px (50 degrees) wide. */
     static final int DOCK_W = 799, DOCK_H = 68;
 
-    /** Render thread: the dock panel, its own bar centred under the main panel's control bar. */
+    /**
+     * Where the universal bar sits: its own panel right in front of the user, below and
+     * much closer than the main panel, tilted to face up at the eyes. Numbers from VrShell's
+     * taskbar placement (libshell, the taskbar space controller's default origin, v50):
+     * 0.42 m below the eyes, 0.7 m out, pitched 21.8 degrees. Read from the native constants;
+     * which constant is which is inferred from their values, not confirmed on a headset.
+     */
+    static final float BAR_DIST = 0.7f, BAR_BELOW_EYES = 0.42f, BAR_PITCH_DEG = -21.8f;
+    /** Eye height the panels are given against (home.c drops panels by the same 1.6 m in LOCAL). */
+    static final float EYE_Y = 1.6f;
+
+    /** Render thread: the dock panel, the universal bar in front of the user (see BAR_DIST). */
     private void addDock(Panel mainPanel, PanelContent.Factory factory) {
-        float metresPerPx = mainPanel.widthM / mainW;
-        float hMain = metresPerPx * mainH;
-        float barH = metresPerPx * ControlBar.H;
-        float wM = widthM(DOCK_W, MAIN_DIST);   // same pixels per degree as the main panel
-        float dockH = wM * DOCK_H / DOCK_W;
-        float y = mainPanel.y - hMain / 2f - barH - 0.05f - dockH / 2f;
-        Panel d = addPanel(DOCK_W, DOCK_H, wM, 0, y, -MAIN_DIST, 0);
+        float wM = widthM(DOCK_W, BAR_DIST);   // same pixels per degree as the main panel, at its own distance
+        Panel d = addPanel(DOCK_W, DOCK_H, wM, 0, EYE_Y - BAR_BELOW_EYES, -BAR_DIST, 0);
         if (d == null) { Log.w(TAG, "no free panel for the dock"); return; }
         d.key = "dock";
+        d.dist = BAR_DIST;
+        nativeSetPanelPitch(handle, d.index, (float) Math.toRadians(BAR_PITCH_DEG), 0f);
         showSimple(d, factory);
     }
 

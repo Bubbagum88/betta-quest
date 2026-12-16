@@ -15,7 +15,6 @@ import io.github.bubbagum88.questshell.core.ShellNav;
 import io.github.bubbagum88.questshell.core.ShellScreen;
 import io.github.bubbagum88.questshell.core.SystemDialog;
 import io.github.bubbagum88.questshell.dialogs.DialogFeature;
-import io.github.bubbagum88.questshell.dock.DockFeature;
 import io.github.bubbagum88.questshell.library.LibraryFeature;
 import io.github.bubbagum88.questshell.notifications.NotificationsFeature;
 import io.github.bubbagum88.questshell.notifications.ToastFeature;
@@ -35,8 +34,7 @@ import java.util.function.Consumer;
  * under it, and Settings, Quick settings, Notifications and Profile each on a
  * panel of their own, opened from the dock and closed from their control bar.
  * Same feature classes as main's screens; only where each one is shown differs.
- * Used with the default (Stacked) layout; the other layouts keep everything on
- * the one panel (they draw their own dock).
+ * Home's only arrangement (the old one-panel layouts were removed from Home).
  */
 final class HomeScreens {
     private final Context ui;
