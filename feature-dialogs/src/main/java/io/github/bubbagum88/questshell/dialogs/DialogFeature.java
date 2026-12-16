@@ -34,6 +34,9 @@ import java.util.List;
 /** System dialog host for AndroidDialogPanelService. */
 public final class DialogFeature implements ShellFeature {
     private static final String TAG = "Betta/Dialog";
+    /** Stock dialog button width and gap (docs/STYLE-VALUES.md). */
+    private static final int BUTTON_WIDTH_DP = 154, BUTTON_GAP_DP = 12;
+    private static final Object ICON_BUTTON = new Object();
 
     private ShellHost host;
     private Context context;
@@ -224,7 +227,7 @@ public final class DialogFeature implements ShellFeature {
             boolean backAutoClose = backBtn.optBoolean("autoClose", true);
             Button b = VrButtons.make(context, context.getString(R.string.dialog_back),
                     VrButtons.Style.SECONDARY, v -> sendResult(dialogId, dialogHost, backAction, backAutoClose));
-            buttons.addView(b, VrButtons.gapParams(context, 10, 0));
+            buttons.addView(b);
         }
 
         addButton(obj.optJSONObject("tertiaryButton"), VrButtons.Style.SECONDARY, dialogId, dialogHost);
@@ -240,9 +243,11 @@ public final class DialogFeature implements ShellFeature {
                     : context.getString(R.string.dialog_icon_info);
             Button b = VrButtons.make(context, iconLabel, VrButtons.Style.SECONDARY,
                     v -> sendResult(dialogId, dialogHost, iconAction, iconAutoClose));
-            buttons.addView(b, 0, VrButtons.gapParams(context, 10, 0));
+            b.setTag(ICON_BUTTON);
+            buttons.addView(b, 0);
         }
 
+        layoutButtons();
         if (!scrollGatedButtons.isEmpty() && scrollView != null) {
             scrollView.setOnScrollChangeListener((v, sx, sy, osx, osy) -> updateScrollGatedButtons());
             scrollView.post(this::updateScrollGatedButtons);
@@ -422,11 +427,12 @@ public final class DialogFeature implements ShellFeature {
         if (twoButtons) {
             Button cancel = VrButtons.make(context, context.getString(negLabel),
                     VrButtons.Style.SECONDARY, v -> sendResult(dialogId, dialogHost, negAction, true));
-            buttons.addView(cancel, VrButtons.gapParams(context, 10, 0));
+            buttons.addView(cancel);
         }
         String finalAction = posAction;
         buttons.addView(VrButtons.make(context, context.getString(posLabel),
                 VrButtons.Style.PRIMARY, v -> sendResult(dialogId, dialogHost, finalAction, true)));
+        layoutButtons();
     }
 
     private void showError() {
@@ -439,6 +445,7 @@ public final class DialogFeature implements ShellFeature {
         bodyView.setText(context.getString(R.string.dialog_error_body));
         buttons.addView(VrButtons.make(context, context.getString(R.string.dialog_close),
                 VrButtons.Style.DANGER, v -> host.sendCommand("quitAndHide")));
+        layoutButtons();
     }
 
     private void addButton(JSONObject btn, VrButtons.Style defaultStyle,
@@ -464,13 +471,34 @@ public final class DialogFeature implements ShellFeature {
         view.setEnabled(!disabled && (!needSelection || !listSelection.isEmpty()) && !canScroll);
         if (!disabled && needSelection) selectionGatedButtons.add(view);
         if (!disabled && needScroll) scrollGatedButtons.add(view);
-        LinearLayout.LayoutParams lp = VrButtons.gapParams(context, 10, 0);
-        if (buttons.getChildCount() > 0) {
-            View prev = buttons.getChildAt(buttons.getChildCount() - 1);
-            prev.setLayoutParams(VrButtons.gapParams(context, 10, 0));
+        buttons.addView(view);
+    }
+
+    /**
+     * The stock dialog's button row (docs/STYLE-VALUES.md, "Dialog buttons"):
+     * text buttons 154 dp wide, 12 dp apart, right-aligned. Two fit the 336 dp
+     * content width; with three or more, each takes an equal share instead so
+     * none is cut off. An icon button keeps its own size.
+     */
+    private void layoutButtons() {
+        float d = context.getResources().getDisplayMetrics().density;
+        int count = buttons.getChildCount(), text = 0;
+        for (int i = 0; i < count; i++) if (buttons.getChildAt(i).getTag() != ICON_BUTTON) text++;
+        for (int i = 0; i < count; i++) {
+            View b = buttons.getChildAt(i);
+            LinearLayout.LayoutParams lp;
+            if (b.getTag() == ICON_BUTTON) {
+                lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT);
+            } else if (text <= 2) {
+                lp = new LinearLayout.LayoutParams(Math.round(BUTTON_WIDTH_DP * d),
+                        LinearLayout.LayoutParams.WRAP_CONTENT);
+            } else {
+                lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            }
+            lp.rightMargin = i == count - 1 ? 0 : Math.round(BUTTON_GAP_DP * d);
+            b.setLayoutParams(lp);
         }
-        lp.rightMargin = 0;
-        buttons.addView(view, lp);
     }
 
     private void updateSelectionGatedButtons() {
