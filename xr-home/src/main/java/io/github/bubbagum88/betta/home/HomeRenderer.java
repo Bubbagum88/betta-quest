@@ -97,6 +97,8 @@ public final class HomeRenderer extends Thread {
         Keyboard keyboard;                // the keyboard panel only
         String app;                       // app windows: the component shown
         int displayId = -1;               // app windows: the display they run on
+        boolean auto;                     // app windows: still where the side-by-side layout put it
+        float widthDeg;                   // app windows: its width in degrees when placed
         boolean framework;                // opened for the framework, which launches the app
         int[] limits;                     // app windows: resize limits {minW, maxW, minH, maxH}
         boolean canResize = true;
