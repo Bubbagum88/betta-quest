@@ -40,13 +40,15 @@ final class HomeEnvironmentLoader {
         if (pkg == null || HomeEnvironments.PASSTHROUGH.equals(pkg)) return null;
         try {
             PackageManager pm = context.getPackageManager();
+            long start = android.os.SystemClock.elapsedRealtime();
             File out = new File(context.getCacheDir(), "home-scene.zip");
             try (InputStream in = pm.getResourcesForApplication(pkg).getAssets().open("scene.zip");
                  OutputStream os = new FileOutputStream(out)) {
                 byte[] buf = new byte[1 << 16];
                 for (int n; (n = in.read(buf)) > 0; ) os.write(buf, 0, n);
             }
-            Log.i(TAG, "home " + pkg + " copied for loading");
+            Log.i(TAG, "home " + pkg + " copied for loading: " + out.length() + " bytes, "
+                    + (android.os.SystemClock.elapsedRealtime() - start) + " ms");
             return out.getAbsolutePath();
         } catch (Exception e) {
             Log.w(TAG, "home " + pkg + " has no readable scene.zip: " + e);

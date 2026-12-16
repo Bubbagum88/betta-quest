@@ -1394,7 +1394,7 @@ JNIEXPORT jboolean JNICALL JNI(nativeSetEnvironment)(JNIEnv *env, jclass cls, jl
     bool ok = env_set_scene(h->env, p, err, sizeof err);
     if (p) (*env)->ReleaseStringUTFChars(env, path, p);
     if (p && !ok) LOGE("home scene not loaded: %s", err[0] ? err : "no triangles");
-    else if (p) LOGI("home scene loaded");
+    else if (p) LOGI("home scene loaded; watch the prof lines (room = what the home costs)");
     return ok ? JNI_TRUE : JNI_FALSE;
 }
 

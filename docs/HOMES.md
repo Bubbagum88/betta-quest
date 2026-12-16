@@ -51,3 +51,19 @@ Read once at start (Home reads the choice when it opens, so a change in Settings
 Unknown until a headset: where the model's origin sits against the floor (Betta puts it on the floor), the model's
 facing, and whether the stock Dome's 30 MB loads in time. Not read: animations (the Dome's falling stars), the
 ambient sound loop, materials beyond base colour, Clay `.scene` files.
+
+## One headset pass for a home (what to check, what to read)
+
+Install a home (the stock Dome is the biggest test: about 30 MB), pick it in Settings > Display > Homes, then
+open Home. Read `adb logcat -s BettaHome`:
+
+| Question | Log line | How to read it |
+| --- | --- | --- |
+| Did it load, and how long? | `home <pkg> copied for loading: N bytes, X ms`, then `home scene read: ... X ms`, then `home scene upload: ... X ms` | The three times add up to the wait before the home appears. The copy and read run off the render thread, but the upload stalls one frame. |
+| Is it too heavy to draw? | the per-second `prof` line: **room** | `room` is the home's cost per frame. At 71 fps a frame is 14 ms, so a `room` above a few ms is a problem. Compare with the dome (also `room`). |
+| Where is the floor? | `home scene bounds (metres): x .. y .. z ..` | The floor is drawn at y 0 (the stage floor). If y starts at 0 or a little below, the model's floor is at the stage floor. If it starts at about -1.6, its origin is eye height and Betta must lift it by 1.6 m. |
+| Which way does it face? | the same bounds, plus a look | A large extent on one side of z (say z -20..5) shows where the room opens. Judge the facing by eye: stand at the stage centre and note where the main feature (the fireplace in the Dome) is. A turn is a one-line fix once known. |
+| Did the pictures work? | `home scene upload: ... N of M pictures on the GPU (astc extension yes/NO)` | Fewer pictures than wanted means the GPU refused a format; those meshes draw dark. |
+| Why did it fall back to the dome? | `home scene not loaded: <reason>` or `home <pkg> has no readable scene.zip` | The reason is the file's problem, e.g. "no _WORLD_MODEL.gltf.ovrscene in the scene". |
+
+Mark the answers in this file when known.

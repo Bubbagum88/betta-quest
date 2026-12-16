@@ -4,6 +4,7 @@
 #include "env.h"
 #include "scene.h"
 
+#include <android/log.h>
 #include <GLES3/gl3.h>
 #include <string.h>
 #include <math.h>
@@ -11,6 +12,7 @@
 #include <stdlib.h>
 #include <time.h>
 
+#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "BettaHome", __VA_ARGS__)
 #define SLICES 32
 #define STACKS 16
 #define SKY_RADIUS 50.0f
@@ -88,6 +90,33 @@ static const char *kSceneFs =
     "uniform int textured;\n"
     "in vec2 t; out vec4 o;\n"
     "void main(){ o = textured != 0 ? texture(tex, t) * vec4(color.rgb, 1.0) : vec4(color.rgb, 1.0); }\n";
+
+static double now_ms(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return ts.tv_sec * 1000.0 + ts.tv_nsec / 1e6;
+}
+
+/** What one headset pass needs to answer: how big, where, and how long (docs/HOMES.md). */
+static void log_scene(const Scene *s, double readMs) {
+    float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f};
+    uint64_t verts = 0, tris = 0;
+    for (uint32_t i = 0; i < s->nmesh; i++) {
+        const SceneMesh *m = &s->meshes[i];
+        verts += m->nvert;
+        tris += m->nidx / 3;
+        for (uint32_t j = 0; j < m->nvert; j++)
+            for (int k = 0; k < 3; k++) {
+                float v = m->pos[j * 3 + k];
+                if (v < lo[k]) lo[k] = v;
+                if (v > hi[k]) hi[k] = v;
+            }
+    }
+    LOGI("home scene read: %u meshes, %llu vertices, %llu triangles, %u pictures, %.0f ms",
+         s->nmesh, (unsigned long long)verts, (unsigned long long)tris, s->nimage, readMs);
+    LOGI("home scene bounds (metres): x %.2f..%.2f  y %.2f..%.2f  z %.2f..%.2f  (floor is drawn at y 0 = the stage floor)",
+         lo[0], hi[0], lo[1], hi[1], lo[2], hi[2]);
+}
 
 static void scene_clear(Env *e);
 static void draw_scene(Env *e, const float *worldMvp, float floorY);
@@ -256,8 +285,11 @@ bool env_set_scene(Env *e, const char *path, char *err, unsigned errSize) {
     if (!e) return false;
     scene_clear(e);
     if (!path) return false;
+    double t0 = now_ms();
     Scene *s = scene_load_file(path, err, errSize);
     if (!s) return false;
+    double tRead = now_ms();
+    log_scene(s, tRead - t0);
     if (!e->sceneProgram) {
         GLuint vs = compile(GL_VERTEX_SHADER, kSceneVs), fs = compile(GL_FRAGMENT_SHADER, kSceneFs);
         if (!vs || !fs) { scene_free(s); if (err && errSize) snprintf(err, errSize, "scene shader"); return false; }
@@ -307,6 +339,10 @@ bool env_set_scene(Env *e, const char *path, char *err, unsigned errSize) {
         }
     }
     glBindVertexArray(0);
+    unsigned usable = 0, wanted = 0;
+    for (uint32_t i = 0; i < s->nimage; i++) { wanted += tried[i]; usable += tried[i] && textures[i]; }
+    LOGI("home scene upload: %u meshes, %u of %u pictures on the GPU (astc extension %s), %.0f ms",
+         e->nmesh, usable, wanted, has_astc() ? "yes" : "NO", now_ms() - tRead);
     free(textures);
     free(tried);
     scene_free(s);
