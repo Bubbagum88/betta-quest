@@ -96,6 +96,8 @@ public final class HomeRenderer extends Thread {
         Surface surface;
         VirtualDisplay display;
         PanelPresentation presentation;   // Betta's screen only
+        SimplePresentation simple;        // the dock, or a Betta screen opened on its own panel
+        String key;                       // a Betta screen opened on its own panel: its name
         Keyboard keyboard;                // the keyboard panel only
         String app;                       // app windows: the component shown
         int displayId = -1;               // app windows: the display they run on
@@ -467,6 +469,64 @@ public final class HomeRenderer extends Thread {
         return !activity.getPackageManager().queryIntentActivities(vr, 0).isEmpty();
     }
 
+    // ---- The dock and Betta's own screens as separate panels ----------------
+
+    private volatile PanelContent.Factory dock;
+
+    /**
+     * Stock Betta's arrangement: the dock is its own panel under the main
+     * panel (and its control bar), the Library alone on the main panel. Set
+     * before {@link #start}; without it the main panel holds everything.
+     */
+    public void setDock(PanelContent.Factory dock) { this.dock = dock; }
+
+    static final int DOCK_W = 1280, DOCK_H = 100;
+
+    /** Render thread: the dock panel, centred under the main panel's control bar. */
+    private void addDock(Panel mainPanel, PanelContent.Factory factory) {
+        float wM = mainPanel.widthM;
+        float mainH = wM * MAIN_H / MAIN_W;
+        float barH = wM * ControlBar.H / MAIN_W;
+        float dockH = wM * DOCK_H / DOCK_W;
+        float y = mainPanel.y - mainH / 2f - barH - 0.05f - dockH / 2f;
+        Panel d = addPanel(DOCK_W, DOCK_H, wM, 0, y, -MAIN_DIST, 0);
+        if (d == null) { Log.w(TAG, "no free panel for the dock"); return; }
+        d.key = "dock";
+        showSimple(d, factory);
+    }
+
+    private void showSimple(Panel p, PanelContent.Factory factory) {
+        DisplayManager dm = activity.getSystemService(DisplayManager.class);
+        p.display = dm.createVirtualDisplay("BettaHomeScreen" + p.index, p.width, p.height, DPI,
+                p.surface, 0);
+        main.post(() -> {
+            p.simple = new SimplePresentation(activity, p.display.getDisplay(), factory, this::openAppWindow);
+            p.simple.show();
+        });
+    }
+
+    /**
+     * Opens one of Betta's screens (Settings, Quick settings...) on its own
+     * panel in front of the main one, with a control bar to close it; asking
+     * again for the same {@code key} closes it. Any thread.
+     */
+    public void toggleScreen(String key, String title, int w, int h, PanelContent.Factory factory) {
+        glTasks.add(() -> {
+            if (handle == 0) return;
+            for (Panel q : panels) {
+                if (q != null && key.equals(q.key)) { closePanel(q); return; }
+            }
+            Panel m = panels[0];
+            float dist = MAIN_DIST - 0.3f;
+            float wm = widthM(w, dist);
+            Panel p = addPanel(w, h, wm, 0, m.y, -dist, 0);
+            if (p == null) { Log.w(TAG, "no free panel for " + key); return; }
+            p.key = key;
+            showSimple(p, factory);
+            addBar(p, title, true);
+        });
+    }
+
     private Panel addPanel(int w, int h, float widthM, float x, float y, float z, float yaw) {
         int index = nativeAddPanel(handle, w, h, widthM, x, y, z, yaw);
         if (index < 0) return null;
@@ -623,6 +683,10 @@ public final class HomeRenderer extends Thread {
                 p.presentation.dismiss();
                 p.presentation.destroyContent();
             }
+            if (p.simple != null) {
+                p.simple.dismiss();
+                p.simple.destroyContent();
+            }
             if (p.keyboard != null) p.keyboard.dismiss();
             if (p.barView != null) p.barView.dismiss();
             if (display != null) display.release();
@@ -680,6 +744,8 @@ public final class HomeRenderer extends Thread {
                     });
             home.presentation.show();
         });
+        PanelContent.Factory dockFactory = dock;
+        if (dockFactory != null) addDock(home, dockFactory);
 
         // The chosen home (spec 50): read and copied off this thread, drawn from here.
         new Thread(() -> {
@@ -786,6 +852,7 @@ public final class HomeRenderer extends Thread {
         MotionEvent ev = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x, y, 0);
         main.post(() -> {
             if (p.presentation != null) p.presentation.dispatchTouch(ev);
+            else if (p.simple != null) p.simple.dispatchTouch(ev);
             else if (p.keyboard != null) p.keyboard.dispatchTouch(ev);
             else if (p.barView != null) p.barView.dispatchTouch(ev);
             ev.recycle();
