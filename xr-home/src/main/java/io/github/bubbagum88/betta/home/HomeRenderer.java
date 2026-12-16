@@ -99,6 +99,8 @@ public final class HomeRenderer extends Thread {
         Keyboard keyboard;                // the keyboard panel only
         String app;                       // app windows: the component shown
         int displayId = -1;               // app windows: the display they run on
+        boolean auto;                     // app windows: still where the side-by-side layout put it
+        float widthDeg;                   // app windows: its width in degrees when placed
         volatile boolean minimized;       // app windows: hidden and paused until opened again
         boolean framework;                // opened for the framework, which launches the app
         int[] limits;                     // app windows: resize limits {minW, maxW, minH, maxH}
@@ -268,6 +270,8 @@ public final class HomeRenderer extends Thread {
                     (float) (-Math.cos(yaw) * r), yaw);
             if (p == null) return null;
             p.app = component;
+            p.auto = !saved.contains(component + ":yaw");
+            p.widthDeg = PanelGeometry.degrees(w, PPD);
             readResizeRules(p, component);
             DisplayManager dm = activity.getSystemService(DisplayManager.class);
             p.display = dm.createVirtualDisplay("BettaHomeApp" + p.index, w, h, DPI,
@@ -554,6 +558,7 @@ public final class HomeRenderer extends Thread {
         float[] r = new float[4];
         nativeEndDrag(handle, r);
         Panel w = d.window;
+        w.auto = false;   // the user put it here: the layout leaves it alone
         w.yaw = r[0];
         w.y = r[1];
         w.widthM = r[2];
@@ -576,6 +581,26 @@ public final class HomeRenderer extends Thread {
         Log.i(TAG, "window " + w.index + " resized to " + nw + "x" + nh + " px");
     }
 
+    /**
+     * An auto-placed window closed: the auto-placed windows further out on its
+     * side move in to fill the gap, and that side's edge moves with them (so the
+     * next window opens next to the last one). Windows the user moved stay put.
+     */
+    private void closeGap(Panel closed) {
+        for (Panel q : panels) {
+            if (q == null || q.app == null || !q.auto) continue;
+            float yaw = PanelGeometry.closeGapYaw(q.yaw, closed.yaw, closed.widthDeg, GAP_DEG);
+            if (yaw == q.yaw) continue;
+            q.yaw = yaw;
+            place(q);
+            placeBar(q);
+        }
+        int s = closed.yaw < 0 ? 0 : 1;
+        edgeDeg[s] = Math.max(PanelGeometry.degrees(MAIN_W, PPD) / 2f,
+                edgeDeg[s] - (closed.widthDeg + GAP_DEG));
+        Log.i(TAG, "closed the gap left by " + closed.app);
+    }
+
     private void closePanel(Panel p) {
         if (p.bar != null) { Panel b = p.bar; p.bar = null; closePanel(b); }
         if (p.owner != null) p.owner.bar = null;
@@ -589,6 +614,7 @@ public final class HomeRenderer extends Thread {
             drag = null;
         }
         panels[p.index] = null;
+        if (p.app != null && p.auto) closeGap(p);
         if (lastApp == p) lastApp = null;
         nativeRemovePanel(handle, p.index);
         VirtualDisplay display = p.display;

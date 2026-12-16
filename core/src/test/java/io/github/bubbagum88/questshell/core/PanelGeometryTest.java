@@ -61,4 +61,19 @@ public class PanelGeometryTest {
         assertEquals(2, PanelGeometry.ssFromProperty(" 2 "));
         assertEquals(3, PanelGeometry.ssFromProperty("9"));
     }
+
+    @Test public void closingAWindowPullsOuterOnesOnTheSameSideInward() {
+        float closed = (float) Math.toRadians(-40);
+        float outer = (float) Math.toRadians(-100);
+        float moved = PanelGeometry.closeGapYaw(outer, closed, 30f, 4f);
+        assertEquals(Math.toRadians(-66), moved, 1e-4);
+    }
+
+    @Test public void closingAWindowLeavesInnerAndOtherSideAlone() {
+        float closed = (float) Math.toRadians(-40);
+        float inner = (float) Math.toRadians(-20);
+        float other = (float) Math.toRadians(100);
+        assertEquals(inner, PanelGeometry.closeGapYaw(inner, closed, 30f, 4f), 0f);
+        assertEquals(other, PanelGeometry.closeGapYaw(other, closed, 30f, 4f), 0f);
+    }
 }
