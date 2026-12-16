@@ -38,6 +38,36 @@ public final class Captures {
 
     public enum Command { PHOTO, START_VIDEO, STOP_VIDEO }
 
+    // Casting (spec 54): not on the bound cast interface. Starting a cast is a
+    // startService to the same Horizon media service, with the kind of request
+    // in the string extra `message_type` and no intent action.
+    public static final String EXTRA_MESSAGE_TYPE = "message_type";
+    public static final String MESSAGE_START_LOCAL_STREAM = "com.oculus.horizon.START_LOCAL_STREAM";
+    public static final String MESSAGE_STOP_LOCAL_STREAM = "com.oculus.horizon.STOP_LOCAL_STREAM";
+    /** Boolean extra on START_LOCAL_STREAM: cast to a browser. */
+    public static final String EXTRA_CAST_TO_BROWSER = "cast_option_www";
+
+    public enum CastCommand { START_BROWSER, STOP }
+
+    /** The {@code message_type} value for a cast command. */
+    public static String messageType(CastCommand command) {
+        switch (command) {
+            case START_BROWSER: return MESSAGE_START_LOCAL_STREAM;
+            case STOP: return MESSAGE_STOP_LOCAL_STREAM;
+            default: throw new IllegalArgumentException("unknown command");
+        }
+    }
+
+    /** Whether the command carries {@link #EXTRA_CAST_TO_BROWSER} = true. */
+    public static boolean castsToBrowser(CastCommand command) {
+        return command == CastCommand.START_BROWSER;
+    }
+
+    /** The cast button's label, which turns to "Stop casting" while casting. */
+    public static String castLabel(boolean casting) {
+        return casting ? "Stop casting" : "Cast to browser";
+    }
+
     /** The intent action for a command. */
     public static String action(Command command) {
         switch (command) {

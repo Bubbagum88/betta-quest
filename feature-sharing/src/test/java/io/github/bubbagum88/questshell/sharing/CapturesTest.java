@@ -36,4 +36,23 @@ public class CapturesTest {
     @Test public void stopNamesTheRecordingByUuid() {
         assertEquals("recording_uuid", Captures.EXTRA_RECORDING_UUID);
     }
+
+    @Test public void castRequestsRideInMessageType() {
+        assertEquals("message_type", Captures.EXTRA_MESSAGE_TYPE);
+        assertEquals("com.oculus.horizon.START_LOCAL_STREAM",
+                Captures.messageType(Captures.CastCommand.START_BROWSER));
+        assertEquals("com.oculus.horizon.STOP_LOCAL_STREAM",
+                Captures.messageType(Captures.CastCommand.STOP));
+    }
+
+    @Test public void onlyStartingToABrowserCarriesTheBrowserFlag() {
+        assertEquals("cast_option_www", Captures.EXTRA_CAST_TO_BROWSER);
+        assertTrue(Captures.castsToBrowser(Captures.CastCommand.START_BROWSER));
+        assertTrue(!Captures.castsToBrowser(Captures.CastCommand.STOP));
+    }
+
+    @Test public void castLabelFollowsTheState() {
+        assertEquals("Cast to browser", Captures.castLabel(false));
+        assertEquals("Stop casting", Captures.castLabel(true));
+    }
 }
