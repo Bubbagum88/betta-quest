@@ -42,7 +42,7 @@ the PR), **next** = Android or helper work that is ready to write, **blocked**
 | CONNECTED_SERVICES (1) | n/a | n/a |
 | CONTROLLER (9) | Betta/Runtime: remap, swap hands, haptics strength, calibration are read by the controller input path (Monado); pairing exists (Controllers page) | blocked on controller input |
 | DEVICE_ACCOUNTS (4) | n/a | n/a |
-| DEVICE_SECURITY (9) | Android: lock-screen credential via Android's own lock settings activity; Betta shows state | next |
+| DEVICE_SECURITY (9) | Android: lock-screen credential via Android's own lock settings activity (**done**: "Screen lock and security" opens it); Betta shows state | partly done |
 | DEVICE_STORAGE (1) | Betta: Storage section, plus "Clear all app caches" via helper `storage trim` (`pm trim-caches`) | done |
 | DISPLAY (8) | Helper: backlight (existing). Night shift: Android `night_display_*` (**done**). 120 Hz and fit adjustment: n/a on Quest 1 | partly done |
 | DISPLAY_THEME (2) | Android: helper `theme` = `cmd uimode night` (**done**) | done |
@@ -55,7 +55,7 @@ the PR), **next** = Android or helper work that is ready to write, **blocked**
 | HEADSET_TRACKING (2) | Runtime: tracking on/off, line-frequency | blocked on tracking |
 | HEARING (4) | Android: `master_mono`, `master_balance` (**done**); captions n/a | done |
 | INSTALLED_APPS (1) | Betta: Manage apps (version, size, open, force stop, clear data, uninstall; **done**) beside Hide and rename | done |
-| KEYBOARD (6) | Betta: autocorrect flag for Home's keyboard; federated learning n/a | next |
+| KEYBOARD (6) | Betta: autocorrect flag for Home's keyboard (next); Android's keyboard list ("Keyboards" page, **done**); federated learning n/a | partly done |
 | LANGUAGE_AND_REGION (7) | Android: 24-hour clock, automatic time and zone (**done**); language (**done**: helper `locale TAG` calls the activity manager's persistent configuration, as Android's Settings does, from a 16-language list); time zone (**done**: helper `timezone ID`, `cmd alarm set-timezone`, 28 zones); temperature unit is Betta | partly done |
 | LIBRARY_FILTER_PERSONALIZATION (5) | Betta: Library sort and filter defaults | next |
 | MOBILITY (7) | Runtime: height boost, lying down. Haptics and swap hand: Controller row. Voice controller n/a | blocked |
@@ -72,7 +72,7 @@ the PR), **next** = Android or helper work that is ready to write, **blocked**
 | SYSTEM_DEVELOPER (8) | Android: USB debugging and wireless debugging (adb over Wi-Fi, port 5555, persists; **done**), MTP via USB config (next); Guardian pause and hand-tracking overrides follow the runtime; debug UI toggles are Betta flags | partly done |
 | SYSTEM_POWER (4) | Android: screen-off time and keep-awake-while-charging (**done**); idle shutdown n/a on Lineage; auto wake needs the proximity sensor path | partly done |
 | TEXT_PERSONALIZATION (2) | Android: `font_scale` (**done**) | done |
-| TEXT_TO_SPEECH (2) | Android: TalkBack as accessibility service (next) | next |
+| TEXT_TO_SPEECH (2) | Android: TalkBack as accessibility service and the TTS engine, both through Android's own pages ("Accessibility services", "Text-to-speech", **done**) | partly done |
 | TIPS_AND_SUPPORT (3) | n/a | n/a |
 | TRACKED_KEYBOARD (9), TRACKED_KEYBOARD_MANAGE_SAVED (1) | n/a | n/a |
 | VIRTUAL_ENVIRONMENT (3), VIRTUAL_ENVIRONMENT_CUSTOMIZATION (2) | Betta Home: environment picker (owned by the Betta Home thread) | blocked on Home |
