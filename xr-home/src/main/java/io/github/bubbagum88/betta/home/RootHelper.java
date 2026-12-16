@@ -47,6 +47,11 @@ import java.nio.charset.StandardCharsets;
  * theme day|night|auto                  cmd uimode night no|yes|auto
  * adbwifi on|off                      adb over Wi-Fi: persist.adb.tcp.port and service.adb.tcp.port 5555 or empty, then restart adbd
  * get adbwifi                           "on|off IP PORT" (IP is - when there is no Wi-Fi address)
+ * timezone ID                          the time zone, an id from core's TimeZones list (cmd alarm set-timezone)
+ * get timezone                          the saved zone id (persist.sys.timezone), or "-"
+ * locale TAG                           the system language, a tag from core's Locales list
+ * get locale                            the saved language tag (persist.sys.locale), or "-"
+ * prop NAME                            a read-only property from core's SystemProps list
  * get wifi|bluetooth|theme              "on" or "off"; the theme as "day", "night" or "auto"
  * </pre>
  * The last two serve Betta's Settings on LineageOS. They take no free text:
@@ -192,6 +197,18 @@ public final class RootHelper {
                     boolean on = port.matches("[0-9]+") && !port.equals("0");
                     return "ok " + (on ? "on" : "off") + " " + ip + " " + (on ? port : "-");
                 }
+                if (a.length == 2 && a[1].equals("timezone")) {
+                    Process p = new ProcessBuilder("getprop", "persist.sys.timezone").redirectErrorStream(true).start();
+                    String id = io.github.bubbagum88.questshell.core.TimeZones.normalise(
+                            new String(readAll(p), StandardCharsets.UTF_8));
+                    return "ok " + (id == null ? "-" : id);
+                }
+                if (a.length == 2 && a[1].equals("locale")) {
+                    Process p = new ProcessBuilder("getprop", "persist.sys.locale").redirectErrorStream(true).start();
+                    String tag = io.github.bubbagum88.questshell.core.Locales.normalise(
+                            new String(readAll(p), StandardCharsets.UTF_8));
+                    return "ok " + (tag == null ? "-" : tag);
+                }
                 if (a.length == 2 && a[1].equals("theme")) {
                     Process p = new ProcessBuilder("cmd", "uimode", "night").redirectErrorStream(true).start();
                     String v = new String(readAll(p), StandardCharsets.UTF_8).trim().toLowerCase();
@@ -251,6 +268,23 @@ public final class RootHelper {
                 String text = new String(readAll(p), StandardCharsets.UTF_8).trim();
                 return (p.waitFor() == 0 ? "ok " : "err ") + text;
             }
+            case "timezone": {
+                if (a.length != 2 || !io.github.bubbagum88.questshell.core.TimeZones.allowed(a[1])) return "err bad timezone";
+                Process p = new ProcessBuilder("cmd", "alarm", "set-timezone", a[1]).redirectErrorStream(true).start();
+                String text = new String(readAll(p), StandardCharsets.UTF_8).trim();
+                return (p.waitFor() == 0 && !text.toLowerCase().contains("error") ? "ok " : "err ") + text;
+            }
+            case "locale": {
+                if (a.length != 2 || !io.github.bubbagum88.questshell.core.Locales.allowed(a[1])) return "err bad locale";
+                setLocale(a[1]);
+                return "ok";
+            }
+            case "prop": {
+                if (a.length != 2 || !io.github.bubbagum88.questshell.core.SystemProps.allowed(a[1])) return "err bad prop";
+                Process p = new ProcessBuilder("getprop", a[1]).redirectErrorStream(true).start();
+                String text = new String(readAll(p), StandardCharsets.UTF_8).trim();
+                return (p.waitFor() == 0 ? "ok " : "err ") + (text.isEmpty() ? "-" : text);
+            }
             case "theme": {
                 if (a.length != 2) return "err bad theme";
                 String mode = a[1].equals("day") ? "no" : a[1].equals("night") ? "yes" : a[1].equals("auto") ? "auto" : null;
@@ -262,6 +296,23 @@ public final class RootHelper {
             default:
                 return "err unknown command";
         }
+    }
+
+    /**
+     * Sets the system language the way Android's own Settings does: the
+     * activity manager's updatePersistentConfiguration with a locale list and
+     * the user-set flag. Hidden API (AOSP 10), so by reflection; the helper
+     * runs as root, which holds CHANGE_CONFIGURATION.
+     */
+    private static void setLocale(String tag) throws Exception {
+        Class<?> manager = Class.forName("android.app.ActivityManager");
+        Object am = manager.getMethod("getService").invoke(null);
+        Class<?> iface = Class.forName("android.app.IActivityManager");
+        android.content.res.Configuration config =
+                (android.content.res.Configuration) iface.getMethod("getConfiguration").invoke(am);
+        config.setLocales(new android.os.LocaleList(java.util.Locale.forLanguageTag(tag)));
+        config.getClass().getField("userSetLocale").setBoolean(config, true);
+        iface.getMethod("updatePersistentConfiguration", android.content.res.Configuration.class).invoke(am, config);
     }
 
     /** The flag betta_rootd (the LineageOS image's root service) reads: "1" = on, anything else or absent = off. */

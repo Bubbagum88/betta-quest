@@ -89,7 +89,8 @@ final class SettingItem {
     private static String answerWord(String answer) {
         if (answer == null || !answer.startsWith("ok")) return null;
         String v = answer.substring(2).trim();
-        return v.isEmpty() ? null : v.split(" ")[0];
+        String word = v.isEmpty() ? null : v.split(" ")[0];
+        return "-".equals(word) ? null : word;   // "-" is the helper's "nothing saved"
     }
 
     /** What follows the first word of a helper answer (adb over Wi-Fi's "IP PORT"), or "". */
