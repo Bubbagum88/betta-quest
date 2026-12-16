@@ -18,7 +18,8 @@ import io.github.bubbagum88.questshell.core.LaunchTarget;
  * {@code uri}. It is a {@code systemux://} route, a package, or
  * {@code package/class}. The 2D desktop target
  * ({@code com.oculus.vrshell.desktop}) is dropped, as spec 29 drops it for an
- * untrusted caller: Betta has no desktop and cannot tell callers apart here.
+ * untrusted caller. The manifest restricts senders to holders of
+ * INTERNAL_SYSTEM_WINDOW (system, platform-signed, root).
  * Not done: trust handshake extras, {@code intent_cmd}, upgrading a launch to
  * an overlay (spec 29 "Where a launch opens").
  */
