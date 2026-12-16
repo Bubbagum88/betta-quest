@@ -6,6 +6,7 @@ import android.view.View;
 
 import io.github.bubbagum88.betta.home.HomeRenderer;
 import io.github.bubbagum88.betta.home.PanelContent;
+import io.github.bubbagum88.questshell.contextmenu.ContextMenuFeature;
 import io.github.bubbagum88.questshell.core.Route;
 import io.github.bubbagum88.questshell.core.ShellDestination;
 import io.github.bubbagum88.questshell.core.ShellDispatcher;
@@ -40,6 +41,10 @@ final class HomeScreens {
     private final Activity activity;
     private final HomeRenderer renderer;
     private final Consumer<String> router;
+    /** The main panel's context and view: the app menu card always opens there (the dock panel is too short for it). */
+    private Context libraryUi;
+    private View libraryRoot;
+    private android.widget.PopupWindow menu;
 
     HomeScreens(Context ui, Activity activity, HomeRenderer renderer) {
         this.ui = ui;
@@ -49,8 +54,11 @@ final class HomeScreens {
     }
 
     /** The main panel: the Library (and the toast slot), nothing else. */
-    PanelContent library(Context ui, ShellFeature... extra) {
-        return content(ui, Arrays.asList(new ToastFeature(), new LibraryFeature()), "");
+    PanelContent library(Context ui) {
+        libraryUi = ui;
+        PanelContent c = content(ui, Arrays.asList(new ToastFeature(), new LibraryFeature()), "");
+        libraryRoot = c.view();
+        return c;
     }
 
     /** The dock panel: the dock bar alone, on a clear background so only the bar shows. */
@@ -73,6 +81,7 @@ final class HomeScreens {
                 if ("resetShellCenter".equals(command)) renderer.recenter();
             }
         });
+        screen.setContextMenuHandler((anchor, m) -> showMenuCard());
         if (!link.isEmpty()) screen.onLink(link);
         return new PanelContent() {
             @Override public View view() { return screen.view(); }
@@ -80,6 +89,46 @@ final class HomeScreens {
             @Override public void onHide() { screen.onHide(); }
             @Override public void destroy() { screen.destroy(); }
         };
+    }
+
+    /**
+     * Stock Betta's app menu card (Open, Pin to dock, Rename, Hide, App info,
+     * Uninstall, Close): the ContextMenuFeature, as the systemux flavor shows
+     * it on a VrShell layer, here in a popup over the Library panel.
+     */
+    private void showMenuCard() {
+        if (libraryUi == null || libraryRoot == null) return;
+        hideMenuCard();
+        float d = libraryUi.getResources().getDisplayMetrics().density;
+        ShellScreen card = new ShellScreen(libraryUi, libraryUi,
+                Collections.singletonList(new ContextMenuFeature()));
+        card.setRouter(router);
+        card.setCommandSender(commands -> {
+            for (String command : commands) {
+                if ("quitAndHide".equals(command)) libraryRoot.post(this::hideMenuCard);
+            }
+        });
+        View v = card.view();
+        card.onShow();
+        android.widget.PopupWindow w = new android.widget.PopupWindow(v,
+                Math.round(340 * d), Math.round(460 * d), true);
+        w.setOutsideTouchable(true);
+        w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+        w.setOnDismissListener(() -> { card.onHide(); card.destroy(); if (menu == w) menu = null; });
+        menu = w;
+        try {
+            w.showAtLocation(libraryRoot, android.view.Gravity.CENTER, 0, 0);
+            android.util.Log.i("BettaHomeUi", "app menu card shown");
+        } catch (RuntimeException e) {
+            android.util.Log.w("BettaHomeUi", "app menu card failed", e);
+            menu = null;
+        }
+    }
+
+    private void hideMenuCard() {
+        android.widget.PopupWindow w = menu;
+        menu = null;
+        if (w != null) w.dismiss();
     }
 
     /** The router the main panel hands links to (also registered for the shell launch broadcast). */

@@ -844,6 +844,14 @@ public final class HomeRenderer extends Thread {
     }
 
     private void touch(Panel p, int action, float x, float y, long downTime) {
+        if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_UP) {
+            // One line per press and release, so "clicks don't work" can be told apart from
+            // "the click reached the panel and the app ignored it" (grep BettaHome click).
+            Log.i(TAG, String.format("click %s panel %d (%s) at %.0f,%.0f",
+                    action == MotionEvent.ACTION_DOWN ? "down" : "up", p.index,
+                    p.app != null ? p.app : p.key != null ? p.key : p.owner != null ? "bar" : p.keyboard != null ? "keyboard" : "main",
+                    x, y));
+        }
         if (p.app != null) {
             lastApp = p;
             root.touch(p.display.getDisplay().getDisplayId(), action, x, y, downTime);
