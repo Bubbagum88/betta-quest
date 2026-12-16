@@ -3,11 +3,17 @@ package io.github.bubbagum88.questshell;
 import android.app.Application;
 
 import io.github.bubbagum88.questshell.core.AppLock;
+import io.github.bubbagum88.questshell.service.settingsstore.SettingsStoreService;
 
 public final class BettaApp extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
         AppLock.setPrompt(new DeviceLock());
+        // System services run once, in the main process only (docs/PROCESSES.md:
+        // the flat screen may get a process of its own).
+        if (getPackageName().equals(Application.getProcessName())) {
+            SettingsStoreService.start(this);
+        }
     }
 }
