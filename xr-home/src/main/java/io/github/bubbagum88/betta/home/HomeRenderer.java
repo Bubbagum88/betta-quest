@@ -664,7 +664,7 @@ public final class HomeRenderer extends Thread {
      */
     public void openScreen(String key, String title, int widthPx, int h, PanelContent.Factory factory,
                            boolean withBar) {
-        final int w = Math.min(widthPx, MAIN_W);
+        final int w = Math.min(widthPx, mainW);
         glTasks.add(() -> {
             if (handle == 0) return;
             for (Panel q : panels) {
