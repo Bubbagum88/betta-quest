@@ -69,28 +69,43 @@ final class ClassicLayout implements ShellLayout {
         sidebar.setOrientation(LinearLayout.VERTICAL);
         sidebar.setBackground(rounded(theme.sidebar, theme.radiusPanel * dp));
         sidebar.setPadding(pad / 2, pad, pad / 2, pad);
-        List<TextView> buttons = new ArrayList<>();
+        List<LinearLayout> buttons = new ArrayList<>();
+        List<TextView> labels = new ArrayList<>();
+        List<SlotGlyph> glyphs = new ArrayList<>();
+        TextView title = new TextView(ui);
         Runnable[] select = new Runnable[1];
         int[] open = {0};
         for (int i = 0; i < pages.size(); i++) {
             final int index = i;
-            TextView button = new TextView(ui);
-            button.setText(pages.get(i).title());
-            button.setTextSize(theme.bodySp);
+            // A row: the surface's own line glyph, then its name (Q2 sidebar).
+            LinearLayout button = new LinearLayout(ui);
+            button.setOrientation(LinearLayout.HORIZONTAL);
             button.setGravity(Gravity.CENTER_VERTICAL);
             button.setPadding(pad, pad / 2, pad, pad / 2);
+            SlotGlyph glyph = new SlotGlyph(ui, pages.get(i).slot(), theme.text);
+            int g = Math.round(22 * dp);
+            button.addView(glyph, new LinearLayout.LayoutParams(g, g));
+            TextView label = new TextView(ui);
+            label.setText(pages.get(i).title());
+            label.setTextSize(theme.bodySp);
+            label.setPadding(pad, 0, 0, 0);
+            button.addView(label);
             button.setOnClickListener(x -> { open[0] = index; select[0].run(); });
             buttons.add(button);
+            labels.add(label);
+            glyphs.add(glyph);
             sidebar.addView(button, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
         select[0] = () -> {
             for (int i = 0; i < buttons.size(); i++) {
                 boolean on = i == open[0];
-                TextView b = buttons.get(i);
-                b.setTextColor(on ? theme.accentOn : theme.text);
-                b.setBackground(on ? rounded(theme.accent, theme.radiusPill * dp) : null);
+                int ink = on ? theme.accentOn : theme.text;
+                labels.get(i).setTextColor(ink);
+                glyphs.get(i).setColor(ink);
+                buttons.get(i).setBackground(on ? rounded(theme.accent, theme.radiusPill * dp) : null);
                 pageViews.get(i).setVisibility(on ? View.VISIBLE : View.GONE);
+                if (on) title.setText(pages.get(i).title());
             }
         };
         select[0].run();
@@ -102,11 +117,30 @@ final class ClassicLayout implements ShellLayout {
         ScrollView sideScroll = new ScrollView(ui);
         sideScroll.addView(sidebar);
         panel.addView(sideScroll, new LinearLayout.LayoutParams(Math.round(200 * dp), ViewGroup.LayoutParams.MATCH_PARENT));
-        panel.addView(content, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+        // The open surface, with its name centred on a strip along the bottom.
+        LinearLayout main = new LinearLayout(ui);
+        main.setOrientation(LinearLayout.VERTICAL);
+        main.addView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        title.setTextColor(theme.textMuted);
+        title.setTextSize(theme.labelSp);
+        title.setGravity(Gravity.CENTER);
+        title.setPadding(0, pad / 2, 0, pad / 2);
+        main.addView(title, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        panel.addView(main, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
         LinearLayout.LayoutParams panelParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
         panelParams.topMargin = pad / 2;
         root.addView(panel, panelParams);
+
+        // A small grab handle under the panel (Q2): one flat rounded bar.
+        View handle = new View(ui);
+        handle.setBackground(rounded(theme.textMuted, 3 * dp));
+        LinearLayout.LayoutParams handleParams = new LinearLayout.LayoutParams(
+                Math.round(56 * dp), Math.round(5 * dp));
+        handleParams.gravity = Gravity.CENTER_HORIZONTAL;
+        handleParams.topMargin = Math.round(8 * dp);
+        root.addView(handle, handleParams);
 
         // The bar, separate and below.
         if (bar != null) {
