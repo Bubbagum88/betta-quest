@@ -1,5 +1,8 @@
-pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
-dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+// Maven Central rate-limits CI runners (HTTP 429), and Gradle does not move on to the
+// next repository on that error. Google's public mirror of Central (same files; the
+// .pom checksums were compared) is tried first; a 404 there falls through to Central.
+pluginManagement { repositories { google(); maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }; mavenCentral(); gradlePluginPortal() } }
+dependencyResolutionManagement { repositories { google(); maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }; mavenCentral() } }
 rootProject.name = 'questshell'
 include ':core'
 include ':feature-library'

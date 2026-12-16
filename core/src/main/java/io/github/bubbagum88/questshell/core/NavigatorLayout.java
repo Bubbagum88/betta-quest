@@ -1,6 +1,11 @@
 package io.github.bubbagum88.questshell.core;
 
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.os.BatteryManager;
+import android.widget.TextClock;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
@@ -33,6 +38,60 @@ final class NavigatorLayout implements ShellLayout {
         return d;
     }
 
+    /**
+     * The status row across the top centre (Q3): battery, time and Wi-Fi in
+     * Betta's own glyphs. The battery follows the system's sticky broadcast
+     * only while the row is on screen.
+     */
+    private static final class StatusRow extends LinearLayout {
+        private final BarGlyph battery;
+        private final TextView percent;
+        private final BroadcastReceiver changed = new BroadcastReceiver() {
+            @Override public void onReceive(Context context, Intent intent) { show(intent); }
+        };
+
+        StatusRow(Context ui, Theme theme, float dp) {
+            super(ui);
+            setOrientation(HORIZONTAL);
+            setGravity(Gravity.CENTER_VERTICAL);
+            int g = Math.round(20 * dp), gap = Math.round(10 * dp);
+            battery = new BarGlyph(ui, BarGlyph.Kind.BATTERY, theme.text);
+            addView(battery, new LayoutParams(g, g));
+            percent = new TextView(ui);
+            percent.setTextColor(theme.textMuted);
+            percent.setTextSize(theme.labelSp);
+            percent.setPadding(Math.round(4 * dp), 0, gap, 0);
+            addView(percent);
+            TextClock clock = new TextClock(ui);
+            clock.setFormat12Hour("h:mm a");
+            clock.setFormat24Hour("HH:mm");
+            clock.setTextColor(theme.text);
+            clock.setTextSize(theme.labelSp);
+            clock.setPadding(0, 0, gap, 0);
+            addView(clock);
+            addView(new BarGlyph(ui, BarGlyph.Kind.WIFI, theme.text), new LayoutParams(g, g));
+        }
+
+        private void show(Intent intent) {
+            if (intent == null) return;
+            int level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+            int scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+            if (level < 0 || scale <= 0) return;
+            battery.setBattery(level / (float) scale, intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0);
+            percent.setText(Math.round(100f * level / scale) + "%");
+        }
+
+        @Override protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            show(getContext().registerReceiver(changed, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)));
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            super.onDetachedFromWindow();
+            try { getContext().unregisterReceiver(changed); } catch (IllegalArgumentException ignored) { }
+        }
+    }
+
     @Override
     public View build(Context ui, Theme theme, List<ShellFeature> features, ShellHost host) {
         float dp = ui.getResources().getDisplayMetrics().density;
@@ -61,6 +120,11 @@ final class NavigatorLayout implements ShellLayout {
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             }
         }
+        StatusRow status = new StatusRow(ui, theme, dp);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        sp.gravity = Gravity.CENTER_HORIZONTAL;
+        root.addView(status, sp);
         if (toast != null) root.addView(toast, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -116,6 +180,14 @@ final class NavigatorLayout implements ShellLayout {
         mp.topMargin = pad / 2;
         root.addView(middle, mp);
 
+        // A small grab handle above the bottom bar (Q3): one flat rounded bar.
+        View handle = new View(ui);
+        handle.setBackground(shape(theme.textMuted, 3 * dp));
+        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(Math.round(56 * dp), Math.round(5 * dp));
+        hp.gravity = Gravity.CENTER_HORIZONTAL;
+        hp.topMargin = pad;
+        root.addView(handle, hp);
+
         if (bar != null) {
             FrameLayout pill = new FrameLayout(ui);
             pill.setBackground(shape(theme.dockBg, theme.radiusPill * dp));
@@ -124,7 +196,7 @@ final class NavigatorLayout implements ShellLayout {
             LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             pp.gravity = Gravity.CENTER_HORIZONTAL;
-            pp.topMargin = pad;
+            pp.topMargin = pad / 2;
             root.addView(pill, pp);
         }
         ThemeApply.apply(root, theme);

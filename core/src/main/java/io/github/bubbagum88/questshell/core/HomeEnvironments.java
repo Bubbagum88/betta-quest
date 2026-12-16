@@ -131,6 +131,18 @@ public final class HomeEnvironments {
         return "pm uninstall " + packageName;
     }
 
+    /**
+     * The one root command that removes a home safely (spec 50 section 8):
+     * back to the default first when it is the selected one, then the
+     * uninstall. Null when the home may not be removed.
+     */
+    public static String safeUninstallCommand(String packageName, String selected, String defaultValue) {
+        if (!canUninstall(packageName, defaultValue)) return null;
+        String remove = uninstallCommand(packageName);
+        if (!mustResetBeforeUninstall(packageName, selected)) return remove;
+        return resetCommand() + " && " + remove;
+    }
+
     private static void requirePackage(String packageName) {
         if (!isPackageName(packageName)) {
             throw new IllegalArgumentException("not a package name: " + packageName);

@@ -47,11 +47,15 @@ import java.nio.charset.StandardCharsets;
  * theme day|night|auto                  cmd uimode night no|yes|auto
  * adbwifi on|off                      adb over Wi-Fi: persist.adb.tcp.port and service.adb.tcp.port 5555 or empty, then restart adbd
  * get adbwifi                           "on|off IP PORT" (IP is - when there is no Wi-Fi address)
+ * app stop|clear|uninstall PKG          force stop, clear data, uninstall; never a system or Betta package (core's AppCommands)
+ * storage trim                        free every app's cache (pm trim-caches)
+ * perm grant|revoke PKG PERMISSION      a runtime permission from AppCommands' list
  * timezone ID                          the time zone, an id from core's TimeZones list (cmd alarm set-timezone)
  * get timezone                          the saved zone id (persist.sys.timezone), or "-"
  * locale TAG                           the system language, a tag from core's Locales list
  * get locale                            the saved language tag (persist.sys.locale), or "-"
  * prop NAME                            a read-only property from core's SystemProps list
+ * get mac                             the Wi-Fi hardware address (wlan0), or "-"
  * get wifi|bluetooth|theme              "on" or "off"; the theme as "day", "night" or "auto"
  * </pre>
  * The last two serve Betta's Settings on LineageOS. They take no free text:
@@ -197,6 +201,11 @@ public final class RootHelper {
                     boolean on = port.matches("[0-9]+") && !port.equals("0");
                     return "ok " + (on ? "on" : "off") + " " + ip + " " + (on ? port : "-");
                 }
+                if (a.length == 2 && a[1].equals("mac")) {
+                    java.io.File f = new java.io.File("/sys/class/net/wlan0/address");
+                    String mac = f.canRead() ? readFile(f.getPath()) : "";
+                    return "ok " + (mac.matches("([0-9a-f]{2}:){5}[0-9a-f]{2}") ? mac : "-");
+                }
                 if (a.length == 2 && a[1].equals("timezone")) {
                     Process p = new ProcessBuilder("getprop", "persist.sys.timezone").redirectErrorStream(true).start();
                     String id = io.github.bubbagum88.questshell.core.TimeZones.normalise(
@@ -267,6 +276,34 @@ public final class RootHelper {
                 Process p = new ProcessBuilder("setprop", "ctl.restart", "adbd").redirectErrorStream(true).start();
                 String text = new String(readAll(p), StandardCharsets.UTF_8).trim();
                 return (p.waitFor() == 0 ? "ok " : "err ") + text;
+            }
+            case "app": {
+                if (a.length != 3 || !(a[1].equals("stop") || a[1].equals("clear") || a[1].equals("uninstall"))) return "err bad app";
+                String why = io.github.bubbagum88.questshell.core.AppCommands.check(a[2]);
+                if (why != null) return "err " + a[2] + ": " + why;
+                ProcessBuilder pb = a[1].equals("stop") ? new ProcessBuilder("am", "force-stop", a[2])
+                        : a[1].equals("clear") ? new ProcessBuilder("pm", "clear", a[2])
+                        : new ProcessBuilder("pm", "uninstall", a[2]);
+                Process p = pb.redirectErrorStream(true).start();
+                String text = new String(readAll(p), StandardCharsets.UTF_8).trim();
+                boolean failed = p.waitFor() != 0 || text.contains("Failure") || text.contains("Exception");
+                return (failed ? "err " : "ok ") + text;
+            }
+            case "storage": {
+                // Fixed command: ask the package manager to free cache space. No free text.
+                if (a.length != 2 || !a[1].equals("trim")) return "err bad storage";
+                Process p = new ProcessBuilder("pm", "trim-caches", "9000000000000").redirectErrorStream(true).start();
+                String text = new String(readAll(p), StandardCharsets.UTF_8).trim();
+                return (p.waitFor() == 0 && !text.contains("Exception") ? "ok " : "err ") + text;
+            }
+            case "perm": {
+                if (a.length != 4 || !(a[1].equals("grant") || a[1].equals("revoke"))) return "err bad perm";
+                String why = io.github.bubbagum88.questshell.core.AppCommands.check(a[2]);
+                if (why != null) return "err " + a[2] + ": " + why;
+                if (!io.github.bubbagum88.questshell.core.AppCommands.permissionAllowed(a[3])) return "err permission not allowed";
+                Process p = new ProcessBuilder("pm", a[1], a[2], a[3]).redirectErrorStream(true).start();
+                String text = new String(readAll(p), StandardCharsets.UTF_8).trim();
+                return (p.waitFor() == 0 && !text.contains("Exception") ? "ok " : "err ") + text;
             }
             case "timezone": {
                 if (a.length != 2 || !io.github.bubbagum88.questshell.core.TimeZones.allowed(a[1])) return "err bad timezone";

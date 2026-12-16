@@ -8,12 +8,15 @@
          headset: SecurityException in addToDisplay). A normal permission,
          granted at install; no wake locks are taken by Betta itself. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Microphone mute switch in quick settings (AudioManager.setMicrophoneMute). -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- Android 10 lists every installed app without extra permissions. -->
     <!-- Usage access (last used, app sizes): a special permission the user grants. -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
 
     <application
+        android:name=".BettaApp"
         android:label="Betta"
         android:icon="@drawable/ic_launcher"
         android:allowBackup="false"
@@ -25,6 +28,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:process="${flatProcess}"
             android:configChanges="orientation|screenSize|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -60,6 +64,28 @@
             branch (isaac's choice 12-15). If Home can't start it opens
             the flat Betta screen instead (HomeActivity).
         -->
+        <!--
+            The shell launch broadcast (specs 29, 46): systemux:// routes and
+            app targets from other apps and system parts. Same router as
+            Home's own links; dropped when Home is not running. Only senders
+            that hold INTERNAL_SYSTEM_WINDOW (system and platform-signed
+            parts, root) can reach it; loosen that if apps should send it too.
+        -->
+        <receiver
+            android:name=".ShellLaunchReceiver"
+            android:permission="android.permission.INTERNAL_SYSTEM_WINDOW"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.oculus.vrshell.intent.action.LAUNCH" />
+                <action android:name="com.oculus.vrshell.intent.action.OVERLAY" />
+                <data android:scheme="systemux" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.oculus.vrshell.intent.action.LAUNCH" />
+                <action android:name="com.oculus.vrshell.intent.action.OVERLAY" />
+            </intent-filter>
+        </receiver>
+
         <activity-alias
             android:name=".HomeSlot"
             android:targetActivity=".HomeActivity"
@@ -84,6 +110,9 @@
         <!-- The framework's way into Betta Home's windows (docs/PANEL-API.md).
              Open to bind; every call checks the caller is the system (uid 1000). -->
         <service android:name=".PanelHostService" android:exported="true" />
+        <activity android:name=".UnlockActivity" android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <!-- The stock shell's 2D display resolver (quest1-DECOMP spec 55): same action and
              bind permission, so a framework that binds Meta's resolver binds this one. The

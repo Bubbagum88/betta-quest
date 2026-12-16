@@ -220,6 +220,7 @@ public final class QuickSettingsFeature implements ShellFeature {
             why.setText("Wi-Fi, Bluetooth and wireless debugging switches need Betta's root helper (LineageOS image).");
             style(why);
             radios.addView(why);
+            addMicSwitch(density);
             return;
         }
         for (int i = 0; i < Radios.ALL.length; i++) {
@@ -235,6 +236,29 @@ public final class QuickSettingsFeature implements ShellFeature {
             lp.rightMargin = Math.round(16 * density);
             radios.addView(view, lp);
         }
+        addMicSwitch(density);
+    }
+
+    /** Microphone mute through Android's AudioManager (normal permission, no root needed). */
+    private void addMicSwitch(float density) {
+        android.media.AudioManager audio =
+                (android.media.AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+        if (audio == null) return;
+        Switch view = new Switch(context);
+        view.setText("Mute microphone");
+        style(view);
+        view.setChecked(audio.isMicrophoneMute());
+        view.setOnCheckedChangeListener((b, checked) -> {
+            try {
+                audio.setMicrophoneMute(checked);
+            } catch (SecurityException e) {
+                b.setChecked(audio.isMicrophoneMute());
+            }
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.rightMargin = Math.round(16 * density);
+        radios.addView(view, lp);
     }
 
     private void setRadio(Radios.Radio radio, boolean on) {

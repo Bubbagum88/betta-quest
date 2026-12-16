@@ -1,15 +1,19 @@
-// Betta Home, native side: the OpenXR session, a room, a pointer and one
-// panel. Written from the OpenXR 1.0 specification and the Khronos headers
-// only; no Meta code or headers. Every extension used here is a Khronos
-// registry one, optional and checked first, so Home runs on any conformant
-// runtime (Meta's today, Monado later). Hands: XR_EXT_hand_tracking plus
-// XR_FB_hand_tracking_aim (the system's pointing ray and pinch for a hand,
-// spec 39's hand pointer), used only when both are offered.
+// Betta Home, native side: the OpenXR session, a room, pointers and panels.
+// Written from the OpenXR 1.0 specification and the Khronos headers only; no
+// Meta code or headers. Every extension used beyond the two required ones
+// (KHR_android_create_instance, KHR_opengl_es_enable) is a Khronos registry
+// one, optional and checked first, so Home runs on any conformant runtime
+// (Monado on Lineage). Hands: XR_EXT_hand_tracking plus
+// XR_FB_hand_tracking_aim (a hand's pointing ray and pinch, spec 39), used
+// only when both are offered.
 //
-// The panel: Java draws Betta's views on a VirtualDisplay whose Surface feeds
-// a SurfaceTexture (an OES texture made here). Each frame we copy that texture
-// into a quad layer's swapchain and draw the cursor on it. The compositor
-// shows the quad as its own layer, so text stays sharp.
+// A frame, in layer order (see docs/HOME-RENDERING.md): the room as one
+// projection layer; one quad layer per panel, where Java draws Betta's views
+// on a VirtualDisplay whose Surface feeds a SurfaceTexture (an OES texture
+// made here) and the texture is copied into the quad's swapchain only when the
+// surface has a new frame or the cursor moved; then a second projection layer
+// holding only the lasers and controller outlines, so panels never hide them.
+// "prof" lines in the log say where each frame's time goes.
 #include <jni.h>
 #include <math.h>
 #include <stdbool.h>
@@ -17,6 +21,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/system_properties.h>
+#include <time.h>
 #include <unistd.h>
 #include <android/log.h>
 #include "env.h"
@@ -63,6 +69,7 @@ typedef struct {
     XrPosef pose;            // centre, in the app space; faces +z locally
     float widthM, heightM;   // size in metres
     bool drawn;              // the chain holds a released image of the current size
+    bool hidden;             // minimised: not drawn, not hit
     float curU, curV, curOn; // the cursor as last drawn
 } Panel;
 
@@ -408,6 +415,8 @@ static void hands_setup(Home *h);
 // the main session is 0 and a higher value draws over it.
 #define OVERLAY_Z_ORDER 1000
 
+static int prop_int(const char *name, int def);
+
 static Home *home_create(JNIEnv *env, jobject activity, bool overlay) {
     Home *h = calloc(1, sizeof *h);
     if (!h) return NULL;
@@ -479,7 +488,19 @@ static Home *home_create(JNIEnv *env, jobject activity, bool overlay) {
     CHECK(glReq(h->instance, h->system, &req));  // required before xrCreateSession
 
     if (!gl_setup(h)) goto fail;
-    h->env = env_create();
+    // A/B switches for finding what costs GPU time (setprop, restart Home):
+    //   persist.betta.home.env 0         no dome, the plain grid
+    //   persist.betta.home.overlay 0     lasers and controllers back in the room layer
+    //   persist.betta.home.eyescale N    room and overlay images at N percent (25 to 100)
+    //   persist.betta.home.overlayscale N  overlay image at N percent of that (25 to 100)
+    int envOn = prop_int("persist.betta.home.env", 1);
+    int overlayOn = prop_int("persist.betta.home.overlay", 1);
+    int eyeScale = prop_int("persist.betta.home.eyescale", 100);
+    int overlayScale = prop_int("persist.betta.home.overlayscale", 100);
+    if (eyeScale < 25) eyeScale = 25; else if (eyeScale > 100) eyeScale = 100;
+    if (overlayScale < 25) overlayScale = 25; else if (overlayScale > 100) overlayScale = 100;
+    LOGI("switches: env %d overlay %d eyescale %d overlayscale %d", envOn, overlayOn, eyeScale, overlayScale);
+    h->env = envOn ? env_create() : NULL;
     if (!h->env) LOGE("no environment; drawing the plain grid");
 
     XrGraphicsBindingOpenGLESAndroidKHR gb = {XR_TYPE_GRAPHICS_BINDING_OPENGL_ES_ANDROID_KHR};
@@ -527,12 +548,13 @@ static Home *home_create(JNIEnv *env, jobject activity, bool overlay) {
     h->format = pick_format(h);
     h->hitPanel = -1;
     for (uint32_t i = 0; i < h->viewCount; i++)
-        if (!chain_create(h, &h->eye[i], h->configViews[i].recommendedImageRectWidth,
-                          h->configViews[i].recommendedImageRectHeight, h->format))
+        if (!chain_create(h, &h->eye[i], h->configViews[i].recommendedImageRectWidth * (uint32_t)eyeScale / 100,
+                          h->configViews[i].recommendedImageRectHeight * (uint32_t)eyeScale / 100, h->format))
             goto fail;
-    for (uint32_t i = 0; i < h->viewCount; i++)
-        if (!chain_create(h, &h->overlay[i], h->configViews[i].recommendedImageRectWidth,
-                          h->configViews[i].recommendedImageRectHeight, h->format))
+    for (uint32_t i = 0; i < h->viewCount && overlayOn; i++)
+        if (!chain_create(h, &h->overlay[i],
+                          h->eye[i].width * (uint32_t)overlayScale / 100,
+                          h->eye[i].height * (uint32_t)overlayScale / 100, h->format))
             LOGE("overlay chain %u failed: lasers draw with the room", i);
     LOGI("ready: %u views %ux%u, format 0x%llx", h->viewCount, h->eye[0].width,
          h->eye[0].height, (long long)h->format);
@@ -687,7 +709,7 @@ static int ray_panels(Home *h, XrPosef aim, float *u, float *v, XrVector3f *hitP
     float bestT = 1e9f;
     for (int i = 0; i < MAX_PANELS; i++) {
         Panel *p = &h->panels[i];
-        if (!p->used) continue;
+        if (!p->used || p->hidden) continue;
         XrQuaternionf inv = qconj(p->pose.orientation);
         XrVector3f rel = {aim.position.x - p->pose.position.x, aim.position.y - p->pose.position.y,
                           aim.position.z - p->pose.position.z};
@@ -885,13 +907,60 @@ static int build_lines(Home *h, Vertex *out, int max, int *roomCount, const XrPo
     return n;
 }
 
+// ---- Where the frame's time goes ---------------------------------------------
+// Milliseconds per step, logged once a second as average and worst over the
+// second ("prof"). wait = xrWaitFrame (pacing, not work); acquire = waiting for
+// a swapchain image (a GPU or compositor stall shows here); the rest is the
+// app's own work between xrBeginFrame and xrEndFrame.
+enum { P_WAIT, P_INPUT, P_LOCATE, P_ROOM, P_PANELS, P_OVERLAY, P_END, P_ACQUIRE, P_WORK, P_COUNT };
+static const char *const prof_names[P_COUNT] = {"wait", "input", "locate", "room", "panels",
+                                                "overlay", "end", "acquire", "work"};
+static struct { double sum[P_COUNT], max[P_COUNT]; int frames; double since; } prof;
+
+// An integer system property, or def when it is unset or not a number. For the
+// A/B switches below: adb shell setprop persist.betta.home.X N, then restart Home.
+static int prop_int(const char *name, int def) {
+    char v[PROP_VALUE_MAX] = "";
+    if (__system_property_get(name, v) <= 0) return def;
+    char *end;
+    long n = strtol(v, &end, 10);
+    return end == v ? def : (int)n;
+}
+
+static double now_ms(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return t.tv_sec * 1000.0 + t.tv_nsec / 1e6;
+}
+
+static void prof_add(int step, double ms) {
+    prof.sum[step] += ms;
+    if (ms > prof.max[step]) prof.max[step] = ms;
+}
+
+static void prof_frame_done(double now) {
+    prof.frames++;
+    if (prof.since == 0) prof.since = now;
+    if (now - prof.since < 1000) return;
+    char line[256];
+    int n = snprintf(line, sizeof line, "prof %d frames:", prof.frames);
+    for (int i = 0; i < P_COUNT && n < (int)sizeof line; i++)
+        n += snprintf(line + n, sizeof line - (size_t)n, " %s %.1f/%.1f", prof_names[i],
+                      prof.sum[i] / prof.frames, prof.max[i]);
+    LOGI("%s (avg/max ms)", line);
+    memset(&prof, 0, sizeof prof);
+    prof.since = now;
+}
+
 static uint32_t acquire(Chain *c) {
+    double t0 = now_ms();
     uint32_t index = 0;
     XrSwapchainImageAcquireInfo ai = {XR_TYPE_SWAPCHAIN_IMAGE_ACQUIRE_INFO};
     xrAcquireSwapchainImage(c->handle, &ai, &index);
     XrSwapchainImageWaitInfo wi = {XR_TYPE_SWAPCHAIN_IMAGE_WAIT_INFO};
     wi.timeout = XR_INFINITE_DURATION;
     xrWaitSwapchainImage(c->handle, &wi);
+    prof_add(P_ACQUIRE, now_ms() - t0);
     glBindFramebuffer(GL_FRAMEBUFFER, c->fbos[index]);
     glViewport(0, 0, (GLsizei)c->width, (GLsizei)c->height);
     return index;
@@ -906,13 +975,17 @@ static void release(Chain *c) {
 static void frame(Home *h, const float *stMatrices) {
     XrFrameWaitInfo fwi = {XR_TYPE_FRAME_WAIT_INFO};
     XrFrameState fs = {XR_TYPE_FRAME_STATE};
+    double tWait = now_ms();
     if (XR_FAILED(xrWaitFrame(h->session, &fwi, &fs))) return;
+    double tBegin = now_ms();
+    prof_add(P_WAIT, tBegin - tWait);
     XrFrameBeginInfo fbi = {XR_TYPE_FRAME_BEGIN_INFO};
     if (XR_FAILED(xrBeginFrame(h->session, &fbi))) return;
 
     if (h->wantRecenter) { h->wantRecenter = false; recenter(h, fs.predictedDisplayTime); }
 
     // Input
+    double tInput = now_ms();
     const XrActiveActionSet active = {h->actions, XR_NULL_PATH};
     XrActionsSyncInfo sync = {XR_TYPE_ACTIONS_SYNC_INFO};
     sync.countActiveActionSets = 1;
@@ -1042,6 +1115,9 @@ static void frame(Home *h, const float *stMatrices) {
     XrCompositionLayerProjectionView opv[2];
     XrCompositionLayerQuad quads[MAX_PANELS];
 
+    double tRender = now_ms();
+    prof_add(P_INPUT, tRender - tInput);
+    double tRoom = tRender, tPanels = tRender, tOverlay = tRender;
     if (fs.shouldRender) {
         XrViewLocateInfo vli = {XR_TYPE_VIEW_LOCATE_INFO};
         vli.viewConfigurationType = XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO;
@@ -1051,6 +1127,8 @@ static void frame(Home *h, const float *stMatrices) {
         XrView views[2] = {{XR_TYPE_VIEW}, {XR_TYPE_VIEW}};
         uint32_t nv = 0;
         xrLocateViews(h->session, &vli, &vs, 2, &nv, views);
+        tRoom = now_ms();
+        prof_add(P_LOCATE, tRoom - tRender);
 
         Vertex lines[400];
         int roomCount = 0;
@@ -1107,6 +1185,8 @@ static void frame(Home *h, const float *stMatrices) {
         proj.views = pv;
         if (!h->overlaySession) layers[layerCount++] = (const XrCompositionLayerBaseHeader *)&proj;
 
+        tPanels = now_ms();
+        prof_add(P_ROOM, tPanels - tRoom);
         // The panels: copy each surface into its quad layer's image and
         // draw the cursor on the one the pointer is on.
         glUseProgram(h->panelProgram);
@@ -1114,7 +1194,7 @@ static void frame(Home *h, const float *stMatrices) {
         glUniform1i(glGetUniformLocation(h->panelProgram, "tex"), 0);
         for (int i = 0; i < MAX_PANELS; i++) {
             Panel *p = &h->panels[i];
-            if (!p->used || !p->chain.handle) continue;
+            if (!p->used || p->hidden || !p->chain.handle) continue;
             // Redraw only when the surface has a new frame or the cursor moved; otherwise
             // the swapchain's last released image is submitted again.
             float on = h->hitPanel == i ? 1.0f : 0.0f;
@@ -1146,6 +1226,8 @@ static void frame(Home *h, const float *stMatrices) {
             layers[layerCount++] = (const XrCompositionLayerBaseHeader *)q;
         }
 
+        tOverlay = now_ms();
+        prof_add(P_PANELS, tOverlay - tPanels);
         // Lasers and controllers go in a second projection layer after the
         // panels, so a panel never hides them. Transparent where nothing is drawn.
         if (useOverlay && lineCount > roomCount) {
@@ -1170,6 +1252,8 @@ static void frame(Home *h, const float *stMatrices) {
                 release(&h->overlay[i]);
                 opv[i] = pv[i];
                 opv[i].subImage.swapchain = h->overlay[i].handle;
+                opv[i].subImage.imageRect.extent.width = (int32_t)h->overlay[i].width;
+                opv[i].subImage.imageRect.extent.height = (int32_t)h->overlay[i].height;
             }
             glDisable(GL_BLEND);
             oproj.layerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT;
@@ -1180,12 +1264,18 @@ static void frame(Home *h, const float *stMatrices) {
         }
     }
 
+    double tEnd = now_ms();
+    if (fs.shouldRender) prof_add(P_OVERLAY, tEnd - tOverlay);
     XrFrameEndInfo fei = {XR_TYPE_FRAME_END_INFO};
     fei.displayTime = fs.predictedDisplayTime;
     fei.environmentBlendMode = XR_ENVIRONMENT_BLEND_MODE_OPAQUE;
     fei.layerCount = layerCount;
     fei.layers = layers;
     xrEndFrame(h->session, &fei);
+    double tDone = now_ms();
+    prof_add(P_END, tDone - tEnd);
+    prof_add(P_WORK, tDone - tBegin);  // everything between xrBeginFrame and the end of xrEndFrame
+    prof_frame_done(tDone);
 }
 
 // ---- JNI ------------------------------------------------------------------
@@ -1265,6 +1355,17 @@ JNIEXPORT void JNICALL JNI(nativeSetPanelPose)(JNIEnv *env, jclass cls, jlong ha
     p->pose.orientation = (XrQuaternionf){0, sinf(yaw / 2), 0, cosf(yaw / 2)};
 }
 
+// Hides or shows a panel (render thread): a hidden panel is not drawn, submitted or hit.
+JNIEXPORT void JNICALL JNI(nativeSetPanelHidden)(JNIEnv *env, jclass cls, jlong handle, jint index,
+                                                 jboolean hidden) {
+    (void)env; (void)cls;
+    Home *h = (Home *)(intptr_t)handle;
+    if (index < 0 || index >= MAX_PANELS || !h->panels[index].used) return;
+    h->panels[index].hidden = hidden == JNI_TRUE;
+    if (h->panels[index].hidden && h->hitPanel == index) h->hitPanel = -1;
+    h->panels[index].drawn = false;   // redraw once when it comes back
+}
+
 // Gives a panel a new pixel size (render thread, between frames): its
 // swapchain is made again and the texture stays. The caller resizes the
 // surface's buffer and the display behind it.
@@ -1296,6 +1397,21 @@ JNIEXPORT jint JNICALL JNI(nativePanelTexture)(JNIEnv *env, jclass cls, jlong ha
 JNIEXPORT void JNICALL JNI(nativeRemovePanel)(JNIEnv *env, jclass cls, jlong handle, jint index) {
     (void)env; (void)cls;
     panel_remove((Home *)(intptr_t)handle, index);
+}
+
+// Draws the home in the scene file at path, or the dome again for a null path.
+// Render thread only (it owns the GL context). True when the scene is drawn.
+JNIEXPORT jboolean JNICALL JNI(nativeSetEnvironment)(JNIEnv *env, jclass cls, jlong handle, jstring path) {
+    (void)cls;
+    Home *h = (Home *)(intptr_t)handle;
+    if (!h || !h->env) return JNI_FALSE;
+    const char *p = path ? (*env)->GetStringUTFChars(env, path, NULL) : NULL;
+    char err[160] = "";
+    bool ok = env_set_scene(h->env, p, err, sizeof err);
+    if (p) (*env)->ReleaseStringUTFChars(env, path, p);
+    if (p && !ok) LOGE("home scene not loaded: %s", err[0] ? err : "no triangles");
+    else if (p) LOGI("home scene loaded; watch the prof lines (room = what the home costs)");
+    return ok ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT jint JNICALL JNI(nativeMaxPanels)(JNIEnv *env, jclass cls) {

@@ -46,6 +46,11 @@ public final class SharingFeature implements ShellFeature {
     // show Stop, not start a second recording.
     private static boolean recording;
     private static String recordingUuid;
+    // Same reason: a cast outlives the panel. Not read back from the service
+    // (its cast-state binder is spec 54 section 2, not wired yet), so this is
+    // what Betta last asked for.
+    private static boolean casting;
+    private Button castButton;
 
     private final Handler main = new Handler(Looper.getMainLooper());
 
@@ -65,10 +70,14 @@ public final class SharingFeature implements ShellFeature {
         recordButton = button(column, Captures.recordLabel(recording));
         recordButton.setOnClickListener(v -> toggleRecording());
 
+        castButton = button(column, Captures.castLabel(casting));
+        castButton.setOnClickListener(v -> toggleCast());
+
         column.addView(note(column,
-                "Casting isn't built yet — it runs through Meta's own cast "
-                        + "service. Captures are saved to the headset and "
-                        + "appear in Files."));
+                "Casting to a browser asks the headset's own cast service; it "
+                        + "may refuse a request that is not from Meta's own app. "
+                        + "Casting to a TV isn't built yet. Captures are saved "
+                        + "to the headset and appear in Files."));
         return column;
     }
 
@@ -106,6 +115,18 @@ public final class SharingFeature implements ShellFeature {
             recordingUuid = null;
             recordButton.setText(Captures.recordLabel(false));
         }
+    }
+
+    private void toggleCast() {
+        Captures.CastCommand command = casting ? Captures.CastCommand.STOP
+                : Captures.CastCommand.START_BROWSER;
+        Intent intent = new Intent()
+                .setComponent(new ComponentName(Captures.HORIZON_PACKAGE, Captures.MEDIA_SERVICE))
+                .putExtra(Captures.EXTRA_MESSAGE_TYPE, Captures.messageType(command));
+        if (Captures.castsToBrowser(command)) intent.putExtra(Captures.EXTRA_CAST_TO_BROWSER, true);
+        if (!start(intent)) return;
+        casting = !casting;
+        castButton.setText(Captures.castLabel(casting));
     }
 
     private Intent intent(Captures.Command command) {

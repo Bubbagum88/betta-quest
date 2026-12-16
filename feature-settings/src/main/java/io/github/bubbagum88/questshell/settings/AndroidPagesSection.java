@@ -21,6 +21,13 @@ final class AndroidPagesSection implements SettingsSection {
             {"Developer options", "com.android.settings.Settings$DevelopmentSettingsDashboardActivity"},
             {"Apps", "com.android.settings.Settings$ManageApplicationsActivity"},
             {"Date & time", "com.android.settings.Settings$DateTimeSettingsActivity"},
+            // Standard actions (Android resolves them): per-app notifications and default apps.
+            {"App notifications", "android.settings.ALL_APPS_NOTIFICATION_SETTINGS"},
+            {"Default apps", "android.settings.MANAGE_DEFAULT_APPS_SETTINGS"},
+            {"Screen lock and security", "android.settings.SECURITY_SETTINGS"},
+            {"Accessibility services", "android.settings.ACCESSIBILITY_SETTINGS"},
+            {"Text-to-speech", "android.settings.TTS_SETTINGS"},
+            {"Keyboards", "android.settings.INPUT_METHOD_SETTINGS"},
     };
 
     @Override public String title() { return "Android settings"; }
@@ -46,8 +53,9 @@ final class AndroidPagesSection implements SettingsSection {
     }
 
     private static void open(Context context, ShellHost host, String name, String activity) {
-        Intent intent = new Intent(Intent.ACTION_MAIN)
-                .setComponent(new ComponentName(SETTINGS, activity))
+        Intent intent = (activity.contains("$")
+                ? new Intent(Intent.ACTION_MAIN).setComponent(new ComponentName(SETTINGS, activity))
+                : new Intent(activity))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         if (host != null) {
             host.startSystemActivity(intent);

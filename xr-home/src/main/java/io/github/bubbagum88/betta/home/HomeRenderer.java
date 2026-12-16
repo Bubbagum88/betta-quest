@@ -76,8 +76,10 @@ public final class HomeRenderer extends Thread {
     static native void nativeEndDrag(long handle, float[] out);
     static native void nativeSetPanelPose(long handle, int index, float widthM, float x, float y,
                                           float z, float yaw);
+    static native void nativeSetPanelHidden(long handle, int index, boolean hidden);
     static native boolean nativeResizePanel(long handle, int index, int widthPx, int heightPx,
                                             float widthM);
+    static native boolean nativeSetEnvironment(long handle, String scenePath);
     static native int nativeMaxPanels();
     static native boolean nativeFrame(long handle, float[] stMatrices, float[] out, int dirty);
     static native void nativeRequestExit(long handle);
@@ -99,6 +101,7 @@ public final class HomeRenderer extends Thread {
         int displayId = -1;               // app windows: the display they run on
         boolean auto;                     // app windows: still where the side-by-side layout put it
         float widthDeg;                   // app windows: its width in degrees when placed
+        volatile boolean minimized;       // app windows: hidden and paused until opened again
         boolean framework;                // opened for the framework, which launches the app
         int[] limits;                     // app windows: resize limits {minW, maxW, minH, maxH}
         boolean canResize = true;
@@ -157,6 +160,7 @@ public final class HomeRenderer extends Thread {
         if (!root.ensureStarted()) return false;
         String component = intent.getComponent().flattenToShortString();
         glTasks.add(() -> {
+            if (restoreMinimized(component, -1)) return;   // opened again: bring the window back
             Panel p = newAppPanel(component);
             if (p == null) {
                 main.post(() -> activity.startActivity(intent));
@@ -298,10 +302,45 @@ public final class HomeRenderer extends Thread {
             if (all == null) return;
             for (Panel p : all.clone()) {
                 if (p == null || p.app == null || p.display == null) continue;
-                p.display.setSurface(paused ? null : p.surface);
+                p.display.setSurface(paused || p.minimized ? null : p.surface);
                 Log.i(TAG, (paused ? "paused " : "resumed ") + p.app + " on display " + p.displayId);
             }
         });
+    }
+
+    /**
+     * Minimises or restores an app window (render thread): hidden, with its
+     * control bar, and its display's surface detached so the app stops drawing
+     * (the same pause as {@link #setWindowsPaused}). Spec 20: "minimise" is a
+     * system action on the window's strip. Betta has no recents shelf yet, so
+     * a minimised window comes back when the app is opened again.
+     */
+    private void setMinimized(Panel w, boolean minimized) {
+        if (w == null || w.app == null || w.minimized == minimized || panels[w.index] != w) return;
+        w.minimized = minimized;
+        if (minimized && drag != null && drag.window == w) {
+            nativeEndDrag(handle, new float[4]);
+            drag = null;
+        }
+        nativeSetPanelHidden(handle, w.index, minimized);
+        if (w.bar != null) nativeSetPanelHidden(handle, w.bar.index, minimized);
+        VirtualDisplay display = w.display;
+        main.post(() -> {
+            if (display != null) display.setSurface(minimized || windowsPaused ? null : w.surface);
+        });
+        Log.i(TAG, (minimized ? "minimised " : "restored ") + w.app + " on display " + w.displayId);
+    }
+
+    /** Restores a minimised window by component, or by display id. Render thread. */
+    private boolean restoreMinimized(String component, int displayId) {
+        for (Panel q : panels) {
+            if (q == null || q.app == null || !q.minimized) continue;
+            if ((component != null && component.equals(q.app)) || (displayId >= 0 && q.displayId == displayId)) {
+                setMinimized(q, false);
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Told when a window opened for the framework closes (control bar, or Home leaving). */
@@ -345,7 +384,10 @@ public final class HomeRenderer extends Thread {
         if (isVrApp(pkg)) return -1;
         if (taskId > 0) {
             Integer open = frameworkTasks.get(taskId);
-            if (open != null) return open;
+            if (open != null) {
+                glTasks.add(() -> restoreMinimized(null, open));
+                return open;
+            }
         }
         java.util.concurrent.atomic.AtomicBoolean abandoned = new java.util.concurrent.atomic.AtomicBoolean();
         java.util.concurrent.ArrayBlockingQueue<Integer> result = new java.util.concurrent.ArrayBlockingQueue<>(1);
@@ -472,7 +514,8 @@ public final class HomeRenderer extends Thread {
         b.display = dm.createVirtualDisplay("BettaHomeBar" + b.index, w.width / w.scale, ControlBar.H, DPI, b.surface, 0);
         main.post(() -> {
             b.barView = new ControlBar(activity, b.display.getDisplay(), title, closable,
-                    () -> glTasks.add(() -> closePanel(w)));
+                    () -> glTasks.add(() -> closePanel(w)),
+                    () -> glTasks.add(() -> setMinimized(w, true)));
             b.barView.show();
         });
     }
@@ -489,6 +532,9 @@ public final class HomeRenderer extends Thread {
     private boolean startDrag(Panel bar, float xPx) {
         Panel w = bar.owner;
         if (w == null || xPx < ControlBar.CLOSE_W) return false;
+        // The minimise button sits just left of the grip; it is a touch, like close.
+        if (w.app != null && xPx > bar.width - ControlBar.GRIP_W - ControlBar.MIN_W
+                && xPx <= bar.width - ControlBar.GRIP_W) return false;
         Drag d = new Drag();
         d.window = w;
         d.bar = bar;
@@ -635,6 +681,12 @@ public final class HomeRenderer extends Thread {
             home.presentation.show();
         });
 
+        // The chosen home (spec 50): read and copied off this thread, drawn from here.
+        new Thread(() -> {
+            String scene = HomeEnvironmentLoader.chosenScene(activity);
+            if (scene != null) glTasks.add(() -> { if (handle != 0) nativeSetEnvironment(handle, scene); });
+        }, "betta-home-scene").start();
+
         float[] st = new float[16 * max];
         float[] identity = new float[16];
         android.opengl.Matrix.setIdentityM(identity, 0);
@@ -642,22 +694,44 @@ public final class HomeRenderer extends Thread {
         int downPanel = -1;
         long downTime = 0;
         boolean exitAsked = false;
+        float[] scratch = new float[16];
+        long profSince = System.nanoTime(), profTex = 0, profNative = 0, profTexMax = 0, profNativeMax = 0;
+        int profFrames = 0;
         while (true) {
             Runnable task;
             while ((task = glTasks.poll()) != null) task.run();
             if (stopping && !exitAsked) { nativeRequestExit(handle); exitAsked = true; }
             int dirty = 0;
+            long t0 = System.nanoTime();
             for (int i = 0; i < max; i++) {
                 Panel p = panels[i];
                 if (p == null) { System.arraycopy(identity, 0, st, 16 * i, 16); continue; }
                 p.texture.updateTexImage();
                 long stamp = p.texture.getTimestamp();
-                if (stamp != p.lastStamp) { p.lastStamp = stamp; dirty |= 1 << i; }
-                float[] m = new float[16];
-                p.texture.getTransformMatrix(m);
-                System.arraycopy(m, 0, st, 16 * i, 16);
+                if (stamp != p.lastStamp) {
+                    p.lastStamp = stamp;
+                    dirty |= 1 << i;
+                    // The matrix only changes with a new frame; no allocation per frame.
+                    p.texture.getTransformMatrix(scratch);
+                    System.arraycopy(scratch, 0, st, 16 * i, 16);
+                }
             }
-            if (!nativeFrame(handle, st, out, dirty)) break;
+            long t1 = System.nanoTime();
+            boolean alive = nativeFrame(handle, st, out, dirty);
+            long t2 = System.nanoTime();
+            // Once a second: the Java side of a frame (texture latch, then the touch work after
+            // nativeFrame) next to nativeFrame itself, whose own breakdown is the native "prof" line.
+            profTex += t1 - t0; profTexMax = Math.max(profTexMax, t1 - t0);
+            profNative += t2 - t1; profNativeMax = Math.max(profNativeMax, t2 - t1);
+            profFrames++;
+            if (t2 - profSince >= 1_000_000_000L) {
+                Log.i(TAG, String.format("prof java %d frames: latch %.1f/%.1f nativeFrame %.1f/%.1f (avg/max ms)",
+                        profFrames, profTex / 1e6 / profFrames, profTexMax / 1e6,
+                        profNative / 1e6 / profFrames, profNativeMax / 1e6));
+                profSince = t2;
+                profFrames = 0; profTex = profNative = profTexMax = profNativeMax = 0;
+            }
+            if (!alive) break;
 
             int hit = (int) out[0];
             boolean down = hit >= 0 && out[3] > 0.5f;

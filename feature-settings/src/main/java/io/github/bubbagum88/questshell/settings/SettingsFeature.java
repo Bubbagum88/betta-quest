@@ -40,9 +40,12 @@ public final class SettingsFeature implements ShellFeature {
             .add("display", "brightness", "Brightness (test)", new BrightnessSection(), "screen", "brightness")
             .add("display", "backlight", "Backlight", new HelperSections.Backlight(), "persistence", "screen")
             .add("display", "stereo", "3D", new StereoSection(), "3d", "stereo", "depth")
+            .add("display", "homes", "Homes", new HomesSection(), "home", "environment", "room", "dome", "scene")
             .add("display", "appearance", "Appearance", new AppearanceSection(), "theme", "layout", "colour", "color", "skin")
             .add("apps", "android", "Android settings", new AndroidPagesSection(),
                     "apps", "permissions", "developer", "android")
+            .add("apps", "manage", "Manage apps", new AppsSection(),
+                    "app info", "permissions", "force stop", "clear data", "uninstall", "remove", "version", "size")
             .add("apps", "names", "Hide and rename apps", new AppNamesSection(),
                     "hide", "hidden", "rename", "name", "label")
             .add("sound", "notifications", "Notifications", new NotificationsSection(),
@@ -52,6 +55,8 @@ public final class SettingsFeature implements ShellFeature {
             .add("customization", "pins", "Pinned apps", new PinsSection(), "pin", "dock", "order", "favourite")
             .add("customization", "led", "Status LED", new HelperSections.Led(), "led", "light", "colour", "color")
             .add("display", "fan", "Fan", new HelperSections.Fan(), "fan", "cooling", "temperature", "rpm")
+            .add("backup", "settings-file", "Export and import", new BackupSection(),
+                    "export", "import", "backup", "restore", "file", "settings")
             .add("system", "about", "About", new AboutSection(), "version", "build", "lineage", "android", "model", "software")
             .add("apps", "rootaccess", "Root access", new HelperSections.RootAccess(), "root", "adb", "developer", "su");
     }

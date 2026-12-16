@@ -6,7 +6,15 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.provider.Settings;
+import android.graphics.drawable.GradientDrawable;
+import android.text.TextUtils;
 import android.view.Menu;
+import android.view.ViewGroup;
+import android.widget.LinearLayout;
+import android.widget.PopupWindow;
+import android.widget.TextView;
+import java.util.ArrayList;
+import java.util.List;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.PopupMenu;
@@ -16,73 +24,125 @@ import android.widget.Toast;
  * The long-press menu every feature shows for an app.
  */
 public final class AppMenu {
-    private static final int FORGET = 7;
-    private static final int PIN = 1;
-    private static final int LEFT = 2;
-    private static final int RIGHT = 3;
-    private static final int INFO = 4;
-    private static final int UNINSTALL = 5;
-    private static final int HIDE = 8;
-    private static final int RENAME = 9;
-
     private AppMenu() {}
 
-    public static void show(ShellHost host, View anchor, AppEntry app) {
+    /** One action in the menu; {@code refresh} says the screen should redraw after it. */
+    private static final class Entry {
+        final String label;
+        final boolean refresh;
+        final Runnable run;
+        Entry(String label, boolean refresh, Runnable run) {
+            this.label = label;
+            this.refresh = refresh;
+            this.run = run;
+        }
+    }
+
+    private static List<Entry> entries(ShellHost host, AppEntry app) {
         Context context = host.context();
         Pins pins = host.pins();
         boolean pinned = pins.contains(app.packageName);
-        PopupMenu popup = new PopupMenu(context, anchor);
-        Menu menu = popup.getMenu();
-        menu.add(Menu.NONE, PIN, Menu.NONE, pinned ? "Unpin" : "Pin");
+        List<Entry> out = new ArrayList<>();
+        out.add(new Entry(pinned ? "Unpin" : "Pin", true, () -> {
+            if (pinned) pins.remove(app.packageName);
+            else pins.add(app.packageName);
+        }));
         if (pinned) {
-            menu.add(Menu.NONE, LEFT, Menu.NONE, "Move left");
-            menu.add(Menu.NONE, RIGHT, Menu.NONE, "Move right");
+            out.add(new Entry("Move left", true, () -> pins.move(app.packageName, -1)));
+            out.add(new Entry("Move right", true, () -> pins.move(app.packageName, 1)));
         }
         if (host.recents().contains(app.packageName)) {
-            menu.add(Menu.NONE, FORGET, Menu.NONE, "Remove from recents");
+            out.add(new Entry("Remove from recents", true, () -> host.recents().remove(app.packageName)));
         }
-        menu.add(Menu.NONE, RENAME, Menu.NONE, "Rename");
-        menu.add(Menu.NONE, HIDE, Menu.NONE, app.hidden ? "Unhide" : "Hide");
-        menu.add(Menu.NONE, INFO, Menu.NONE, "App info");
-        if (!app.system) menu.add(Menu.NONE, UNINSTALL, Menu.NONE, "Uninstall");
-        popup.setOnMenuItemClickListener(item -> {
-            switch (item.getItemId()) {
-                case PIN:
-                    if (pinned) pins.remove(app.packageName);
-                    else pins.add(app.packageName);
-                    break;
-                case FORGET:
-                    host.recents().remove(app.packageName);
-                    break;
-                case LEFT:
-                    pins.move(app.packageName, -1);
-                    break;
-                case RIGHT:
-                    pins.move(app.packageName, 1);
-                    break;
-                case HIDE:
-                    app.hidden = !app.hidden;
-                    host.custom().setHidden(app.packageName, app.hidden);
-                    if (app.hidden) {
-                        Toast.makeText(context, app.label + " is hidden. The Library's Hidden filter shows it.", Toast.LENGTH_LONG).show();
-                    }
-                    break;
-                case RENAME:
-                    showRename(host, app);
-                    return true;
-                case INFO:
-                    openAppInfo(context, app);
-                    return true;
-                case UNINSTALL:
-                    openUninstall(context, app);
-                    return true;
-                default:
-                    return false;
+        out.add(new Entry("Rename", false, () -> showRename(host, app)));
+        out.add(new Entry(app.hidden ? "Unhide" : "Hide", true, () -> {
+            app.hidden = !app.hidden;
+            host.custom().setHidden(app.packageName, app.hidden);
+            if (app.hidden) {
+                Toast.makeText(context, app.label + " is hidden. The Library's Hidden filter shows it.", Toast.LENGTH_LONG).show();
             }
-            host.refresh();
+        }));
+        AppLock lock = new AppLock(context);
+        boolean locked = lock.isLocked(app.packageName);
+        if (lock.available()) out.add(new Entry(locked ? "Unlock" : "Lock", false, () -> lock.setLocked(app, !locked)));
+        out.add(new Entry("App info", false, () -> openAppInfo(context, app)));
+        if (!app.system) out.add(new Entry("Uninstall", false, () -> openUninstall(context, app)));
+        return out;
+    }
+
+    public static void show(ShellHost host, View anchor, AppEntry app) {
+        Context context = host.context();
+        List<Entry> entries = entries(host, app);
+        if (NavigatorLayout.ID.equals(Layouts.current(context).id())) {
+            showCard(host, anchor, app, entries);
+            return;
+        }
+        PopupMenu popup = new PopupMenu(context, anchor);
+        Menu menu = popup.getMenu();
+        for (int i = 0; i < entries.size(); i++) menu.add(Menu.NONE, i, Menu.NONE, entries.get(i).label);
+        popup.setOnMenuItemClickListener(item -> {
+            Entry e = entries.get(item.getItemId());
+            e.run.run();
+            if (e.refresh) host.refresh();
             return true;
         });
         popup.show();
+    }
+
+    /**
+     * Navigator's context card (Q3): a small themed card beside the tile with
+     * the app's name and a close mark on top, then the actions as plain rows.
+     * One flat rounded fill, no shadow.
+     */
+    private static void showCard(ShellHost host, View anchor, AppEntry app, List<Entry> entries) {
+        Context context = host.context();
+        Theme theme = Themes.current(context);
+        float dp = context.getResources().getDisplayMetrics().density;
+        int pad = Math.round(12 * dp);
+        LinearLayout card = new LinearLayout(context);
+        card.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(theme.surfaceRaised);
+        bg.setCornerRadius(theme.radiusTile * dp);
+        card.setBackground(bg);
+        card.setPadding(pad, pad, pad, pad);
+        PopupWindow window = new PopupWindow(card, Math.round(240 * dp),
+                ViewGroup.LayoutParams.WRAP_CONTENT, true);
+
+        LinearLayout head = new LinearLayout(context);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        TextView name = new TextView(context);
+        name.setText(app.label);
+        name.setTextColor(theme.text);
+        name.setTextSize(theme.bodySp);
+        name.setSingleLine(true);
+        name.setEllipsize(TextUtils.TruncateAt.END);
+        head.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView close = new TextView(context);
+        close.setText("\u00D7");
+        close.setTextColor(theme.textMuted);
+        close.setTextSize(theme.bodySp);
+        close.setPadding(pad, 0, 0, 0);
+        close.setContentDescription("Close");
+        close.setOnClickListener(v -> window.dismiss());
+        head.addView(close);
+        card.addView(head);
+
+        for (Entry e : entries) {
+            TextView row = new TextView(context);
+            row.setText(e.label);
+            row.setTextColor(theme.text);
+            row.setTextSize(theme.bodySp);
+            row.setPadding(0, pad, 0, pad / 2);
+            row.setOnClickListener(v -> {
+                window.dismiss();
+                e.run.run();
+                if (e.refresh) host.refresh();
+            });
+            card.addView(row);
+        }
+        window.setOutsideTouchable(true);
+        window.showAsDropDown(anchor, anchor.getWidth(), -anchor.getHeight());
     }
 
     /**

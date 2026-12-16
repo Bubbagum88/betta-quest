@@ -29,7 +29,7 @@ the PR), **next** = Android or helper work that is ready to write, **blocked**
 | Section (items) | Lineage | Status |
 | --- | --- | --- |
 | AIRLINK (1) | n/a: PC Link needs Meta's PC app | n/a |
-| ALL_PERMISSIONS (3) | Android: grant/revoke runtime permissions (helper `pm grant`/`revoke`); overlay position and move-notification are Betta | next |
+| ALL_PERMISSIONS (3) | Android: grant/revoke nine runtime permissions per app (helper `perm`, **done** in Manage apps); overlay position and move-notification are Betta | partly done |
 | APP_LOCKS (1) | Betta: locked-app list, checked by Betta's launcher; PIN from the lock screen section | next |
 | ASSISTANT_VOICE_STORAGE (3) | n/a | n/a |
 | BACKUP (3) | n/a (page stays; says so) | n/a |
@@ -42,8 +42,8 @@ the PR), **next** = Android or helper work that is ready to write, **blocked**
 | CONNECTED_SERVICES (1) | n/a | n/a |
 | CONTROLLER (9) | Betta/Runtime: remap, swap hands, haptics strength, calibration are read by the controller input path (Monado); pairing exists (Controllers page) | blocked on controller input |
 | DEVICE_ACCOUNTS (4) | n/a | n/a |
-| DEVICE_SECURITY (9) | Android: lock-screen credential via Android's own lock settings activity; Betta shows state | next |
-| DEVICE_STORAGE (1) | Betta: existing Storage section | done (earlier) |
+| DEVICE_SECURITY (9) | Android: lock-screen credential via Android's own lock settings activity (**done**: "Screen lock and security" opens it); Betta shows state | partly done |
+| DEVICE_STORAGE (1) | Betta: Storage section, plus "Clear all app caches" via helper `storage trim` (`pm trim-caches`) | done |
 | DISPLAY (8) | Helper: backlight (existing). Night shift: Android `night_display_*` (**done**). 120 Hz and fit adjustment: n/a on Quest 1 | partly done |
 | DISPLAY_THEME (2) | Android: helper `theme` = `cmd uimode night` (**done**) | done |
 | DO_NOT_DISTURB (3) | Android: `zen_mode` (**done**); the immersive twin is Betta's own flag | partly done |
@@ -54,25 +54,25 @@ the PR), **next** = Android or helper work that is ready to write, **blocked**
 | HANDS (9) | Runtime: hand tracking is not on Lineage yet | blocked on tracking |
 | HEADSET_TRACKING (2) | Runtime: tracking on/off, line-frequency | blocked on tracking |
 | HEARING (4) | Android: `master_mono`, `master_balance` (**done**); captions n/a | done |
-| INSTALLED_APPS (1) | Betta: existing Apps pages | done (earlier) |
-| KEYBOARD (6) | Betta: autocorrect flag for Home's keyboard; federated learning n/a | next |
+| INSTALLED_APPS (1) | Betta: Manage apps (version, size, open, force stop, clear data, uninstall; **done**) beside Hide and rename | done |
+| KEYBOARD (6) | Betta: autocorrect flag for Home's keyboard (next); Android's keyboard list ("Keyboards" page, **done**); federated learning n/a | partly done |
 | LANGUAGE_AND_REGION (7) | Android: 24-hour clock, automatic time and zone (**done**); language (**done**: helper `locale TAG` calls the activity manager's persistent configuration, as Android's Settings does, from a 16-language list); time zone (**done**: helper `timezone ID`, `cmd alarm set-timezone`, 28 zones); temperature unit is Betta | partly done |
 | LIBRARY_FILTER_PERSONALIZATION (5) | Betta: Library sort and filter defaults | next |
 | MOBILITY (7) | Runtime: height boost, lying down. Haptics and swap hand: Controller row. Voice controller n/a | blocked |
 | PERMISSIONS_PER_GROUP (2) | n/a | n/a |
-| PHONE_NOTIFS (2) | n/a | n/a |
+| PHONE_NOTIFS (2) | n/a (phone notifications). Per-app notification and default-app choices: Android's own pages from Android settings (**done**) | n/a |
 | PRIVACY_AUDIENCE (5), PRIVACY_SOCIAL (3) | n/a | n/a |
 | PRIVACY_DATA_AND_ANALYTICS (4) | n/a: no Meta telemetry in the image; the Telemetry page says so | n/a |
 | PRIVACY_DEVICE_PERMISSIONS (8) | hand tracking row follows HANDS; spatial data n/a (no cloud); eye and face n/a | blocked |
 | PTC (2), QUEST_LINK (9) | n/a | n/a |
 | ROOT (4) | Betta: Settings home tiles | done (earlier) |
 | SOFTWARE_UPDATE (4) | Betta: Lineage build and Betta version shown in About (**done**); no update button | done |
-| SOUND (4) | Android: touch sounds (**done**), mic mute via `AudioManager` (next); notification sound is Betta's Notifications section | partly done |
-| SYSTEM_ABOUT (7) | Android: build, LineageOS, Android and security patch versions, model, Betta version (**done**, About section); MAC address and legal links next; pairing code n/a | partly done |
+| SOUND (4) | Android: touch sounds (**done**), mic mute via `AudioManager.setMicrophoneMute` in quick settings (**done**); notification sound is Betta's Notifications section | partly done |
+| SYSTEM_ABOUT (7) | Android: build, LineageOS, Android and security patch versions, model, Betta version (**done**, About section); Wi-Fi MAC address and a licence line (no Meta terms to link; **done**); pairing code n/a | done |
 | SYSTEM_DEVELOPER (8) | Android: USB debugging and wireless debugging (adb over Wi-Fi, port 5555, persists; **done**), MTP via USB config (next); Guardian pause and hand-tracking overrides follow the runtime; debug UI toggles are Betta flags | partly done |
 | SYSTEM_POWER (4) | Android: screen-off time and keep-awake-while-charging (**done**); idle shutdown n/a on Lineage; auto wake needs the proximity sensor path | partly done |
 | TEXT_PERSONALIZATION (2) | Android: `font_scale` (**done**) | done |
-| TEXT_TO_SPEECH (2) | Android: TalkBack as accessibility service (next) | next |
+| TEXT_TO_SPEECH (2) | Android: TalkBack as accessibility service and the TTS engine, both through Android's own pages ("Accessibility services", "Text-to-speech", **done**) | partly done |
 | TIPS_AND_SUPPORT (3) | n/a | n/a |
 | TRACKED_KEYBOARD (9), TRACKED_KEYBOARD_MANAGE_SAVED (1) | n/a | n/a |
 | VIRTUAL_ENVIRONMENT (3), VIRTUAL_ENVIRONMENT_CUSTOMIZATION (2) | Betta Home: environment picker (owned by the Betta Home thread) | blocked on Home |

@@ -210,8 +210,10 @@ public final class LibraryFeature implements ShellFeature {
         FrameLayout card = new FrameLayout(context);
         card.setLayoutParams(new AbsListView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, Math.round(96 * density)));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(theme.tileBg);
+        // Baked depth (design 2026-12-16): lit from above, so the top is a touch lighter than the bottom.
+        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[] {io.github.bubbagum88.questshell.core.Shade.shift(theme.tileBg, 0.06f),
+                        io.github.bubbagum88.questshell.core.Shade.shift(theme.tileBg, -0.08f)});
         bg.setCornerRadius(theme.radiusTile * density);
         card.setBackground(bg);
 
@@ -237,9 +239,10 @@ public final class LibraryFeature implements ShellFeature {
         labelParams.topMargin = Math.round(61 * density);
         card.addView(label, labelParams);
 
-        if (app.vr) {
+        boolean locked = new io.github.bubbagum88.questshell.core.AppLock(context).isLocked(app.packageName);
+        if (app.vr || locked) {
             TextView kind = new TextView(context);
-            kind.setText("VR");
+            kind.setText(locked ? (app.vr ? "Locked · VR" : "Locked") : "VR");
             kind.setTextColor(theme.textMuted);
             kind.setTextSize(10);
             FrameLayout.LayoutParams kindParams = new FrameLayout.LayoutParams(
@@ -266,7 +269,7 @@ public final class LibraryFeature implements ShellFeature {
             card.addView(dot, dotParams);
         }
 
-        card.setContentDescription(app.label + (app.vr ? ", VR" : "") + (isNew ? ", new" : ""));
+        card.setContentDescription(app.label + (app.vr ? ", VR" : "") + (locked ? ", locked" : "") + (isNew ? ", new" : ""));
         return card;
     }
 
