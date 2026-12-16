@@ -40,12 +40,34 @@ outline.
 - `core/PlayArea.java` turns a traced path into the outline (tiles, flood
   fill, edge loop, smoothing; the guardian-boundary spec's steps).
 
-Next: Home's setup flow (touch the floor, trace, confirm) and drawing the
-boundary. Both need the controller's pose in STAGE, which Home doesn't
-track yet (Home draws in LOCAL).
+## Setup flow (Home)
+
+A Guardian route (`systemux://guardian/...`) that Meta would handle opens
+Betta's "Play area" panel in Home when Meta's Guardian (`com.oculus.guardian`)
+isn't installed, which is the case on Lineage. The steps live in
+`core/GuardianSetup.java` (unit-tested), and the panel is
+`app/GuardianSetupFeature.java`:
+
+1. **Set the floor.** Touch the floor with the right controller, then select
+   Set floor with the left. This sends `floor (gripY - 0.05)`. The 5 cm from
+   grip to floor is inferred, not measured, so check it on a headset.
+2. **Draw.** Select Start and walk the edge of the clear space with the right
+   controller held low. Its STAGE x and z are sampled every 50 ms and kept
+   at 5 cm spacing. Finish turns the trace into an outline (`PlayArea`). A
+   trace under 1 m² or one that doesn't close is refused.
+3. **Confirm or Redo.** Confirm sends `boundary ...` (thinned to 64 points).
+
+After each send the panel reads `get playspace` and resends once if the
+change didn't take. Home reads the controllers in STAGE through
+`HomeRenderer.stageGrip` (PR 186), while drawing stays in LOCAL.
+
+Not done yet: drawing the boundary in the room, and a warning when you walk
+near the edge.
 
 ## Headset check (Lineage, root, Monado drop17 or later)
 ```
 cd E:\Projects\quest1-root-project\tools\platform-tools
 .\adb -s 1PASH9A44Q9415 shell "ls -lZ /dev/q1track/; cat /dev/q1track/playspace"
+.\adb -s 1PASH9A44Q9415 shell "su -c 'am broadcast -a com.oculus.vrshell.intent.action.LAUNCH -n io.github.bubbagum88.betta/io.github.bubbagum88.questshell.ShellLaunchReceiver -d systemux://guardian/setup'"
+.\adb -s 1PASH9A44Q9415 shell "cat /dev/q1track/playspace"
 ```

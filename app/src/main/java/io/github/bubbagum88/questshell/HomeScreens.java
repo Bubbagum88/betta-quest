@@ -235,6 +235,20 @@ final class HomeScreens {
     /** The router the main panel hands links to (also registered for the shell launch broadcast). */
     Consumer<String> router() { return router; }
 
+    /** Meta's Guardian app (absent on Lineage). */
+    private static final String META_GUARDIAN = "com.oculus.guardian";
+    /** The system dialog's 384 dp width plus room for the longer step texts. */
+    private static final int GUARDIAN_W = 480, GUARDIAN_H = 300;
+
+    private boolean installed(String pkg) {
+        try {
+            ui.getPackageManager().getPackageInfo(pkg, 0);
+            return true;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return false;
+        }
+    }
+
     private final class Nav implements ShellNav {
         private final ShellNavHost base = new ShellNavHost(ui, ui, null);
 
@@ -261,6 +275,16 @@ final class HomeScreens {
 
         @Override public void showDialog(SystemDialog dialog) { showSystemDialog(dialog); }
         @Override public void launchApp(Route route) { base.launchApp(route); }
-        @Override public void handToMeta(Route route) { base.handToMeta(route); }
+        @Override public void handToMeta(Route route) {
+            // Guardian routes go to Meta's Guardian where it exists; on
+            // Lineage there is none, so Home opens Betta's play-area setup
+            // (Monado keeps the floor and boundary, docs/PLAYSPACE-LINEAGE.md).
+            if (route.kind() == Route.Kind.GUARDIAN && !installed(META_GUARDIAN)) {
+                renderer.toggleScreen("guardian", "Play area", GUARDIAN_W, GUARDIAN_H,
+                        (panelUi, act) -> screen(panelUi, new GuardianSetupFeature(renderer::stageGrip), route.raw()));
+                return;
+            }
+            base.handToMeta(route);
+        }
     }
 }
