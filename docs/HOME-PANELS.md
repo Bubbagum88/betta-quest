@@ -1,0 +1,79 @@
+# Home's panels and windows: how the code fits together
+
+Written 2026-12-16 for the `lineage` branch, from the code in `xr-home`, `core` and `app` as merged through
+PR 125. It describes what the code does; **none of it has been seen on a headset**, and each section says which
+spec it follows. Behaviour only; no Meta code. Companion docs: [APP-COMPAT.md](APP-COMPAT.md) (what apps can rely on),
+[PANEL-API.md](PANEL-API.md) (the framework-side interface), [framework/README.md](framework/README.md) (the hook patch).
+
+## The pieces
+
+| Piece | Where | Job |
+| --- | --- | --- |
+| Home activity | `app/.../HomeActivity.java` | The VR activity. Builds Betta's screen, owns the router, pauses app windows in `onPause`, hands launch links to Home |
+| Renderer | `xr-home/.../HomeRenderer.java` | Java side of Home: panels, windows, drags, framework API. Runs a render thread; touches views on the main thread |
+| Native loop | `xr-home/src/main/cpp/home.c` | OpenXR session, input, panel quads, drag maths, swapchains |
+| Panel geometry | `core/.../PanelGeometry.java` (tested) | Pixel, degree and metre arithmetic from spec 47 |
+| Betta's screen | `PanelPresentation`, `HomeContent` | The shell UI (dock, Library, Settings) drawn on a virtual display |
+| Control bar | `ControlBar.java` | The strip under an app window: close, name, minimise, resize grip (spec 20) |
+| Keyboard | `Keyboard.java` | Home's own on-screen keyboard (specs 30, 38) |
+| Launch links | `ShellLaunchReceiver`, `ShellLinks`, `core/LaunchTarget` | The shell launch broadcast to Home's router (specs 29, 46) |
+| Resolver | `DisplayResolverService` | Answers the framework's "which display for this activity" (spec 55) |
+
+## Panels: one idea
+
+Every thing drawn in Home is a **panel**: a surface that an Android `VirtualDisplay` (or the keyboard) draws into,
+copied by the native loop into an OpenXR quad layer. A panel has a pixel size, a size in metres, a pose, and a
+`used`/`hidden` state in `home.c`. `HomeRenderer.Panel` mirrors it on the Java side and adds what the window
+means: which app (`app`), which display (`displayId`), its control bar (`bar`), saved place, resize limits.
+The sizes are not fixed quads: a window of W pixels covers W / ppd degrees at any distance (spec 47), with
+`ppd` read from `ro.ovr.displaydensity` (default 16). `PanelGeometry` has the arithmetic and a unit test.
+
+## Opening an app window
+
+Two doors, same result: a panel plus a virtual display the app is launched on.
+
+1. **From Home** (dock, Library): `HomeRenderer.openAppWindow(intent)`. If a minimised window for that app exists,
+   it is restored; otherwise `newAppPanel` makes the window and its control bar and a root helper starts the
+   activity on that display (`RootClient`). VR apps are never windowed (`isVrApp`): they take the headset.
+2. **From the framework** (an app started anywhere on display 0, once the hook patch is in the image): the
+   framework binds `DisplayResolverService`, which calls `requestFrameworkWindow`; Home makes the window and answers
+   with the display id, and the framework launches the app there. Home answers within about 3.5 s or the answer is
+   the default display. One window per task; a repeat launch gets the same display back (and restores it if minimised).
+
+Placement: windows go side by side outward from Betta's screen, separated by `GAP_DEG`. The first size is what
+the app asks for (its layout default), else 800x500, clamped by `PanelGeometry.resizeLimits`.
+A window's place, size and limits are saved per component (`betta_home_windows` preferences) and used next time.
+
+## The control bar and dragging (spec 20)
+
+The bar is its own panel under the window, same yaw and width. Zones by x position: close (left 96 px), the name
+(move), minimise, grip (right 96 px, resize). Close and minimise are touches sent to the bar's view; move and
+resize start a **native drag**: while it is active the pointer is captured by the bar plane and the window and bar
+are placed from the pose read in the same frame, so a fast hand stays attached. A drag ends on release; the new place is saved,
+and a resize makes a new swapchain, resizes the surface buffer and the virtual display.
+
+Minimise hides the window and bar natively (not drawn, not hit) and detaches the display's surface so the app
+stops drawing. There is no shelf to restore from yet: open the app again.
+
+## Pause (spec 43, section 3)
+
+`HomeActivity.onPause` calls `setWindowsPaused(true)`: every app window's display surface is detached;
+`onResume` attaches them again (minimised windows stay detached). Whether Android also pauses the activity on a
+display with no surface is not confirmed: see the check in PR 125.
+
+## Launch links (specs 29, 46)
+
+`ShellLaunchReceiver` takes `com.oculus.vrshell.intent.action.LAUNCH` and `OVERLAY` from senders holding
+`INTERNAL_SYSTEM_WINDOW` (system, platform-signed, root). `LaunchTarget` picks the target (data, `intent_data`, `uri`),
+drops the 2D desktop target, and turns `package/class` into `vrdesktop://package/class` and a bare package into its
+launcher activity. `ShellLinks` hands it to the router Home set; with no Home running it is dropped and logged.
+
+## Logs
+
+`BettaHome` (windows, drags, pause, minimise), `BettaShellLaunch` (launch links), plus `ControllerTest` for input.
+
+## Known gaps
+
+Neighbours do not move aside or close gaps; no cylinder layout; no restore shelf; panel apps
+(`panel_activity`) open as plain windows; the framework hook is not in any image yet; and everything above awaits
+a headset check. The ranked list is in `/mnt/project-files/betta/gap-list-2026-12-16.md`.
