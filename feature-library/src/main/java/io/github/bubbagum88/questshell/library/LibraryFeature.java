@@ -62,7 +62,7 @@ public final class LibraryFeature implements ShellFeature {
     private SharedPreferences prefs;
     private LibrarySeen seen;
     private ShellHost host;
-    private Sort sort = Sort.A_TO_Z;
+    private Sort sort = Sort.DEFAULT;
     private Filter filter = Filter.ALL;
     private String search = "";
     private BaseAdapter adapter;
@@ -79,7 +79,7 @@ public final class LibraryFeature implements ShellFeature {
         Context context = parent.getContext();
         prefs = Storage.prefs(context, PREFS);
         seen = new LibrarySeen(context);
-        sort = enumOr(Sort.class, prefs.getString(KEY_SORT, null), Sort.A_TO_Z);
+        sort = enumOr(Sort.class, prefs.getString(KEY_SORT, null), Sort.DEFAULT);
         filter = enumOr(Filter.class, prefs.getString(KEY_FILTER, null), Filter.ALL);
         float density = context.getResources().getDisplayMetrics().density;
 
