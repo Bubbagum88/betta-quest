@@ -107,6 +107,7 @@ typedef struct {
     // above it in the compositor's order, with no room of its own.
     bool overlaySession;
     bool mainVisible;       // the main session's visibility, from the runtime
+    unsigned long long inputSig;  // last logged input state (log_input), ~0 before the first
     bool running, exitRequested, quit;
     uint32_t viewCount;
     XrViewConfigurationView configViews[2];
@@ -436,6 +437,7 @@ static Home *home_create(JNIEnv *env, jobject activity, bool overlay) {
                           XR_KHR_OPENGL_ES_ENABLE_EXTENSION_NAME};
     uint32_t extCount = 2;
     h->overlaySession = overlay;
+    h->inputSig = ~0ULL;
     h->mainVisible = true;
     {
         // Hands only if the runtime offers both extensions.
@@ -615,6 +617,32 @@ static bool hand_aim(Home *h, int hand, XrTime time, XrPosef *aim, bool *pinch, 
 }
 
 // ---- per frame ----------------------------------------------------------
+
+// One line whenever the input picture changes (not every frame), so a
+// capture shows why a controller is or is not drawn. Per hand: the ray's
+// source (C controller pose, H tracked hand, G head gaze, - none), the raw
+// location flags of the aim and grip poses (0xf = position and orientation
+// valid and tracked; 0 = the runtime gives no pose), and whether the select
+// action is bound to a device (act). A controller model needs a valid grip;
+// a laser needs a valid aim. ovl says whether the overlay layer that carries
+// them exists (0: they draw in the room layer instead).
+static void log_input(Home *h, const XrSpaceLocationFlags *aimFlags,
+                      const XrSpaceLocationFlags *gripFlags, const bool *selActive,
+                      const char *source) {
+    unsigned long long sig = 0;
+    for (int hand = 0; hand < HANDS; hand++)
+        sig = sig << 24 | (unsigned long long)(aimFlags[hand] & 0xf) << 16 |
+              (unsigned long long)(gripFlags[hand] & 0xf) << 8 |
+              (unsigned long long)selActive[hand] << 7 | (unsigned char)source[hand];
+    sig = sig << 1 | (h->overlay[0].handle != XR_NULL_HANDLE);
+    if (sig == h->inputSig) return;
+    h->inputSig = sig;
+    LOGI("input: left %c aim 0x%x grip 0x%x act %d | right %c aim 0x%x grip 0x%x act %d | ovl %d",
+         source[HAND_LEFT], (unsigned)aimFlags[HAND_LEFT], (unsigned)gripFlags[HAND_LEFT],
+         (int)selActive[HAND_LEFT], source[HAND_RIGHT], (unsigned)aimFlags[HAND_RIGHT],
+         (unsigned)gripFlags[HAND_RIGHT], (int)selActive[HAND_RIGHT],
+         h->overlay[0].handle != XR_NULL_HANDLE);
+}
 
 // Logs the interaction profile the runtime picked for each hand (empty
 // name: none bound). Called once the session is focused and whenever the
@@ -995,6 +1023,9 @@ static void frame(Home *h, const float *stMatrices) {
     bool aimValid[HANDS] = {false, false};
     XrPosef grip[HANDS];
     bool gripValid[HANDS] = {false, false};
+    XrSpaceLocationFlags aimFlags[HANDS] = {0, 0}, gripFlags[HANDS] = {0, 0};
+    bool selActive[HANDS] = {false, false};
+    char source[HANDS] = {'-', '-'};  // what the hand's ray came from, for log_input
     for (int hand = 0; hand < HANDS; hand++) {
         XrActionStateGetInfo gi = {XR_TYPE_ACTION_STATE_GET_INFO};
         gi.action = h->selectAction;
@@ -1004,17 +1035,23 @@ static void frame(Home *h, const float *stMatrices) {
             b.changedSinceLastSync && b.currentState)
             h->activeHand = hand;  // the hand that last pulled its trigger points
         h->selectDown[hand] = b.isActive && b.currentState;
+        selActive[hand] = b.isActive;
         if (hand == h->activeHand) h->pressed = b.isActive && b.currentState;
 
         XrSpaceLocation loc = {XR_TYPE_SPACE_LOCATION};
-        if (XR_SUCCEEDED(xrLocateSpace(h->aim[hand], h->space, fs.predictedDisplayTime, &loc)) &&
+        XrResult ar = xrLocateSpace(h->aim[hand], h->space, fs.predictedDisplayTime, &loc);
+        if (XR_SUCCEEDED(ar)) aimFlags[hand] = loc.locationFlags;
+        if (XR_SUCCEEDED(ar) &&
             (loc.locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT) &&
             (loc.locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT)) {
             aim[hand] = loc.pose;
             aimValid[hand] = true;
+            source[hand] = 'C';
         }
         XrSpaceLocation gl = {XR_TYPE_SPACE_LOCATION};
-        if (XR_SUCCEEDED(xrLocateSpace(h->grip[hand], h->space, fs.predictedDisplayTime, &gl)) &&
+        XrResult gr = xrLocateSpace(h->grip[hand], h->space, fs.predictedDisplayTime, &gl);
+        if (XR_SUCCEEDED(gr)) gripFlags[hand] = gl.locationFlags;
+        if (XR_SUCCEEDED(gr) &&
             (gl.locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT) &&
             (gl.locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT)) {
             grip[hand] = gl.pose;
@@ -1039,6 +1076,7 @@ static void frame(Home *h, const float *stMatrices) {
             continue;
         }
         aimValid[hand] = true;
+        source[hand] = 'H';
         if (pinch && !h->pinched[hand]) h->activeHand = hand;
         h->pinched[hand] = pinch;
         if (hand == h->activeHand) h->pressed = pinch;
@@ -1066,9 +1104,11 @@ static void frame(Home *h, const float *stMatrices) {
                 aim[h->activeHand].position.z = (gv[0].pose.position.z + gv[1].pose.position.z) * 0.5f;
             }
             aimValid[h->activeHand] = true;
+            source[h->activeHand] = 'G';
             gazing = true;
         }
     }
+    log_input(h, aimFlags, gripFlags, selActive, source);
     XrVector3f hitPoint = {0, 0, 0};
     h->hitPanel = aimValid[h->activeHand]
                       ? ray_panels(h, aim[h->activeHand], &h->u, &h->v, &hitPoint)
