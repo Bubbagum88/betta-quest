@@ -102,6 +102,15 @@ classes as `main`:
   as the Library, so it is smaller in metres. Never part of the Library panel;
 - bar grab handle (`HomeRenderer.addBarHandle`): a 96 x 8 px light pill, its own
   panel 12 mm under the bar at the bar's tilt. Trigger on it moves the bar;
+- app window list (`HomeRenderer.showAppWindows`, `AppWindowList`): tapping a bar tile whose
+  app has open windows opens stock's app menu instead of launching: a 216 dp wide panel on the
+  bar's own plane just above its top edge, height wrapping its rows (one per window: icon, name,
+  Open/Hidden), all corners 20 dp, theme from `Themes.current`. A row restores a hidden window
+  or hides a shown one and closes the list; the bar tile again or Back closes it. From the decomp
+  reading (PR 101): width, wrapping height, row meaning, tap rule. Betta's own choices: 48 dp
+  rows, the fonts, closing after a tap, no close sound yet. Betta Home allows one window per
+  app, so today's list has one row. Tested: `AppWindowRulesTest`; the panel is compiled by CI
+  only, not seen on a headset.
 - Settings, Quick settings, Notifications and Profile: each its own panel in
   front of the main one, opened from the dock (`HomeRenderer.toggleScreen`),
   closed by its control bar or by pressing the same dock button again.

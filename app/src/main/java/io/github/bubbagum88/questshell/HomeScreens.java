@@ -70,7 +70,9 @@ final class HomeScreens {
     PanelContent dock(Context ui) {
         // Main's DockBar, as the systemux flavor shows on VrShell's bar layer: the bar is the
         // whole panel (no padding, no panel background; the bar draws its own rounded fill).
-        PanelContent c = content(ui, Collections.singletonList(new Untitled(new DockBar(true), true)), "");
+        // A bar tile whose app already has windows opens the app's window list (stock's app menu).
+        PanelContent c = content(ui, Collections.singletonList(new Untitled(new DockBar(true), true)), "",
+                app -> renderer.showAppWindows(app.packageName));
         c.view().setPadding(0, 0, 0, 0);
         c.view().setBackgroundColor(android.graphics.Color.TRANSPARENT);
         return c;
@@ -100,7 +102,13 @@ final class HomeScreens {
     }
 
     private PanelContent content(Context ui, List<ShellFeature> features, String link) {
+        return content(ui, features, link, null);
+    }
+
+    private PanelContent content(Context ui, List<ShellFeature> features, String link,
+                                 java.util.function.Predicate<io.github.bubbagum88.questshell.core.AppEntry> interceptor) {
         ShellScreen screen = new ShellScreen(ui, ui, features);
+        if (interceptor != null) screen.setLaunchInterceptor(interceptor);
         screen.setRouter(router);
         screen.setCommandSender(commands -> {
             for (String command : commands) {
