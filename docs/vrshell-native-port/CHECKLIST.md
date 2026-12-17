@@ -11,7 +11,7 @@ panel geometry, input, drag and drop, control bar and bar host (quest1-DECOMP
 file named); **dropped** (Betta does not need it, reason given). Notes are our own
 words; no Meta code.
 
-**383 functions: 131 unread, 188 read, 58 rewritten, 6 dropped.**
+**383 functions: 122 unread, 196 read, 59 rewritten, 6 dropped.**
 
 ## Common/Layer/cpp (4/4)
 
@@ -260,7 +260,7 @@ words; no Meta code.
 | `00210cf4` | `ISDKDragDropController.cpp` | read |  | Interaction-SDK drag controller on background: clears drag state. |
 | `00210d48` | `ISDKDragDropController.cpp` | read |  | Same, second entry point. |
 
-## VrShell/Src/Graphics (12/29)
+## VrShell/Src/Graphics (14/29)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
@@ -280,7 +280,7 @@ words; no Meta code.
 | `00367688` | `Compositor.cpp` | read |  | Planar passthrough mask framebuffer creation (logs before/after). |
 | `003693a8` | `Framebuffer.cpp` | unread |  |  |
 | `00369694` | `Framebuffer.cpp` | unread |  |  |
-| `0036b590` | `LayerGeometryResource.cpp` | unread |  |  |
+| `0036b590` | `LayerGeometryResource.cpp` | rewritten | `wm_rounded_outline, wm_corner_segments` | Panel layer geometry. Cylinder shapes: a 30-segment strip (31 points per edge) around the arc, y -1..1, texture u along the arc (v along it for portrait). Flat panels with a corner radius in pixels: border type 0 all corners, 1 left pair, 2 right pair, 3 top pair, 4 bottom pair; radius 0 = plain quad. Corner = quarter ellipse r/w by r/h, int(r*0.417) segments (at least 1), fan-triangulated. A radius past the type's limit (a 5-entry table in the binary, not read: needs libshell.so) logs and falls back to a quad; Betta uses the overlap limits instead. Its corner helper: corner 0 bottom-left, 1 bottom-right, 2 top-left, 3 top-right; writes the arc centre then n+1 arc points with matching texture coordinates. |
 | `0036a81c` | `LayerImage2.cpp` | unread |  |  |
 | `0036a9b8` | `LayerImage2.cpp` | unread |  |  |
 | `0036a9f4` | `LayerImage2.cpp` | unread |  |  |
@@ -288,7 +288,7 @@ words; no Meta code.
 | `0036aab0` | `LayerImage2.cpp` | unread |  |  |
 | `0036ae60` | `LayerImage2.cpp` | unread |  |  |
 | `0036cbbc` | `LayerSwapChainResource.cpp` | unread |  |  |
-| `003712c0` | `ShellSurfaceRender.cpp` | unread |  |  |
+| `003712c0` | `ShellSurfaceRender.cpp` | read |  | Draws the shell's own surfaces (MicroUI) in GL: binds program, uniforms, textures and buffers per surface, skips state it already set; optional per-surface logging; every 600 frames logs average draw calls and binds per frame. |
 | `003726e0` | `TextureFromBuffer.cpp` | unread |  |  |
 | `00372aa4` | `TransformHelpers.cpp` | unread |  |  |
 | `00372c88` | `TransformHelpers.cpp` | unread |  |  |
@@ -315,13 +315,13 @@ words; no Meta code.
 | `00377f18` | `UIViewCollection.cpp` | unread |  |  |
 | `00377f24` | `UIViewContainer.cpp` | unread |  |  |
 
-## VrShell/Src/Graphics/MicroUI/Views (0/34)
+## VrShell/Src/Graphics/MicroUI/Views (3/34)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
-| `0036da20` | `LayoutTreeNode.cpp` | unread |  |  |
-| `0036e2bc` | `LayoutTreeNode.cpp` | unread |  |  |
-| `0036e898` | `LayoutTreeNode.cpp` | unread |  |  |
+| `0036da20` | `LayoutTreeNode.cpp` | read |  | Layout node build: attaches its background, foreground and veil layer views (logs each one by node name) and lays their quads out over the node's bounds. |
+| `0036e2bc` | `LayoutTreeNode.cpp` | read |  | Makes a node's hit-test quads once local bounds are known: one from the bounds' corners, one centred on the node's position minus its offset with its half size each way. Building before bounds are computed is an error. |
+| `0036e898` | `LayoutTreeNode.cpp` | read |  | Moves a node's quads and child views into world space with the node's transform (one matrix-point transform per corner). Same bounds-before-build rule. |
 | `003723d8` | `Texture.cpp` | unread |  |  |
 | `0037249c` | `Texture.cpp` | unread |  |  |
 | `0037310c` | `UIOnPanelView.cpp` | unread |  |  |
@@ -413,7 +413,7 @@ words; no Meta code.
 | `00209f84` | `TrackedKeyboardDeviceManager.cpp` | unread |  |  |
 | `0020a0f8` | `TrackedKeyboardDeviceManager.cpp` | unread |  |  |
 
-## VrShell/Src/Input/Shaka (9/24)
+## VrShell/Src/Input/Shaka (13/24)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
@@ -437,10 +437,10 @@ words; no Meta code.
 | `001f4c28` | `ShellSceneProvider.cpp` | unread |  |  |
 | `001f4cec` | `ShellSceneProvider.cpp` | unread |  |  |
 | `001f4d44` | `ShellSceneProvider.cpp` | unread |  |  |
-| `001f77ac` | `ShellSceneSystem.cpp` | unread |  |  |
-| `001f8098` | `ShellSceneSystem.cpp` | unread |  |  |
-| `001f83ec` | `ShellSceneSystem.cpp` | unread |  |  |
-| `001f9ed8` | `ShellSceneSystem.cpp` | unread |  |  |
+| `001f77ac` | `ShellSceneSystem.cpp` | read |  | Scene input bridge: when the interaction layer reports a pointer event for a selectable entity, finds that entity's hit-testable view (missing one is an error) and the device it came from, and forwards hover/select state to it. Betta Home routes pointer events to its own panels directly (wm_pick_best). |
+| `001f8098` | `ShellSceneSystem.cpp` | read |  | Same bridge for grabbables: a grab event finds the entity's transform node and grab data and moves the node with the grab. Betta's grab logic is wm_input (grabs). |
+| `001f83ec` | `ShellSceneSystem.cpp` | read |  | Builds and refreshes the scene input entities each frame: for every view that is hit-testable it makes or updates a selectable entity (with its shape and transform), adds grabbable and draggable entities with their context nodes, and removes entities whose views are gone. |
+| `001f9ed8` | `ShellSceneSystem.cpp` | read |  | Small accessor (needs the frame objects); nothing to port. |
 
 ## VrShell/Src/InputVisuals (2/15)
 

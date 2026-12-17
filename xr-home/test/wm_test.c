@@ -586,7 +586,55 @@ static void crop_and_layer_kind(void) {
     NEAR(f.x, 0.1f, 1e-6f); NEAR(f.w, 0.5f, 1e-6f);
 }
 
+
+static void rounded_outline(void) {
+    CHECK(wm_corner_segments(0.f) == 1);
+    CHECK(wm_corner_segments(24.f) == 10);           /* 24 * 0.417 = 10.008 */
+    float xy[512];
+    /* 1000 x 500 panel, 50 px corners: 20 segments, 21 points a corner */
+    int n = wm_rounded_outline(WM_ROUND_ALL, 1000, 500, 50, xy, 256);
+    CHECK(n == 4 * 21);
+    /* first point: left edge, 50 px above the bottom */
+    NEAR(xy[0], -1.f, 1e-5f); NEAR(xy[1], -1.f + 2.f * 50.f / 500.f, 1e-5f);
+    /* end of the first arc: bottom edge, 50 px from the left */
+    NEAR(xy[2 * 20], -1.f + 2.f * 50.f / 1000.f, 1e-5f); NEAR(xy[2 * 20 + 1], -1.f, 1e-5f);
+    /* middle of the bottom-left arc is 50 px from its centre, on the diagonal */
+    {
+        float px = (xy[2 * 10] + 1.f) * 500.f, py = (xy[2 * 10 + 1] + 1.f) * 250.f;
+        NEAR(sqrtf((px - 50.f) * (px - 50.f) + (py - 50.f) * (py - 50.f)), 50.f, 0.05f);
+        NEAR(px, py, 0.05f);
+    }
+    for (int i = 0; i < n * 2; i++) CHECK(xy[i] >= -1.00001f && xy[i] <= 1.00001f);
+    /* counter-clockwise: positive signed area */
+    {
+        float area = 0;
+        for (int i = 0; i < n; i++) {
+            int j = (i + 1) % n;
+            area += xy[2 * i] * xy[2 * j + 1] - xy[2 * j] * xy[2 * i + 1];
+        }
+        CHECK(area > 0.f);
+        CHECK(area * 0.5f < 4.f);                    /* corners cut away */
+    }
+    /* left pair only: the right corners stay square */
+    n = wm_rounded_outline(WM_ROUND_LEFT, 1000, 500, 50, xy, 256);
+    CHECK(n == 2 * 21 + 2);
+    NEAR(xy[2 * 21], 1.f, 1e-6f); NEAR(xy[2 * 21 + 1], -1.f, 1e-6f);     /* BR */
+    NEAR(xy[2 * 22], 1.f, 1e-6f); NEAR(xy[2 * 22 + 1], 1.f, 1e-6f);      /* TR */
+    /* top pair: bottom corners are the first two points */
+    n = wm_rounded_outline(WM_ROUND_TOP, 1000, 500, 50, xy, 256);
+    CHECK(n == 2 + 2 * 21);
+    NEAR(xy[0], -1.f, 1e-6f); NEAR(xy[1], -1.f, 1e-6f);
+    NEAR(xy[2], 1.f, 1e-6f); NEAR(xy[3], -1.f, 1e-6f);
+    /* no radius or one too big: plain quad */
+    CHECK(wm_rounded_outline(WM_ROUND_ALL, 1000, 500, 0, xy, 256) == 4);
+    CHECK(wm_rounded_outline(WM_ROUND_ALL, 1000, 500, 300, xy, 256) == 4);   /* 300 > 250 */
+    CHECK(wm_rounded_outline(WM_ROUND_TOP, 1000, 500, 300, xy, 512) > 4);    /* top pair may */
+    /* not enough room */
+    CHECK(wm_rounded_outline(WM_ROUND_ALL, 1000, 500, 50, xy, 10) == 0);
+}
+
 int main(void) {
+    rounded_outline();
     crop_and_layer_kind();
     handle_hit();
     haptics();

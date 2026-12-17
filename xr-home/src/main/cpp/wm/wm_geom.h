@@ -122,6 +122,37 @@ void wm_uv_clamp_crop(WmCrop crop, float *u, float *v);
  * a panel surface's texture matrix). Other modes leave the rect as is. */
 WmCrop wm_tex_fit(int mode, WmCrop rect, float contentAspect, float rectAspect);
 
+/* ---- Rounded panel outline -------------------------------------------- */
+
+/* Which corners of a flat panel are rounded (VrShell's border radius
+ * types): all four, the left pair, the right pair, the top pair or the
+ * bottom pair. */
+typedef enum {
+    WM_ROUND_ALL = 0,
+    WM_ROUND_LEFT = 1,
+    WM_ROUND_RIGHT = 2,
+    WM_ROUND_TOP = 3,
+    WM_ROUND_BOTTOM = 4,
+} WmRoundCorners;
+
+/* Arc segments per rounded corner for a radius in panel pixels:
+ * max(1, int(radius * 0.417)), as VrShell. */
+int wm_corner_segments(float radiusPx);
+
+/* Outline of a rounded flat panel of wPx x hPx with corner radius
+ * radiusPx, as points (x, y) in the panel's -1..1 square (y up),
+ * counter-clockwise from the bottom-left corner. A rounded corner is a
+ * quarter ellipse of radius 2*radius/w by 2*radius/h (circular on the
+ * panel), wm_corner_segments steps long; a square corner is one point.
+ * Texture coordinates follow as u = (x+1)/2, v = (1-y)/2.
+ * A radius of 0 or less gives the plain quad (4 points). So does a radius
+ * too big for the shape: more than half the side a rounded pair shares
+ * (VrShell logs "invalid border radius" and draws a quad; its own per-type
+ * limit table was not read, these are the limits where corners would
+ * overlap). Returns the point count, or 0 if `max` is too small. */
+int wm_rounded_outline(WmRoundCorners corners, float wPx, float hPx, float radiusPx,
+                       float *xy, int max);
+
 /* ---- Resizing --------------------------------------------------------- */
 
 #define WM_RESIZE_MIN_W   320

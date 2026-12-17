@@ -456,3 +456,50 @@ WmCrop wm_tex_fit(int mode, WmCrop rect, float contentAspect, float rectAspect) 
     }
     return r;
 }
+
+int wm_corner_segments(float radiusPx) {
+    int n = (int)(radiusPx * 0.417f);
+    return n < 1 ? 1 : n;
+}
+
+int wm_rounded_outline(WmRoundCorners corners, float wPx, float hPx, float radiusPx,
+                       float *xy, int max) {
+    /* corners in outline order: bottom-left, bottom-right, top-right, top-left */
+    static const bool rounded[5][4] = {
+        {true, true, true, true},     /* all */
+        {true, false, false, true},   /* left */
+        {false, true, true, false},   /* right */
+        {false, false, true, true},   /* top */
+        {true, true, false, false},   /* bottom */
+    };
+    static const float sx[4] = {0.f, 1.f, 1.f, 0.f}, sy[4] = {0.f, 0.f, 1.f, 1.f};
+    int type = (int)corners;
+    if (type < 0 || type > 4) type = 0;
+    float ru = (wPx > 0.f) ? radiusPx / wPx : 0.f;
+    float rv = (hPx > 0.f) ? radiusPx / hPx : 0.f;
+    float maxU = (type == WM_ROUND_LEFT || type == WM_ROUND_RIGHT) ? 1.f : 0.5f;
+    float maxV = (type == WM_ROUND_TOP || type == WM_ROUND_BOTTOM) ? 1.f : 0.5f;
+    bool round = ru > 0.f && rv > 0.f && ru <= maxU && rv <= maxV;
+    int n = wm_corner_segments(radiusPx);
+    int count = 0;
+    for (int k = 0; k < 4; k++) count += (round && rounded[type][k]) ? n + 1 : 1;
+    if (count > max) return 0;
+    int o = 0;
+    for (int k = 0; k < 4; k++) {
+        if (!(round && rounded[type][k])) {
+            xy[o++] = sx[k] * 2.f - 1.f;
+            xy[o++] = sy[k] * 2.f - 1.f;
+            continue;
+        }
+        /* centre of the arc in 0..1 panel fractions */
+        float cx = sx[k] ? 1.f - ru : ru, cy = sy[k] ? 1.f - rv : rv;
+        float a0 = 3.14159265f + (float)k * 1.57079633f;   /* BL starts at 180 deg */
+        for (int i = 0; i <= n; i++) {
+            float a = a0 + 1.57079633f * (float)i / (float)n;
+            float fx = cx + ru * cosf(a), fy = cy + rv * sinf(a);
+            xy[o++] = fx * 2.f - 1.f;
+            xy[o++] = fy * 2.f - 1.f;
+        }
+    }
+    return count;
+}
