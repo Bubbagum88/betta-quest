@@ -73,6 +73,10 @@ final class DockBar implements ShellFeature {
     private final boolean debugTabAllowed;
     private BarDebugTab debugTab;
     private BarStatusPill statusPill;
+    /** Apps whose tile the bar already showed, so only a new one animates in (spec 60 section 8). */
+    private final Set<String> shownTiles = new HashSet<>();
+    private boolean tilesBuilt;
+    private static final long TILE_ANIM_MS = 300;
     private View profileButton, bellButton;
 
     DockBar() { this(false); }
@@ -386,6 +390,7 @@ final class DockBar implements ShellFeature {
         if (tiles.getChildCount() > afterLibrary) {
             tiles.addView(createSeparator(context, density), afterLibrary);
         }
+        animateNewTiles();
     }
 
     private void sendSystemAction(String actionType, List<Integer> targetPanelIds) {
@@ -404,11 +409,31 @@ final class DockBar implements ShellFeature {
         }
     }
 
+    /** A tile for an app not shown before fades and scales in over 300 ms; the first fill and reloads do not. */
+    private void animateNewTiles() {
+        Set<String> now = new HashSet<>();
+        for (int i = 0; i < tiles.getChildCount(); i++) {
+            View tile = tiles.getChildAt(i);
+            if (!(tile.getTag() instanceof String)) continue;
+            String key = (String) tile.getTag();
+            now.add(key);
+            if (tilesBuilt && !shownTiles.contains(key)) {
+                tile.setAlpha(0f);
+                tile.setScaleX(0f);
+                tile.setScaleY(0f);
+                tile.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(TILE_ANIM_MS).start();
+            }
+        }
+        shownTiles.clear();
+        shownTiles.addAll(now);
+        if (!apps.isEmpty()) tilesBuilt = true;
+    }
+
     private void addTile(AppEntry app) {
         if (app == null) return;
         Context context = tiles.getContext();
         float density = context.getResources().getDisplayMetrics().density;
-        tiles.addView(buildIconTile(context, runningState(app.packageName), iconView -> {
+        View appTile = buildIconTile(context, runningState(app.packageName), iconView -> {
             iconView.setImageDrawable(app.icon);
             iconView.setContentDescription(app.label);
             VrTooltips.attach(iconView, app.label, PanelInput.MAIN_LAYER, "top", cmd -> host.sendCommand(cmd));
@@ -428,7 +453,9 @@ final class DockBar implements ShellFeature {
             VrTooltips.hide(cmd -> host.sendCommand(cmd));
             host.showAppMenu(v, app);
             return true;
-        }));
+        });
+        appTile.setTag(app.packageName);
+        tiles.addView(appTile);
     }
 
     private View systemIconTile(Context context, int iconRes, String label, String link, String serviceClass) {
@@ -442,7 +469,8 @@ final class DockBar implements ShellFeature {
                     context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_btn_text)));
             iconView.setContentDescription(label);
             iconView.setBackgroundResource(io.github.bubbagum88.questshell.core.R.drawable.vr_icon_tile_bg);
-            VrTooltips.attach(iconView, label, PanelInput.MAIN_LAYER, "top", cmd -> host.sendCommand(cmd));
+            // stock shows the Library tile's tooltip at once; status buttons wait 300 ms
+            VrTooltips.attach(iconView, label, PanelInput.MAIN_LAYER, "top", 0, cmd -> host.sendCommand(cmd));
         }, v -> {
             RunningApp current = panelServices.get(fullName);
             if (current == null || current.panelIds.isEmpty()) {
