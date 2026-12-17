@@ -335,8 +335,33 @@ final class Ui {
         String[] labels = new String[options.length + 1];
         labels[0] = selected < 0 ? "(other)" : "-";
         for (int i = 0; i < options.length; i++) labels[i + 1] = options[i].label;
+        Theme theme = Themes.current(context);
         Spinner spinner = new Spinner(context);
-        spinner.setAdapter(new ArrayAdapter<>(context, android.R.layout.simple_spinner_dropdown_item, labels));
+        spinner.setAdapter(new ArrayAdapter<String>(context, android.R.layout.simple_spinner_dropdown_item, labels) {
+            @Override public View getView(int position, View convert, android.view.ViewGroup parent) {
+                return tint(super.getView(position, convert, parent));
+            }
+            @Override public View getDropDownView(int position, View convert, android.view.ViewGroup parent) {
+                return tint(super.getDropDownView(position, convert, parent));
+            }
+            private View tint(View v) {
+                if (v instanceof TextView) {
+                    ((TextView) v).setTextColor(theme.text);
+                    ((TextView) v).setTextSize(TypedValue.COMPLEX_UNIT_SP, ROW_TEXT_SP);
+                }
+                return v;
+            }
+        });
+        // Stock's button look (spec 59): 20 corner pill, white 10 % fill; popup on a 16-corner card.
+        GradientDrawable field = new GradientDrawable();
+        field.setColor(SettingsStyle.FILL_WHITE_10);
+        field.setCornerRadius(dp(context, SettingsStyle.FIELD_CORNER));
+        spinner.setBackground(field);
+        spinner.setPadding(dp(context, 12), 0, dp(context, 12), 0);
+        GradientDrawable popup = new GradientDrawable();
+        popup.setColor(theme.tileBg);
+        popup.setCornerRadius(dp(context, SettingsStyle.CARD_CORNER));
+        spinner.setPopupBackgroundDrawable(popup);
         int shown = selected < 0 ? 0 : selected + 1;
         spinner.setSelection(shown, false);
         spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {

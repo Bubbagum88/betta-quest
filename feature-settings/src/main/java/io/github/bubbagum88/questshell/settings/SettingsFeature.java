@@ -262,6 +262,13 @@ public final class SettingsFeature implements ShellFeature {
         tile.setGravity(Gravity.BOTTOM);
         tile.setPadding(dp(16), dp(12), dp(16), dp(12));
         tile.setBackground(round(theme.tileBg, theme.radiusTile));
+        TextView glyph = label(context, CategoryGlyphs.of(category.id), 18, false);
+        glyph.setGravity(Gravity.CENTER);
+        glyph.setBackground(round(SettingsStyle.FILL_WHITE_10, SettingsStyle.TILE_GLYPH_SIZE / 2));
+        LinearLayout.LayoutParams glyphLp = new LinearLayout.LayoutParams(
+                dp(SettingsStyle.TILE_GLYPH_SIZE), dp(SettingsStyle.TILE_GLYPH_SIZE));
+        glyphLp.bottomMargin = dp(8);
+        tile.addView(glyph, glyphLp);
         tile.addView(label(context, category.title, SettingsStyle.BODY1, true));
         String summary = "storage".equals(category.id) ? freeSpace(context) : category.subtitle();
         if (summary.isEmpty()) summary = "Nothing here yet in this build";
