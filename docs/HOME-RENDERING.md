@@ -102,6 +102,14 @@ classes as `main`:
   as the Library, so it is smaller in metres. Never part of the Library panel;
 - bar grab handle (`HomeRenderer.addBarHandle`): a 96 x 8 px light pill, its own
   panel 12 mm under the bar at the bar's tilt. Trigger on it moves the bar;
+- bar drag (`HomeRenderer.startBarDrag`, spec 60 section 5): the bar's hold timer calls it while the
+  pointer is still pressed. The pressed tile's touch is cancelled on the bar; the app's icon follows
+  the pointer on a passive panel (drawn on top, never hit, so the ray sees through it); for a removable
+  app a drop layer opens on the bar's plane, bar width + 140 dp wide, 286 dp high, centre 218 dp above
+  the bar's, with a "Remove from bar" hint and an icon tint while the pointer is over it. On release
+  (or Back) the `BarDragListener` is told `(onDropArea, v)` on the main thread; the bar applies
+  `BarActions.dropUnpins`. Tested: compiled by CI only, not seen on a headset. Not done: the tile left
+  on the bar is not tinted (that is DockBar's), and no sounds.
 - Settings, Quick settings, Notifications and Profile: each its own panel in
   front of the main one, opened from the dock (`HomeRenderer.toggleScreen`),
   closed by its control bar or by pressing the same dock button again.
