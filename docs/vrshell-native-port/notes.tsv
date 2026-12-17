@@ -152,3 +152,35 @@ address	status	betta	note
 002f247c	read	-	Panel list walk; one hard-coded media player package is treated specially (not carried into Betta).
 00304afc	read	-	Panel list walk (no null entries allowed).
 00304bf4	read	-	Collects panels into a list (no null entries allowed).
+002be100	read	-	Bar placement: start at the config's bar position, tilt about X by the config's bar angle (degrees), then shift by the bar attachment's rect so its horizontal centre and edge sit on that point; the attachment must be flat. All numbers come from the shell config, none are literals.
+002be244	read	-	Tablet placement: same pattern with the config's tablet angle; flat attachment only.
+002be39c	read	-	Toast placement relative to the bar origin; flat attachment only.
+002be46c	read	-	Assistant placement relative to the bar origin; flat attachment only.
+002be540	read	-	Caption placement: with no host, a default pose 0.18 m below and 1.25 m in front (0, -0.18, -1.25); with a host, placed from the host's flat attachment.
+002be664	read	-	Education placement: centred on the attachment (x shift of -width/2); flat only.
+002be788	read	-	Drag handle placement: same pattern as the bar (config angle, rect centre); flat only.
+002b6e68	read	-	Task bar start: does nothing when the shell config disables the task bar.
+002b7124	read	-	Creates the task bar panel app (passes 0.2, likely a fade time in seconds; not pinned).
+002b74bc	read	-	Task bar frame: ensures its panel app exists, sends bar visibility and notification-toast requests to it, logs delivery counts.
+002b7c74	read	-	Stops the task bar when the current user goes to the background (user switch).
+002b7da4	read	-	Bar visibility change: showtaskbar/hidetaskbar with the appear1/disappear1 sounds.
+00339ad4	read	-	Auto-launches widget components at start.
+00339d1c	read	-	One widget host per component; a second request for the same component is skipped.
+00339f18	read	-	Destroys a widget by id.
+00339fcc	read	-	Widget intent: uri, launch_at_start, close, force_refresh, refresh_interval_secs.
+0033a220	read	-	Closes a widget by component.
+0033a388	read	-	Force-refreshes a widget by component.
+0033b60c	read	-	Widget host teardown.
+0033b740	dropped	-	Widget view-time logging (package, position, duration) for telemetry. Betta sends no telemetry.
+001f0f88	read	-	Quick actions menu layout: requires the assistant, bug report, mic mute, home, passthrough, reorient and video capture buttons and wires each.
+001f1cdc	read	-	Quick actions: mic mute toggle (select1 sound).
+001f1f10	read	-	Quick actions: video capture start/end (select1 sound).
+001f21bc	read	-	Quick actions: passthrough on demand (select1 sound).
+001f23e4	read	-	Quick actions: home button (select1 sound).
+001f2590	read	-	Quick actions: assistant (select1 sound).
+001f2728	read	-	Quick actions: reorient/recenter (select1 sound).
+001f2a9c	read	-	Quick actions: bug report (select1 sound). Betta: no Meta bug reporter.
+001f2d14	read	-	Quick actions hover enter: hover1 sound, highlights the node.
+001f2ef0	read	-	Quick actions hover exit: clears the highlight.
+001f3068	read	-	Quick actions fast tap: home only (select1 sound).
+001f3474	read	-	Quick actions tooltip: attached under a given node (asserts one is given).

@@ -11,7 +11,7 @@ panel geometry, input, drag and drop, control bar and bar host (quest1-DECOMP
 file named); **dropped** (Betta does not need it, reason given). Notes are our own
 words; no Meta code.
 
-**383 functions: 230 unread, 95 read, 53 rewritten, 5 dropped.**
+**383 functions: 198 unread, 126 read, 53 rewritten, 6 dropped.**
 
 ## Common/Layer/cpp (4/4)
 
@@ -89,7 +89,7 @@ words; no Meta code.
 | `0033c9b4` | `AnimatableBase.cpp` | unread |  |  |
 | `0033d728` | `AnimationController.cpp` | unread |  |  |
 
-## VrShell/Src/AppModel (22/33)
+## VrShell/Src/AppModel (30/33)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
@@ -112,19 +112,19 @@ words; no Meta code.
 | `00338838` | `PanelRenderLayer.cpp` | read |  | Layer radius for the pixel density: asserts the model's radius is set (-1 = unset). |
 | `00338c7c` | `PanelRenderLayer.cpp` | unread |  |  |
 | `003396d4` | `PanelRenderLayer.cpp` | read |  | layerOrigin JSON: virtualObject with an anchorName naming a known anchor; unknown names logged. |
-| `00339ad4` | `SystemWidgets.cpp` | unread |  |  |
-| `00339d1c` | `SystemWidgets.cpp` | unread |  |  |
-| `00339f18` | `SystemWidgets.cpp` | unread |  |  |
-| `00339fcc` | `SystemWidgets.cpp` | unread |  |  |
-| `0033a220` | `SystemWidgets.cpp` | unread |  |  |
-| `0033a388` | `SystemWidgets.cpp` | unread |  |  |
+| `00339ad4` | `SystemWidgets.cpp` | read |  | Auto-launches widget components at start. |
+| `00339d1c` | `SystemWidgets.cpp` | read |  | One widget host per component; a second request for the same component is skipped. |
+| `00339f18` | `SystemWidgets.cpp` | read |  | Destroys a widget by id. |
+| `00339fcc` | `SystemWidgets.cpp` | read |  | Widget intent: uri, launch_at_start, close, force_refresh, refresh_interval_secs. |
+| `0033a220` | `SystemWidgets.cpp` | read |  | Closes a widget by component. |
+| `0033a388` | `SystemWidgets.cpp` | read |  | Force-refreshes a widget by component. |
 | `0033a9e0` | `TheaterScreenMode.cpp` | read |  | Old theaterScreen command: reads "theaterscreen action" and "media type" words, needs a layer name when the media type is 1, checks the layer exists, logs and applies. Word table values not resolved (built at start-up; binary not in this container). |
 | `0033abac` | `TheaterScreenMode.cpp` | read |  | theaterScreen JSON form: keys action, mediaType (both required), layerName (required when mediaType is 1, must name an existing layer), hideOcclusion (optional bool). Same apply call as the old form. |
 | `0030ddfc` | `TransitioningFactor.cpp` | read | `xr-home/src/main/cpp/wm/wm_geom.c wm_fade_step` | TransitioningFactor (map variant): same step rule per key. |
 | `00325ab2` | `TransitioningFactor.cpp` | read | `xr-home/src/main/cpp/wm/wm_geom.c wm_fade_step` | TransitioningFactor: same step rule. |
 | `0033b244` | `TransitioningFactor.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_geom.c wm_fade_step` | TransitioningFactor step: linear by dt/duration, dt clamped 10..33.3 ms, value clamped 0..1, duration <= 0 snaps. |
-| `0033b60c` | `WidgetHost.cpp` | unread |  |  |
-| `0033b740` | `WidgetHost.cpp` | unread |  |  |
+| `0033b60c` | `WidgetHost.cpp` | read |  | Widget host teardown. |
+| `0033b740` | `WidgetHost.cpp` | dropped |  | Widget view-time logging (package, position, duration) for telemetry. Betta sends no telemetry. |
 | `0033c728` | `WidgetPositioningParams.cpp` | read |  | Widget position names: 0 top, 1 bottom, 2 left, 3 right. |
 
 ## VrShell/Src/AppShared (0/1)
@@ -354,7 +354,7 @@ words; no Meta code.
 | `003775a8` | `UIViewBase.cpp` | unread |  |  |
 | `003775f8` | `UIViewBase.cpp` | unread |  |  |
 
-## VrShell/Src/Input (10/54)
+## VrShell/Src/Input (22/54)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
@@ -394,18 +394,18 @@ words; no Meta code.
 | `001eb460` | `PassthroughHandPresence.cpp` | unread |  |  |
 | `001eb808` | `PassthroughHandPresence.cpp` | read |  | Passthrough hand overlay for the tracked keyboard: paused after 5 s with no keyboard in view, resumed when one returns. Tracked keyboards are not supported on Quest 1; not ported. |
 | `001ed488` | `QuickActionsMenu.cpp` | read |  | Quick actions (wrist) menu frame: 8-state machine showing/hiding its three parts; "home only (fast tap)" state fades a part out by 1/30 per frame. Betta has no wrist menu yet. |
-| `001f0f88` | `QuickActionsMenuLayoutV2.cpp` | unread |  |  |
-| `001f1cdc` | `QuickActionsMenuLayoutV2.cpp` | unread |  |  |
-| `001f1f10` | `QuickActionsMenuLayoutV2.cpp` | unread |  |  |
-| `001f21bc` | `QuickActionsMenuLayoutV2.cpp` | unread |  |  |
-| `001f23e4` | `QuickActionsMenuLayoutV2.cpp` | unread |  |  |
-| `001f2590` | `QuickActionsMenuLayoutV2.cpp` | unread |  |  |
-| `001f2728` | `QuickActionsMenuLayoutV2.cpp` | unread |  |  |
-| `001f2a9c` | `QuickActionsMenuLayoutV2.cpp` | unread |  |  |
-| `001f2d14` | `QuickActionsMenuLayoutV2.cpp` | unread |  |  |
-| `001f2ef0` | `QuickActionsMenuLayoutV2.cpp` | unread |  |  |
-| `001f3068` | `QuickActionsMenuLayoutV2.cpp` | unread |  |  |
-| `001f3474` | `QuickActionsMenuTooltip.cpp` | unread |  |  |
+| `001f0f88` | `QuickActionsMenuLayoutV2.cpp` | read |  | Quick actions menu layout: requires the assistant, bug report, mic mute, home, passthrough, reorient and video capture buttons and wires each. |
+| `001f1cdc` | `QuickActionsMenuLayoutV2.cpp` | read |  | Quick actions: mic mute toggle (select1 sound). |
+| `001f1f10` | `QuickActionsMenuLayoutV2.cpp` | read |  | Quick actions: video capture start/end (select1 sound). |
+| `001f21bc` | `QuickActionsMenuLayoutV2.cpp` | read |  | Quick actions: passthrough on demand (select1 sound). |
+| `001f23e4` | `QuickActionsMenuLayoutV2.cpp` | read |  | Quick actions: home button (select1 sound). |
+| `001f2590` | `QuickActionsMenuLayoutV2.cpp` | read |  | Quick actions: assistant (select1 sound). |
+| `001f2728` | `QuickActionsMenuLayoutV2.cpp` | read |  | Quick actions: reorient/recenter (select1 sound). |
+| `001f2a9c` | `QuickActionsMenuLayoutV2.cpp` | read |  | Quick actions: bug report (select1 sound). Betta: no Meta bug reporter. |
+| `001f2d14` | `QuickActionsMenuLayoutV2.cpp` | read |  | Quick actions hover enter: hover1 sound, highlights the node. |
+| `001f2ef0` | `QuickActionsMenuLayoutV2.cpp` | read |  | Quick actions hover exit: clears the highlight. |
+| `001f3068` | `QuickActionsMenuLayoutV2.cpp` | read |  | Quick actions fast tap: home only (select1 sound). |
+| `001f3474` | `QuickActionsMenuTooltip.cpp` | read |  | Quick actions tooltip: attached under a given node (asserts one is given). |
 | `002000b0` | `SystemIcons.cpp` | unread |  |  |
 | `00201500` | `TrackedController.cpp` | unread |  |  |
 | `00204210` | `TrackedController.cpp` | unread |  |  |
@@ -489,19 +489,19 @@ words; no Meta code.
 | `003cd0b8` | `TransformNode.cpp` | unread |  |  |
 | `003cd134` | `TransformNode.cpp` | unread |  |  |
 
-## VrShell/Src/SystemUX (0/12)
+## VrShell/Src/SystemUX (12/12)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
-| `002b6e68` | `SystemTaskBar.cpp` | unread |  |  |
-| `002b7124` | `SystemTaskBar.cpp` | unread |  |  |
-| `002b74bc` | `SystemTaskBar.cpp` | unread |  |  |
-| `002b7c74` | `SystemTaskBar.cpp` | unread |  |  |
-| `002b7da4` | `SystemTaskBar.cpp` | unread |  |  |
-| `002be100` | `TaskBarSpacePanelController.cpp` | unread |  |  |
-| `002be244` | `TaskBarSpacePanelController.cpp` | unread |  |  |
-| `002be39c` | `TaskBarSpacePanelController.cpp` | unread |  |  |
-| `002be46c` | `TaskBarSpacePanelController.cpp` | unread |  |  |
-| `002be540` | `TaskBarSpacePanelController.cpp` | unread |  |  |
-| `002be664` | `TaskBarSpacePanelController.cpp` | unread |  |  |
-| `002be788` | `TaskBarSpacePanelController.cpp` | unread |  |  |
+| `002b6e68` | `SystemTaskBar.cpp` | read |  | Task bar start: does nothing when the shell config disables the task bar. |
+| `002b7124` | `SystemTaskBar.cpp` | read |  | Creates the task bar panel app (passes 0.2, likely a fade time in seconds; not pinned). |
+| `002b74bc` | `SystemTaskBar.cpp` | read |  | Task bar frame: ensures its panel app exists, sends bar visibility and notification-toast requests to it, logs delivery counts. |
+| `002b7c74` | `SystemTaskBar.cpp` | read |  | Stops the task bar when the current user goes to the background (user switch). |
+| `002b7da4` | `SystemTaskBar.cpp` | read |  | Bar visibility change: showtaskbar/hidetaskbar with the appear1/disappear1 sounds. |
+| `002be100` | `TaskBarSpacePanelController.cpp` | read |  | Bar placement: start at the config's bar position, tilt about X by the config's bar angle (degrees), then shift by the bar attachment's rect so its horizontal centre and edge sit on that point; the attachment must be flat. All numbers come from the shell config, none are literals. |
+| `002be244` | `TaskBarSpacePanelController.cpp` | read |  | Tablet placement: same pattern with the config's tablet angle; flat attachment only. |
+| `002be39c` | `TaskBarSpacePanelController.cpp` | read |  | Toast placement relative to the bar origin; flat attachment only. |
+| `002be46c` | `TaskBarSpacePanelController.cpp` | read |  | Assistant placement relative to the bar origin; flat attachment only. |
+| `002be540` | `TaskBarSpacePanelController.cpp` | read |  | Caption placement: with no host, a default pose 0.18 m below and 1.25 m in front (0, -0.18, -1.25); with a host, placed from the host's flat attachment. |
+| `002be664` | `TaskBarSpacePanelController.cpp` | read |  | Education placement: centred on the attachment (x shift of -width/2); flat only. |
+| `002be788` | `TaskBarSpacePanelController.cpp` | read |  | Drag handle placement: same pattern as the bar (config angle, rect centre); flat only. |
