@@ -7,6 +7,7 @@ import android.view.View;
 import io.github.bubbagum88.betta.home.HomeRenderer;
 import io.github.bubbagum88.betta.home.PanelContent;
 import io.github.bubbagum88.questshell.contextmenu.ContextMenuFeature;
+import io.github.bubbagum88.questshell.core.GuardianRequest;
 import io.github.bubbagum88.questshell.core.Route;
 import io.github.bubbagum88.questshell.core.ShellDestination;
 import io.github.bubbagum88.questshell.core.ShellDispatcher;
@@ -259,6 +260,17 @@ final class HomeScreens {
         }, "betta-boundary").start();
     }
 
+    /** Lineage: send a Playspace line (clear-history) and redraw from Monado's status. Off the main thread. */
+    private void clearBoundary(String line) {
+        Context app = ui.getApplicationContext();
+        new Thread(() -> {
+            io.github.bubbagum88.questshell.core.Helper.request(app, "playspace " + line);
+            String status = io.github.bubbagum88.questshell.core.Helper.request(app, "get playspace");
+            if (status == null || !status.startsWith("ok ")) return;
+            drawBoundary(io.github.bubbagum88.questshell.core.Playspace.parse(status.substring(3).replace('|', '\n')));
+        }, "betta-boundary-clear").start();
+    }
+
     private boolean installed(String pkg) {
         try {
             ui.getPackageManager().getPackageInfo(pkg, 0);
@@ -299,6 +311,16 @@ final class HomeScreens {
             // Lineage there is none, so Home opens Betta's play-area setup
             // (Monado keeps the floor and boundary, docs/PLAYSPACE-LINEAGE.md).
             if (route.kind() == Route.Kind.GUARDIAN && !installed(META_GUARDIAN)) {
+                // Only words that start a setup Betta can do open the panel
+                // (GuardianRequest); update_state and the stationary/scene
+                // words used to open it too.
+                GuardianRequest.Action a = GuardianRequest.of(route);
+                if (!GuardianRequest.lineageNow(a) || !GuardianRequest.startsSetup(a)) {
+                    String line = GuardianRequest.playspaceLine(a);
+                    if (line != null) clearBoundary(line);
+                    else android.util.Log.i("BettaHome", "guardian route ignored on Lineage: " + route.raw());
+                    return;
+                }
                 renderer.toggleScreen("guardian", "Play area", GUARDIAN_W, GUARDIAN_H,
                         (panelUi, act) -> screen(panelUi, new GuardianSetupFeature(renderer::stageGrip, HomeScreens.this::drawBoundary), route.raw()));
                 return;

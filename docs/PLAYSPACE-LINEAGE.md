@@ -81,3 +81,18 @@ cd E:\Projects\quest1-root-project\tools\platform-tools
 .\adb -s 1PASH9A44Q9415 shell "su -c 'am broadcast -a com.oculus.vrshell.intent.action.LAUNCH -n io.github.bubbagum88.betta/io.github.bubbagum88.questshell.ShellLaunchReceiver -d systemux://guardian/setup'"
 .\adb -s 1PASH9A44Q9415 shell "cat /dev/q1track/playspace"
 ```
+
+## Guardian route words (GuardianRequest)
+
+`core/GuardianRequest` maps each `systemux://guardian/<word>` to what it
+starts, from the libshell.so read (quest1-DECOMP
+`research/meta-os/guardian-rewrite/` s7 row 99, s6 row 4; spec 45 section 4).
+On Lineage, Home now opens the Play area panel only for words that start a
+setup Betta can do (`setup`, `roomscale-setup`, `switch-roomscale`,
+`guardian-adjust-floor`). `guardian-clear-history` sends `boundary_clear` to
+Monado and redraws. Everything else (`update_state`, `stationary-setup`,
+`adjust-setup`, `passthrough-on-demand`, the scene words) is logged under
+`BettaHome` and ignored; before, any of them opened the panel.
+
+Headset check (not done): `su -c am start -a android.intent.action.VIEW -d systemux://guardian/update_state`
+should not open the panel; `adb logcat -s BettaHome` shows "guardian route ignored".
