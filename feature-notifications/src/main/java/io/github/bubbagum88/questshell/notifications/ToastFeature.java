@@ -161,7 +161,11 @@ public final class ToastFeature implements ShellFeature {
             card.addView(buttons);
         }
 
-        card.setOnClickListener(v -> NotificationHub.open(note));
+        card.setOnClickListener(v -> {
+            // Stock: clicking a toast marks its notification clicked.
+            NotificationHub.seen().set(note.key, SeenStates.State.CLICKED);
+            NotificationHub.open(note);
+        });
         card.setOnHoverListener((v, e) -> {
             if (e.getAction() == MotionEvent.ACTION_HOVER_ENTER) NotificationHub.hoverEnter(note);
             else if (e.getAction() == MotionEvent.ACTION_HOVER_EXIT) NotificationHub.hoverExit(note);
