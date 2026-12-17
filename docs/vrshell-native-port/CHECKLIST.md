@@ -11,7 +11,7 @@ panel geometry, input, drag and drop, control bar and bar host (quest1-DECOMP
 file named); **dropped** (Betta does not need it, reason given). Notes are our own
 words; no Meta code.
 
-**383 functions: 155 unread, 167 read, 55 rewritten, 6 dropped.**
+**383 functions: 152 unread, 170 read, 55 rewritten, 6 dropped.**
 
 ## Common/Layer/cpp (4/4)
 
@@ -413,11 +413,11 @@ words; no Meta code.
 | `00209f84` | `TrackedKeyboardDeviceManager.cpp` | unread |  |  |
 | `0020a0f8` | `TrackedKeyboardDeviceManager.cpp` | unread |  |  |
 
-## VrShell/Src/Input/Shaka (6/24)
+## VrShell/Src/Input/Shaka (9/24)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
-| `001c2600` | `AndroidDriver.cpp` | unread |  |  |
+| `001c2600` | `AndroidDriver.cpp` | read |  | Android input driver frame: maps Android keyboard/mouse/gamepad events onto input devices; a mouse or keyboard device counts as active for 30 s after its last state change; the tracked keyboard has exactly one pose. |
 | `001c3d2c` | `AndroidDriver.cpp` | unread |  |  |
 | `001c43cc` | `AndroidDriver.cpp` | unread |  |  |
 | `001ffef0` | `ClickGrabHitTestableAdapter.cpp` | read | `xr-home/src/main/cpp/wm/wm_input.h WM_SURF_CLICK_GRAB` | Click-grab adapter needs a draggable context (the thing that moves). |
@@ -429,8 +429,8 @@ words; no Meta code.
 | `001e5648` | `LegacyInteractionRouter.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_devices.c wm_route_use_secondary` | Legacy pointer routing: finds the one primary and one secondary interaction (asserts if two); the secondary drives the legacy pointer only when the primary holds neither select button and the secondary holds one. Field meaning of the second select bit inferred (non-targeted select). |
 | `001e5988` | `LegacyInteractionRouter.cpp` | read |  | Converts an interaction's buttons to the legacy button mask (down/pressed/released words; bits per button index, left hand shifted). Mask already documented in specs 17/39; also builds the pointer matrix from the device pose. |
 | `001ea4f8` | `OculusBodyDriver.cpp` | unread |  |  |
-| `001c2600` | `ShakaButtonMaps.h` | unread |  |  |
-| `001c9dd4` | `ShakaButtonMaps.h` | unread |  |  |
+| `001c2600` | `ShakaButtonMaps.h` | read |  | Android input driver frame: maps Android keyboard/mouse/gamepad events onto input devices; a mouse or keyboard device counts as active for 30 s after its last state change; the tracked keyboard has exactly one pose. |
+| `001c9dd4` | `ShakaButtonMaps.h` | read |  | Builds the Gamepad and Mouse button maps (enum checked); includes two hold-time entries of 0.4 s (double 0.4), matching the 0.4 s held-button rule. |
 | `001f3fe4` | `ShellSceneProvider.cpp` | unread |  |  |
 | `001f40a0` | `ShellSceneProvider.cpp` | unread |  |  |
 | `001f4b28` | `ShellSceneProvider.cpp` | unread |  |  |

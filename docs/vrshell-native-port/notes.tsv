@@ -227,3 +227,5 @@ address	status	betta	note
 0020cb78	read	-	Drag start/stop: a drag must not already be running (draggable and its node unset); plays the grab and drop sounds (drag_drop_audio_grab / drag_drop_audio_drop); finds the drop target under the pointer.
 0020fce0	read	-	Hand-tracking drag events: the first event of a drag must be a grab start (others ignored); same grab/drop sounds.
 00319148	read	-	Corner resize handles: begin a drag on the named handle layer (asserts it exists).
+001c2600	read	-	Android input driver frame: maps Android keyboard/mouse/gamepad events onto input devices; a mouse or keyboard device counts as active for 30 s after its last state change; the tracked keyboard has exactly one pose.
+001c9dd4	read	-	Builds the Gamepad and Mouse button maps (enum checked); includes two hold-time entries of 0.4 s (double 0.4), matching the 0.4 s held-button rule.
