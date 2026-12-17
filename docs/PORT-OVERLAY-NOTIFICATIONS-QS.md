@@ -117,11 +117,21 @@ lengths; 3 tests), `ToastQueue` (two slots, three lines; 8 tests),
 | `notifications` (view, toast config, seen state, data set) | 24 (2,518) | later |
 | `vrshell/notifications/INotificationProviderV2` | 1 (220) | read, dropped (see below) |
 
-## Pause / destination panel — later
+## Pause panel
 
-`panelapp/destinationui`: 99 files, 18,549 lines. Pause and prelaunch views
-are in scope; Horizon Home worlds, travel, rosters, facepiles and GraphQL are
-account-bound and will be dropped.
+Source: SystemUX `panelapp/destinationui/pause` (view 931 lines, view model
+532) and the `pause_view` / `contexual_buttons` layouts. Rewritten in
+`feature-destination` (`destination_view.xml`, `PauseButtons`).
+
+| Stock class | Status | Betta |
+| --- | --- | --- |
+| `pause_view` layout | read, rewritten | Left half, 32 margins, from the bottom: two 172-wide 40-tall pill buttons 12 apart (Resume = primary accent, Quit = secondary), 24 above them the contextual row, 24 above that the title (36 sp bold) and its 2-line limit. Right half = stock's roster column, left empty (account-bound) |
+| `PauseDestinationView` resume / quit | read, already matched | Stock sends `systemux pauseStateResult resume/quit` then closes; v50 VrShell refuses that word from Betta (spec 46 sec 5.4), so Betta closes the panel to resume and force-stops the app as root to quit (unchanged) |
+| `PauseDestinationViewModel` title | read, rewritten | The paused app's label; Betta's own wording when unknown |
+| `ContextualButtonsView` (pause: screenshot, record, cast, report) | read, changed | Betta's captures live in its sharing panel, so the row holds stock's 82x68 rectangular Sharing button (corner 16, card on media 344854, 24 glyph + label 4 apart) that opens it. Report is Meta-only |
+| Trial time left, background art, roster, invite, party travel dialogs | dropped | Store and account-bound |
+| `prelaunch` view (`PrelaunchDestinationView`, view model) | read, rewritten | Same column; a 40 back button 32 from top and start opens the Library; no contextual row; one "Open" button in the secondary slot that sends `systemux resumeDeferredLaunch` then closes the panel (stock sends both; Betta sent only the first). Betta's old Cancel button is gone (stock has none for a ready app) |
+| Prelaunch install / purchase / join / invite states, download progress, facepile | dropped | Store and account-bound |
 
 ## Profile panel — later
 
