@@ -503,3 +503,14 @@ int wm_rounded_outline(WmRoundCorners corners, float wPx, float hPx, float radiu
     }
     return count;
 }
+
+int wm_curved_quad_strips(float lengthPx, float radiusPx, int cornerSegs, bool roundedStart,
+                          bool roundedEnd, bool *invalid) {
+    float middle = lengthPx - (roundedStart ? radiusPx : 0.f) - (roundedEnd ? radiusPx : 0.f);
+    if (invalid) *invalid = middle < -0.0001f;
+    int n = (int)(middle / 13.f) - 1;
+    if (n < 0) n = 0;
+    if (roundedStart) n += cornerSegs;
+    if (roundedEnd) n += cornerSegs;
+    return n;
+}

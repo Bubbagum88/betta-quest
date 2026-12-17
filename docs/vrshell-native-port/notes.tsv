@@ -259,3 +259,30 @@ address	status	betta	note
 0036e898	read	-	Moves a node's quads and child views into world space with the node's transform (one matrix-point transform per corner). Same bounds-before-build rule.
 0036b590	rewritten	wm_rounded_outline, wm_corner_segments	Panel layer geometry. Cylinder shapes: a 30-segment strip (31 points per edge) around the arc, y -1..1, texture u along the arc (v along it for portrait). Flat panels with a corner radius in pixels: border type 0 all corners, 1 left pair, 2 right pair, 3 top pair, 4 bottom pair; radius 0 = plain quad. Corner = quarter ellipse r/w by r/h, int(r*0.417) segments (at least 1), fan-triangulated. A radius past the type's limit (a 5-entry table in the binary, not read: needs libshell.so) logs and falls back to a quad; Betta uses the overlap limits instead. Its corner helper: corner 0 bottom-left, 1 bottom-right, 2 top-left, 3 top-right; writes the arc centre then n+1 arc points with matching texture coordinates.
 003712c0	read	-	Draws the shell's own surfaces (MicroUI) in GL: binds program, uniforms, textures and buffers per surface, skips state it already set; optional per-surface logging; every 600 frames logs average draw calls and binds per frame.
+00374af0	read	-	Surface pool reset at frame start: clears triangles and the surfaces in use (debug log).
+00374d40	read	-	Records which surface a MicroUI view draws into and its vertex/triangle ranges for the pass (debug log of each range).
+00374f34	read	-	Recomputes the vertex and triangle counts of every surface in use.
+00374fa0	read	-	Sets one surface's vertex and triangle counts (debug log).
+003750e0	read	-	Key lookup for the untextured surface of the current program.
+003751a0	read	-	Gets an untextured surface, reusing a pooled one or making a new one (debug log says which).
+00375370	read	-	Key lookup for a one-texture surface of the current program and texture.
+00375430	read	-	Gets a one-texture surface, pooled or new, same rule.
+00375630	read	-	Key lookup for the debug-draw surface.
+003756c8	read	-	Gets the debug-draw surface, pooled or new.
+003758b0	read	-	Per-frame render of the pooled surfaces: before/after hooks; rebuilds geometry when vertex or triangle counts changed, else only updates attributes or positions that changed. Batching detail of the shell's GL UI; Betta Home draws its own panels.
+00373734	read	-	Sets which corners of an on-panel UI quad are rounded (a 4-bit mask) and its radius; rejects bad parameters; marks the quad for rebuild.
+003738b8	rewritten	wm_curved_quad_strips	Vertex count of a UI quad on a cylinder panel: its length along the curve in panel pixels, less the corner radius at each rounded end, gives one strip per 13 px less one (at least 0); each rounded end adds its corner segments; 2*strips+4 vertices. Corners that need more length than the quad has are logged (shape, corners, radius) and drawn anyway. Flat panels use the plain quad.
+00373b08	read	-	Shape check for on-panel quads: only the panel shapes it can bend onto; logs an unsupported one.
+00373c54	read	-	Builds the bent quad's vertices: rounded corners as quarter arcs (90 degrees over the corner segments), the middle in 13 px steps, each point placed on the cylinder. Betta draws its panel content into the panel texture, so it does not bend 3D quads (wm_curved_quad_strips keeps the count rule).
+0031e168	read	-	Loading view layout once its icon is in: flat and landscape cylinder panels only (other shapes are an error). On a cylinder the icon's texture width is half the panel's pixel width over its scaled size and it is centred (offset 0.5 - width/2); on a flat panel it is placed by half its scaled size.
+0031e384	read	-	Loading view resize: recomputes the icon's share of the panel the same way for each part (flat or landscape cylinder only).
+0031e4f4	read	-	Creates the loading view (named loading_view) on the panel with the shape's geometry; same shape rule.
+0031f3a0	read	-	Takes the loaded icon (only one response expected), builds the icon quad and lays it out.
+001e6f60	read	-	Interaction SDK scene sync: for each hit-testable view keeps an interactable with its surface patch (one per view; a mismatch is an error) and passes tooltip views through.
+001e769c	read	-	Interactor event state: hover/unhover and select/unselect must alternate (a repeat is an error), then forwards the event to the view.
+001f3fe4	read	-	Scene target bookkeeping: dumps the target list (id, transform node, layer name) and warns when the generation counter runs away (possible leaked targets); hit tests need the cached frame objects.
+001f40a0	read	-	Rebuilds the hit-test targets for the frame from the scene's layers and views.
+001f4b28	read	-	Target id check: index in range and generation matches the current one.
+001f4c28	read	-	Unpins a target (it must be pinned).
+001f4cec	read	-	Caches the frame objects once per frame (twice is an error).
+001f4d44	read	-	Looks up a target by id with the same generation and range checks.

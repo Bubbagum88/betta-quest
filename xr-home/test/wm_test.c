@@ -631,6 +631,16 @@ static void rounded_outline(void) {
     CHECK(wm_rounded_outline(WM_ROUND_TOP, 1000, 500, 300, xy, 512) > 4);    /* top pair may */
     /* not enough room */
     CHECK(wm_rounded_outline(WM_ROUND_ALL, 1000, 500, 50, xy, 10) == 0);
+
+    /* curved quad strips: 300 px, square ends -> 300/13 = 23, less one */
+    bool bad;
+    CHECK(wm_curved_quad_strips(300, 20, 4, false, false, &bad) == 22 && !bad);
+    /* rounded both ends: middle 260 -> 19, plus 4 + 4 */
+    CHECK(wm_curved_quad_strips(300, 20, 4, true, true, &bad) == 27 && !bad);
+    /* tiny quad: middle strips never negative */
+    CHECK(wm_curved_quad_strips(10, 0, 4, false, false, &bad) == 0 && !bad);
+    /* corners longer than the quad: flagged, still drawn with corner strips */
+    CHECK(wm_curved_quad_strips(30, 20, 4, true, true, &bad) == 8 && bad);
 }
 
 int main(void) {

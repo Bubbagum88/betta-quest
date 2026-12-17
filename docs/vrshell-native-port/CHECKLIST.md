@@ -11,7 +11,7 @@ panel geometry, input, drag and drop, control bar and bar host (quest1-DECOMP
 file named); **dropped** (Betta does not need it, reason given). Notes are our own
 words; no Meta code.
 
-**383 functions: 122 unread, 196 read, 59 rewritten, 6 dropped.**
+**383 functions: 95 unread, 222 read, 60 rewritten, 6 dropped.**
 
 ## Common/Layer/cpp (4/4)
 
@@ -133,7 +133,7 @@ words; no Meta code.
 | --- | --- | --- | --- | --- |
 | `002136a8` | `ShellFrameHelpers.cpp` | read |  | Debug: dumps the scene graph to /sdcard/scenegraph-dump-<time>.json and logs the adb command. Betta: debug-only, not ported. |
 
-## VrShell/Src/ComponentUI (7/13)
+## VrShell/Src/ComponentUI (11/13)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
@@ -144,10 +144,10 @@ words; no Meta code.
 | `0031c11c` | `HandleUI.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_geom.c wm_hit_handle` | Handle hit test: flat handles are hit only from the front (segment from +Z to -Z), unlike panels (either way); cylinder handles need the start inside and end outside the unit circle; u, v must land in 0..1. A cylinder handle's u is scaled to its share of the host's arc (not ported; Betta's handles are flat). |
 | `0031d040` | `HighlightView.cpp` | unread |  |  |
 | `0031dc20` | `LoadingView.cpp` | read |  | Loading view layout (units = metres per dp at the host): shifted 42 dp down when its option is on; uses 12 dp and 18 dp offsets for the icon and text; flat and landscape cylinder only. Exact roles of 12/18 not pinned. |
-| `0031e168` | `LoadingView.cpp` | unread |  |  |
-| `0031e384` | `LoadingView.cpp` | unread |  |  |
-| `0031e4f4` | `LoadingView.cpp` | unread |  |  |
-| `0031f3a0` | `LoadingView.cpp` | unread |  |  |
+| `0031e168` | `LoadingView.cpp` | read |  | Loading view layout once its icon is in: flat and landscape cylinder panels only (other shapes are an error). On a cylinder the icon's texture width is half the panel's pixel width over its scaled size and it is centred (offset 0.5 - width/2); on a flat panel it is placed by half its scaled size. |
+| `0031e384` | `LoadingView.cpp` | read |  | Loading view resize: recomputes the icon's share of the panel the same way for each part (flat or landscape cylinder only). |
+| `0031e4f4` | `LoadingView.cpp` | read |  | Creates the loading view (named loading_view) on the panel with the shape's geometry; same shape rule. |
+| `0031f3a0` | `LoadingView.cpp` | read |  | Takes the loaded icon (only one response expected), builds the icon quad and lays it out. |
 | `0031ff3c` | `TriangleUI.cpp` | read |  | Triangle view shape: same curve-matching rule as the handle (landscape cylinder or flat only). |
 | `0031ffcc` | `TriangleUI.cpp` | unread |  |  |
 
@@ -294,28 +294,28 @@ words; no Meta code.
 | `00372c88` | `TransformHelpers.cpp` | unread |  |  |
 | `00372e64` | `TransformHelpers.cpp` | unread |  |  |
 
-## VrShell/Src/Graphics/MicroUI (0/16)
+## VrShell/Src/Graphics/MicroUI (11/16)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
-| `00374af0` | `SurfaceDefContainer.cpp` | unread |  |  |
-| `00374d40` | `SurfaceDefContainer.cpp` | unread |  |  |
-| `00374f34` | `SurfaceDefContainer.cpp` | unread |  |  |
-| `00374fa0` | `SurfaceDefContainer.cpp` | unread |  |  |
-| `003750e0` | `SurfaceDefContainer.cpp` | unread |  |  |
-| `003751a0` | `SurfaceDefContainer.cpp` | unread |  |  |
-| `00375370` | `SurfaceDefContainer.cpp` | unread |  |  |
-| `00375430` | `SurfaceDefContainer.cpp` | unread |  |  |
-| `00375630` | `SurfaceDefContainer.cpp` | unread |  |  |
-| `003756c8` | `SurfaceDefContainer.cpp` | unread |  |  |
-| `003758b0` | `SurfaceDefContainer.cpp` | unread |  |  |
+| `00374af0` | `SurfaceDefContainer.cpp` | read |  | Surface pool reset at frame start: clears triangles and the surfaces in use (debug log). |
+| `00374d40` | `SurfaceDefContainer.cpp` | read |  | Records which surface a MicroUI view draws into and its vertex/triangle ranges for the pass (debug log of each range). |
+| `00374f34` | `SurfaceDefContainer.cpp` | read |  | Recomputes the vertex and triangle counts of every surface in use. |
+| `00374fa0` | `SurfaceDefContainer.cpp` | read |  | Sets one surface's vertex and triangle counts (debug log). |
+| `003750e0` | `SurfaceDefContainer.cpp` | read |  | Key lookup for the untextured surface of the current program. |
+| `003751a0` | `SurfaceDefContainer.cpp` | read |  | Gets an untextured surface, reusing a pooled one or making a new one (debug log says which). |
+| `00375370` | `SurfaceDefContainer.cpp` | read |  | Key lookup for a one-texture surface of the current program and texture. |
+| `00375430` | `SurfaceDefContainer.cpp` | read |  | Gets a one-texture surface, pooled or new, same rule. |
+| `00375630` | `SurfaceDefContainer.cpp` | read |  | Key lookup for the debug-draw surface. |
+| `003756c8` | `SurfaceDefContainer.cpp` | read |  | Gets the debug-draw surface, pooled or new. |
+| `003758b0` | `SurfaceDefContainer.cpp` | read |  | Per-frame render of the pooled surfaces: before/after hooks; rebuilds geometry when vertex or triangle counts changed, else only updates attributes or positions that changed. Batching detail of the shell's GL UI; Betta Home draws its own panels. |
 | `003735c8` | `UICommon.cpp` | unread |  |  |
 | `00377784` | `UIViewCollection.cpp` | unread |  |  |
 | `003777f8` | `UIViewCollection.cpp` | unread |  |  |
 | `00377f18` | `UIViewCollection.cpp` | unread |  |  |
 | `00377f24` | `UIViewContainer.cpp` | unread |  |  |
 
-## VrShell/Src/Graphics/MicroUI/Views (3/34)
+## VrShell/Src/Graphics/MicroUI/Views (7/34)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
@@ -329,10 +329,10 @@ words; no Meta code.
 | `003732bc` | `UIOnPanelView.cpp` | unread |  |  |
 | `00373340` | `UIOnPanelView.cpp` | unread |  |  |
 | `003733dc` | `UIOnPanelView.cpp` | unread |  |  |
-| `00373734` | `UIQuadOnPanelView.cpp` | unread |  |  |
-| `003738b8` | `UIQuadOnPanelView.cpp` | unread |  |  |
-| `00373b08` | `UIQuadOnPanelView.cpp` | unread |  |  |
-| `00373c54` | `UIQuadOnPanelView.cpp` | unread |  |  |
+| `00373734` | `UIQuadOnPanelView.cpp` | read |  | Sets which corners of an on-panel UI quad are rounded (a 4-bit mask) and its radius; rejects bad parameters; marks the quad for rebuild. |
+| `003738b8` | `UIQuadOnPanelView.cpp` | rewritten | `wm_curved_quad_strips` | Vertex count of a UI quad on a cylinder panel: its length along the curve in panel pixels, less the corner radius at each rounded end, gives one strip per 13 px less one (at least 0); each rounded end adds its corner segments; 2*strips+4 vertices. Corners that need more length than the quad has are logged (shape, corners, radius) and drawn anyway. Flat panels use the plain quad. |
+| `00373b08` | `UIQuadOnPanelView.cpp` | read |  | Shape check for on-panel quads: only the panel shapes it can bend onto; logs an unsupported one. |
+| `00373c54` | `UIQuadOnPanelView.cpp` | read |  | Builds the bent quad's vertices: rounded corners as quarter arcs (90 degrees over the corner segments), the middle in 13 px steps, each point placed on the cylinder. Betta draws its panel content into the panel texture, so it does not bend 3D quads (wm_curved_quad_strips keeps the count rule). |
 | `00376250` | `UIQuadView.cpp` | unread |  |  |
 | `00376464` | `UIQuadView.cpp` | unread |  |  |
 | `00376528` | `UIQuadView.cpp` | unread |  |  |
@@ -413,7 +413,7 @@ words; no Meta code.
 | `00209f84` | `TrackedKeyboardDeviceManager.cpp` | unread |  |  |
 | `0020a0f8` | `TrackedKeyboardDeviceManager.cpp` | unread |  |  |
 
-## VrShell/Src/Input/Shaka (13/24)
+## VrShell/Src/Input/Shaka (21/24)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
@@ -423,20 +423,20 @@ words; no Meta code.
 | `001ffef0` | `ClickGrabHitTestableAdapter.cpp` | read | `xr-home/src/main/cpp/wm/wm_input.h WM_SURF_CLICK_GRAB` | Click-grab adapter needs a draggable context (the thing that moves). |
 | `001fff40` | `ClickGrabHitTestableAdapter.cpp` | read | `xr-home/src/main/cpp/wm/wm_input.h WM_SURF_CLICK_GRAB` | Click-grab adapter hit test forwards to the wrapped hit-testable. |
 | `001ffacc` | `HitTestableAdapter.cpp` | read |  | Hit-testable adapter: wraps one hit-testable (null is an error). |
-| `001e6f60` | `IsdkSceneManager.cpp` | unread |  |  |
-| `001e769c` | `IsdkSceneManager.cpp` | unread |  |  |
+| `001e6f60` | `IsdkSceneManager.cpp` | read |  | Interaction SDK scene sync: for each hit-testable view keeps an interactable with its surface patch (one per view; a mismatch is an error) and passes tooltip views through. |
+| `001e769c` | `IsdkSceneManager.cpp` | read |  | Interactor event state: hover/unhover and select/unselect must alternate (a repeat is an error), then forwards the event to the view. |
 | `001e4ae0` | `LegacyInteractionRouter.cpp` | read |  | Ray/cursor look per interaction: controller ray 0.35 alpha idle, 0.40 selected (width x1.25); hand ray fades with a 0..1 factor (0.41-0.25f, 0.4f, 0.2+0.8f) and 0.26/0.4/1 when selected; poke factor = distance/0.15 m clamped. Field meanings not pinned; not ported until a headset capture confirms them. |
 | `001e5648` | `LegacyInteractionRouter.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_devices.c wm_route_use_secondary` | Legacy pointer routing: finds the one primary and one secondary interaction (asserts if two); the secondary drives the legacy pointer only when the primary holds neither select button and the secondary holds one. Field meaning of the second select bit inferred (non-targeted select). |
 | `001e5988` | `LegacyInteractionRouter.cpp` | read |  | Converts an interaction's buttons to the legacy button mask (down/pressed/released words; bits per button index, left hand shifted). Mask already documented in specs 17/39; also builds the pointer matrix from the device pose. |
 | `001ea4f8` | `OculusBodyDriver.cpp` | unread |  |  |
 | `001c2600` | `ShakaButtonMaps.h` | read |  | Android input driver frame: maps Android keyboard/mouse/gamepad events onto input devices; a mouse or keyboard device counts as active for 30 s after its last state change; the tracked keyboard has exactly one pose. |
 | `001c9dd4` | `ShakaButtonMaps.h` | read |  | Builds the Gamepad and Mouse button maps (enum checked); includes two hold-time entries of 0.4 s (double 0.4), matching the 0.4 s held-button rule. |
-| `001f3fe4` | `ShellSceneProvider.cpp` | unread |  |  |
-| `001f40a0` | `ShellSceneProvider.cpp` | unread |  |  |
-| `001f4b28` | `ShellSceneProvider.cpp` | unread |  |  |
-| `001f4c28` | `ShellSceneProvider.cpp` | unread |  |  |
-| `001f4cec` | `ShellSceneProvider.cpp` | unread |  |  |
-| `001f4d44` | `ShellSceneProvider.cpp` | unread |  |  |
+| `001f3fe4` | `ShellSceneProvider.cpp` | read |  | Scene target bookkeeping: dumps the target list (id, transform node, layer name) and warns when the generation counter runs away (possible leaked targets); hit tests need the cached frame objects. |
+| `001f40a0` | `ShellSceneProvider.cpp` | read |  | Rebuilds the hit-test targets for the frame from the scene's layers and views. |
+| `001f4b28` | `ShellSceneProvider.cpp` | read |  | Target id check: index in range and generation matches the current one. |
+| `001f4c28` | `ShellSceneProvider.cpp` | read |  | Unpins a target (it must be pinned). |
+| `001f4cec` | `ShellSceneProvider.cpp` | read |  | Caches the frame objects once per frame (twice is an error). |
+| `001f4d44` | `ShellSceneProvider.cpp` | read |  | Looks up a target by id with the same generation and range checks. |
 | `001f77ac` | `ShellSceneSystem.cpp` | read |  | Scene input bridge: when the interaction layer reports a pointer event for a selectable entity, finds that entity's hit-testable view (missing one is an error) and the device it came from, and forwards hover/select state to it. Betta Home routes pointer events to its own panels directly (wm_pick_best). |
 | `001f8098` | `ShellSceneSystem.cpp` | read |  | Same bridge for grabbables: a grab event finds the entity's transform node and grab data and moves the node with the grab. Betta's grab logic is wm_input (grabs). |
 | `001f83ec` | `ShellSceneSystem.cpp` | read |  | Builds and refreshes the scene input entities each frame: for every view that is hit-testable it makes or updates a selectable entity (with its shape and transform), adds grabbable and draggable entities with their context nodes, and removes entities whose views are gone. |

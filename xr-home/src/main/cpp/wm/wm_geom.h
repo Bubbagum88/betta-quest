@@ -153,6 +153,16 @@ int wm_corner_segments(float radiusPx);
 int wm_rounded_outline(WmRoundCorners corners, float wPx, float hPx, float radiusPx,
                        float *xy, int max);
 
+/* A flat UI quad drawn on a cylinder panel bends with it, cut into strips
+ * across the curve. `lengthPx` is the quad's length along the curve in
+ * panel pixels; a rounded end takes `radiusPx` of it and adds
+ * `cornerSegs` strips. The straight middle gets one strip per 13 px, less
+ * one (at least 0), as VrShell. Returns the strip count (vertex count is
+ * 2 * strips + 4); *invalid is set when the corners need more length than
+ * the quad has (VrShell logs it and still draws). */
+int wm_curved_quad_strips(float lengthPx, float radiusPx, int cornerSegs, bool roundedStart,
+                          bool roundedEnd, bool *invalid);
+
 /* ---- Resizing --------------------------------------------------------- */
 
 #define WM_RESIZE_MIN_W   320
