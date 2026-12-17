@@ -57,6 +57,30 @@ bool wm_devices_set_primary(WmDevices *d, int primary, int secondary);
 bool wm_route_use_secondary(bool primarySelect, bool primaryAltSelect,
                             bool secondarySelect, bool secondaryAltSelect);
 
+/* ---- button remapping rules ---- */
+
+/* A remap for one device: an override turns one button into another; a
+ * combination turns a set of buttons held together into one button.
+ * Buttons are numbered 0..31 (combination sources are a bit mask). */
+typedef struct { int from, to; } WmButtonOverride;
+typedef struct { unsigned sources; int to; } WmButtonCombo;
+
+typedef enum {
+    WM_MAP_OK = 0,
+    WM_MAP_OVERRIDE_DUPLICATE,      /* two overrides of the same button */
+    WM_MAP_OVERRIDE_TO_OVERRIDDEN,  /* an override's result is itself overridden */
+    WM_MAP_OVERRIDE_TO_COMBO_SOURCE,/* an override's result feeds a combination */
+    WM_MAP_COMBO_TOO_FEW,           /* fewer than two source buttons */
+    WM_MAP_COMBO_DUPLICATE,         /* two combinations with the same sources */
+    WM_MAP_COMBO_TO_OVERRIDDEN,     /* a combination's result is overridden */
+    WM_MAP_BAD_BUTTON,              /* a number outside 0..31 */
+} WmMapError;
+
+/* Checks a remap against VrShell's input config rules, in its order:
+ * overrides first, then combinations. */
+WmMapError wm_button_map_check(const WmButtonOverride *ov, int nOv,
+                               const WmButtonCombo *co, int nCo);
+
 /* ---- hands near a tracked keyboard ---- */
 
 /* Distance (metres) from a hand point to a keyboard's box, VrShell's

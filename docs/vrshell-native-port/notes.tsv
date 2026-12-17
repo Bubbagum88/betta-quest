@@ -99,3 +99,14 @@ address	status	betta	note
 0033c728	read	-	Widget position names: 0 top, 1 bottom, 2 left, 3 right.
 0033a9e0	read	-	Old theaterScreen command: reads "theaterscreen action" and "media type" words, needs a layer name when the media type is 1, checks the layer exists, logs and applies. Word table values not resolved (built at start-up; binary not in this container).
 0033abac	read	-	theaterScreen JSON form: keys action, mediaType (both required), layerName (required when mediaType is 1, must name an existing layer), hideOcclusion (optional bool). Same apply call as the old form.
+0022ebf4	rewritten	xr-home/src/main/cpp/wm/wm_devices.c wm_button_map_check	Input config validation: at least one interaction mode; mode names non-empty and unique; each mode needs a required device type; per device, overrides must not repeat an original button, must not map onto any override's original (set intersection, so a->a fails too) nor onto a combination source; combinations need two or more sources, unique source sets, and must not map onto an override's original. Betta ports the button rules (modes are Shaka's own structure).
+0022fd98	read	-	Touch collider: a segment along the collider's -Z; asserts the hit point lies on that line in collider space (x, y within 1e-5).
+0022a838	read	-	Poke updater: places the poke point and its scale in the hand's tracked frame each frame (pose plumbing only).
+0022a548	read	-	Poke updater set-up: needs a hand device.
+00224238	read	-	Interactor factory: builds ray/poke/grab interactors for each device; exactly one hand entity per hand device.
+00226f04	read	-	Interactor factory: poke entity lookup (asserts it exists).
+00227748	read	-	Interactor factory: ray entity pose lookup (asserts it exists).
+00227e90	read	-	Interactor factory: ray entity pose lookup (second interactor kind).
+00222fac	read	-	Interaction groups: left, right and achiral entities must exist; devices are attached by handedness.
+00218238	read	-	Aggregate preprocessor: the headset device must be attached to the user-position entity.
+0022bc64	read	-	Input core start: refuses an invalid config (see 0022ebf4).

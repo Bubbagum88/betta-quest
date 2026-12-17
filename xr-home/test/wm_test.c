@@ -417,7 +417,31 @@ static void proximity(void) {
     CHECK(!wm_present(&d, (WmShape)5, 1000, 500, 2.f, 1.f, FULL, at, &p)); /* unknown */
 }
 
+static void button_map(void) {
+    WmButtonOverride ok[] = {{0, 5}, {1, 6}};
+    WmButtonCombo combo[] = {{(1u << 2) | (1u << 3), 7}};
+    CHECK(wm_button_map_check(ok, 2, combo, 1) == WM_MAP_OK);
+    CHECK(wm_button_map_check(NULL, 0, NULL, 0) == WM_MAP_OK);
+    WmButtonOverride dup[] = {{0, 5}, {0, 6}};
+    CHECK(wm_button_map_check(dup, 2, NULL, 0) == WM_MAP_OVERRIDE_DUPLICATE);
+    WmButtonOverride chain[] = {{0, 1}, {1, 2}};                  /* 0->1 but 1 is overridden */
+    CHECK(wm_button_map_check(chain, 2, NULL, 0) == WM_MAP_OVERRIDE_TO_OVERRIDDEN);
+    WmButtonOverride self[] = {{4, 4}};
+    CHECK(wm_button_map_check(self, 1, NULL, 0) == WM_MAP_OVERRIDE_TO_OVERRIDDEN);
+    WmButtonOverride intoCombo[] = {{0, 2}};                      /* 2 feeds the combo */
+    CHECK(wm_button_map_check(intoCombo, 1, combo, 1) == WM_MAP_OVERRIDE_TO_COMBO_SOURCE);
+    WmButtonCombo one[] = {{1u << 2, 7}};
+    CHECK(wm_button_map_check(NULL, 0, one, 1) == WM_MAP_COMBO_TOO_FEW);
+    WmButtonCombo twice[] = {{(1u << 2) | (1u << 3), 7}, {(1u << 3) | (1u << 2), 8}};
+    CHECK(wm_button_map_check(NULL, 0, twice, 2) == WM_MAP_COMBO_DUPLICATE);
+    WmButtonCombo toOv[] = {{(1u << 2) | (1u << 3), 0}};          /* 0 is overridden */
+    CHECK(wm_button_map_check(ok, 2, toOv, 1) == WM_MAP_COMBO_TO_OVERRIDDEN);
+    WmButtonOverride bad[] = {{40, 1}};
+    CHECK(wm_button_map_check(bad, 1, NULL, 0) == WM_MAP_BAD_BUTTON);
+}
+
 int main(void) {
+    button_map();
     proximity();
     devices();
     desktop();

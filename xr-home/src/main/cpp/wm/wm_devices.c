@@ -100,3 +100,29 @@ WmHandFade wm_hand_fade(float distance) {
     }
     return f;
 }
+
+static bool button_ok(int b) { return b >= 0 && b < 32; }
+
+WmMapError wm_button_map_check(const WmButtonOverride *ov, int nOv,
+                               const WmButtonCombo *co, int nCo) {
+    unsigned froms = 0, tos = 0, comboSources = 0;
+    for (int i = 0; i < nOv; i++) {
+        if (!button_ok(ov[i].from) || !button_ok(ov[i].to)) return WM_MAP_BAD_BUTTON;
+        unsigned f = 1u << ov[i].from;
+        if (froms & f) return WM_MAP_OVERRIDE_DUPLICATE;
+        froms |= f;
+        tos |= 1u << ov[i].to;
+    }
+    if (froms & tos) return WM_MAP_OVERRIDE_TO_OVERRIDDEN;
+    for (int i = 0; i < nCo; i++) comboSources |= co[i].sources;
+    if (tos & comboSources) return WM_MAP_OVERRIDE_TO_COMBO_SOURCE;
+    for (int i = 0; i < nCo; i++) {
+        unsigned s = co[i].sources;
+        if (!button_ok(co[i].to)) return WM_MAP_BAD_BUTTON;
+        if (s == 0 || (s & (s - 1)) == 0) return WM_MAP_COMBO_TOO_FEW;
+        for (int j = 0; j < i; j++)
+            if (co[j].sources == s) return WM_MAP_COMBO_DUPLICATE;
+        if (froms & (1u << co[i].to)) return WM_MAP_COMBO_TO_OVERRIDDEN;
+    }
+    return WM_MAP_OK;
+}

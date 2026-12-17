@@ -11,7 +11,7 @@ panel geometry, input, drag and drop, control bar and bar host (quest1-DECOMP
 file named); **dropped** (Betta does not need it, reason given). Notes are our own
 words; no Meta code.
 
-**383 functions: 283 unread, 49 read, 46 rewritten, 5 dropped.**
+**383 functions: 272 unread, 59 read, 47 rewritten, 5 dropped.**
 
 ## Common/Layer/cpp (4/4)
 
@@ -22,23 +22,23 @@ words; no Meta code.
 | `003cef28` | `LayerTextureDescriptor.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_geom.c wm_present` | Same clipping guard (second overload). |
 | `003cf060` | `LayerTextureDescriptor.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_geom.c wm_present` | Same clipping guard (third overload). |
 
-## Common/Shaka/cpp/Config (0/1)
+## Common/Shaka/cpp/Config (1/1)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
-| `0022ebf4` | `Config.cpp` | unread |  |  |
+| `0022ebf4` | `Config.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_devices.c wm_button_map_check` | Input config validation: at least one interaction mode; mode names non-empty and unique; each mode needs a required device type; per device, overrides must not repeat an original button, must not map onto any override's original (set intersection, so a->a fails too) nor onto a combination source; combinations need two or more sources, unique source sets, and must not map onto an override's original. Betta ports the button rules (modes are Shaka's own structure). |
 
-## Common/Shaka/cpp (2/7)
+## Common/Shaka/cpp (4/7)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
 | `0021fa44` | `InputSystem.cpp` | unread |  |  |
 | `0022aecc` | `RayCollider.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_input.c wm_ray_from_pose` | Ray collider: max distance must be positive; segment = pose origin to origin + rotation * (0,0,-max). |
 | `0022b0fc` | `RayCollider.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_input.c wm_pick_best` | Best hit: highest score; while best is 0 a later hit replaces it; empty list is an error. |
-| `0022bc64` | `ShakaCore.cpp` | unread |  |  |
+| `0022bc64` | `ShakaCore.cpp` | read |  | Input core start: refuses an invalid config (see 0022ebf4). |
 | `0022be10` | `ShakaCore.cpp` | unread |  |  |
 | `0022ddd4` | `ShakaCore.cpp` | unread |  |  |
-| `0022fd98` | `TouchCollider.cpp` | unread |  |  |
+| `0022fd98` | `TouchCollider.cpp` | read |  | Touch collider: a segment along the collider's -Z; asserts the hit point lies on that line in collider space (x, y within 1e-5). |
 
 ## Common/Shaka/cpp/InteractableComponents (0/2)
 
@@ -47,22 +47,22 @@ words; no Meta code.
 | `002281e4` | `IsdkSurfacePatch.cpp` | unread |  |  |
 | `002285d8` | `IsdkSurfacePatch.cpp` | unread |  |  |
 
-## Common/Shaka/cpp/Interactors (0/6)
+## Common/Shaka/cpp/Interactors (6/6)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
-| `00224238` | `InteractorFactory.cpp` | unread |  |  |
-| `00226f04` | `InteractorFactory.cpp` | unread |  |  |
-| `00227748` | `InteractorFactory.cpp` | unread |  |  |
-| `00227e90` | `InteractorFactory.cpp` | unread |  |  |
-| `0022a548` | `PokeUpdater.cpp` | unread |  |  |
-| `0022a838` | `PokeUpdater.cpp` | unread |  |  |
+| `00224238` | `InteractorFactory.cpp` | read |  | Interactor factory: builds ray/poke/grab interactors for each device; exactly one hand entity per hand device. |
+| `00226f04` | `InteractorFactory.cpp` | read |  | Interactor factory: poke entity lookup (asserts it exists). |
+| `00227748` | `InteractorFactory.cpp` | read |  | Interactor factory: ray entity pose lookup (asserts it exists). |
+| `00227e90` | `InteractorFactory.cpp` | read |  | Interactor factory: ray entity pose lookup (second interactor kind). |
+| `0022a548` | `PokeUpdater.cpp` | read |  | Poke updater set-up: needs a hand device. |
+| `0022a838` | `PokeUpdater.cpp` | read |  | Poke updater: places the poke point and its scale in the hand's tracked frame each frame (pose plumbing only). |
 
-## Common/Shaka/cpp/Preprocessors (8/13)
+## Common/Shaka/cpp/Preprocessors (10/13)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
-| `00218238` | `AggregatePreprocessor.cpp` | unread |  |  |
+| `00218238` | `AggregatePreprocessor.cpp` | read |  | Aggregate preprocessor: the headset device must be attached to the user-position entity. |
 | `00218720` | `AndroidButtonsPreprocessor.cpp` | read |  | Android key buttons (1 and 2): a key press is reported as held only within 0.4 s of its down event unless still down; for Android key devices, not OpenXR controllers. |
 | `00219440` | `ControllerGripGrabRayPreprocessor.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_input.c wm_grab_start` | Controller grip-grab ray: 100 m collider of kind 2 that only hits grip-grabbable surfaces (window bodies), so grip grabs a window anywhere. |
 | `0021a194` | `ControllerRayPreprocessor.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_input.h WM_RAY_MAX_DIST` | Controller ray preprocessor: one ray collider per controller, max 100 m. |
@@ -72,7 +72,7 @@ words; no Meta code.
 | `0021d4c8` | `HandPokePreprocessor.cpp` | unread |  |  |
 | `0021dd20` | `HandRayPreprocessor.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_input.h WM_RAY_MAX_DIST` | Hand ray preprocessor: 100 m collider. |
 | `0021e820` | `HeadsetRayPreprocessor.cpp` | read | `xr-home/src/main/cpp/wm/wm_input.h WM_RAY_MAX_DIST` | Headset (gaze) ray: exactly one headset device; 100 m collider. Betta has no gaze pointer yet. |
-| `00222fac` | `InteractionGroupPreprocessor.cpp` | unread |  |  |
+| `00222fac` | `InteractionGroupPreprocessor.cpp` | read |  | Interaction groups: left, right and achiral entities must exist; devices are attached by handedness. |
 | `00229110` | `MouseRayPreprocessor.cpp` | read | `xr-home/src/main/cpp/wm/wm_input.h WM_RAY_MAX_DIST` | Mouse ray: 100 m collider. Betta has no mouse pointer yet. |
 | `00229a2c` | `MouseScrollPreprocessor.cpp` | unread |  |  |
 
