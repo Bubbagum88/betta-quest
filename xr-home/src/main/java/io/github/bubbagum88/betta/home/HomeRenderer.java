@@ -481,6 +481,78 @@ public final class HomeRenderer extends Thread {
     }
 
     /** The app window showing this package (opened by Home or by the framework), or null. Render thread. */
+    static final String WINDOW_LIST = "appwindows";
+
+    /**
+     * Opens the per-app window list for this app (see {@link AppWindowList}) above the universal
+     * bar, or closes it if that app's list is already open. Returns false, and does nothing, when the
+     * app has no open window, so the caller launches it as before. Any thread.
+     */
+    public boolean showAppWindows(String pkg) {
+        if (handle == 0 || pkg == null || windowFor(pkg) == null) return false;
+        glTasks.add(() -> toggleWindowList(pkg));
+        return true;
+    }
+
+    private String listPkg;   // render thread: the app the open window list is for
+
+    private void toggleWindowList(String pkg) {
+        boolean same = false;
+        for (Panel q : panels) {
+            if (q != null && WINDOW_LIST.equals(q.key)) { same = pkg.equals(listPkg); closePanel(q); }
+        }
+        if (same) return;
+        Panel bar = null;
+        for (Panel q : panels) if (q != null && "dock".equals(q.key)) bar = q;
+        if (bar == null) return;
+        java.util.List<AppWindowList.Row> rows = new java.util.ArrayList<>();
+        android.content.pm.PackageManager pm = activity.getPackageManager();
+        CharSequence label = pkg;
+        android.graphics.drawable.Drawable icon = null;
+        try {
+            label = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0));
+            icon = pm.getApplicationIcon(pkg);
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            Log.w(TAG, "window list: no package " + pkg);
+        }
+        for (Panel q : panels) {
+            if (q == null || q.app == null || !q.app.startsWith(pkg + "/")) continue;
+            rows.add(new AppWindowList.Row(label.toString(), icon, q.minimized, q.displayId));
+        }
+        if (rows.isEmpty()) return;
+        int w = AppWindowList.WIDTH_DP, h = AppWindowList.heightFor(rows.size());
+        // On the bar's own plane, straight above its top edge with a small gap, centred.
+        float pitch = (float) Math.toRadians(BAR_PITCH_DEG);
+        float barH = bar.widthM * bar.height / bar.width;
+        float wM = bar.widthM / bar.width * w;
+        float hM = bar.widthM / bar.width * h;
+        float d = barH / 2f + LIST_GAP_M + hM / 2f;
+        float y = bar.y + (float) Math.cos(pitch) * d;
+        float dist = bar.dist - (float) Math.sin(pitch) * d;
+        Panel p = addPanel(w, h, wM, 0, y, -dist, 0);
+        if (p == null) { Log.w(TAG, "no free panel for the window list"); return; }
+        p.key = WINDOW_LIST;
+        p.dist = dist;
+        listPkg = pkg;
+        nativeSetPanelPitch(handle, p.index, pitch, 0f);
+        nativeSetPanelCorners(handle, p.index, 20f, 20f);   // all corners at the panel radius
+        final java.util.List<AppWindowList.Row> shown = rows;
+        showSimple(p, (ui, act) -> {
+            AppWindowList v = new AppWindowList(ui, io.github.bubbagum88.questshell.core.Themes.current(ui), shown,
+                    (displayId, wasMinimized) -> glTasks.add(() -> {
+                        for (Panel q : panels) {
+                            if (q != null && q.app != null && q.displayId == displayId) {
+                                setMinimized(q, io.github.bubbagum88.questshell.core.AppWindowRules.tapMinimises(wasMinimized));
+                            }
+                        }
+                        for (Panel q : panels) if (q != null && WINDOW_LIST.equals(q.key)) closePanel(q);
+                    }));
+            return new PanelContent() { @Override public android.view.View view() { return v; } };
+        });
+        Log.i(TAG, "window list for " + pkg + ": " + rows.size() + " row(s)");
+    }
+    static final float LIST_GAP_M = 0.012f;
+
     private Panel windowFor(String pkg) {
         for (Panel q : panels) {
             if (q != null && q.app != null && q.app.startsWith(pkg + "/")) return q;
@@ -1238,8 +1310,12 @@ public final class HomeRenderer extends Thread {
         });
     }
 
-    /** B / Y on a panel, or the control bar's back: Back in an app window, nothing on Betta's screen yet. */
+    /**
+     * B / Y on a panel, or the control bar's back: Back in an app window; on the window list it
+     * closes the list (stock's app menu closes on Back); nothing on Betta's screen yet.
+     */
     private void back(Panel p) {
+        if (WINDOW_LIST.equals(p.key)) { closePanel(p); return; }
         if (p.app != null) root.key(p.display.getDisplay().getDisplayId(), KeyEvent.KEYCODE_BACK);
     }
 }
