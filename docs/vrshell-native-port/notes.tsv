@@ -194,3 +194,15 @@ address	status	betta	note
 00204210	read	-	Tracked controller one-time set-up: loads the controller model from the OS model file (must have surfaces; animation types checked), sets two look values 1.5 and 0.825 (meaning not pinned) and table defaults. Betta draws its own controller (Meta meshes never shipped).
 00201500	read	-	Tracked controller constructor: handedness must be left or right.
 001d2260	read	-	Controller pointer: loads the morph-mesh laser model (must have surfaces). Betta draws its own ray.
+0033c814	read	-	Animatable base: setting an unsupported float property is logged (no effect).
+0033c90c	read	-	Animatable base: unsupported vector3 set (no-op).
+0033c928	read	-	Animatable base: unsupported vector4 set (no-op).
+0033c944	read	-	Animatable base: unsupported quaternion set (no-op).
+0033c97c	read	-	Animatable base: unsupported vector3 get (no-op).
+0033c998	read	-	Animatable base: unsupported vector4 get (no-op).
+0033c9b4	read	-	Animatable base: unsupported quaternion get (no-op).
+0033d728	read	-	Animation controller: its helper must be set up before use.
+003172b0	read	-	Adaptability mode request JSON: key adaptabilityMode, must be a known mode string; anything else is logged and ignored.
+0031b390	read	-	Handle view shape: on a landscape-cylinder host the handle's own curve is set from the host's width and density so it bends with the panel; flat host = flat handle; other shapes assert.
+0031ff3c	read	-	Triangle view shape: same curve-matching rule as the handle (landscape cylinder or flat only).
+0031dc20	read	-	Loading view layout (units = metres per dp at the host): shifted 42 dp down when its option is on; uses 12 dp and 18 dp offsets for the icon and text; flat and landscape cylinder only. Exact roles of 12/18 not pinned.

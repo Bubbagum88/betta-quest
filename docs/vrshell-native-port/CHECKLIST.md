@@ -11,7 +11,7 @@ panel geometry, input, drag and drop, control bar and bar host (quest1-DECOMP
 file named); **dropped** (Betta does not need it, reason given). Notes are our own
 words; no Meta code.
 
-**383 functions: 188 unread, 135 read, 54 rewritten, 6 dropped.**
+**383 functions: 176 unread, 147 read, 54 rewritten, 6 dropped.**
 
 ## Common/Layer/cpp (4/4)
 
@@ -76,18 +76,18 @@ words; no Meta code.
 | `00229110` | `MouseRayPreprocessor.cpp` | read | `xr-home/src/main/cpp/wm/wm_input.h WM_RAY_MAX_DIST` | Mouse ray: 100 m collider. Betta has no mouse pointer yet. |
 | `00229a2c` | `MouseScrollPreprocessor.cpp` | read |  | Mouse scroll preprocessor: same plumbing as the controller one, for a mouse wheel. |
 
-## VrShell/Src/Animation (0/8)
+## VrShell/Src/Animation (8/8)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
-| `0033c814` | `AnimatableBase.cpp` | unread |  |  |
-| `0033c90c` | `AnimatableBase.cpp` | unread |  |  |
-| `0033c928` | `AnimatableBase.cpp` | unread |  |  |
-| `0033c944` | `AnimatableBase.cpp` | unread |  |  |
-| `0033c97c` | `AnimatableBase.cpp` | unread |  |  |
-| `0033c998` | `AnimatableBase.cpp` | unread |  |  |
-| `0033c9b4` | `AnimatableBase.cpp` | unread |  |  |
-| `0033d728` | `AnimationController.cpp` | unread |  |  |
+| `0033c814` | `AnimatableBase.cpp` | read |  | Animatable base: setting an unsupported float property is logged (no effect). |
+| `0033c90c` | `AnimatableBase.cpp` | read |  | Animatable base: unsupported vector3 set (no-op). |
+| `0033c928` | `AnimatableBase.cpp` | read |  | Animatable base: unsupported vector4 set (no-op). |
+| `0033c944` | `AnimatableBase.cpp` | read |  | Animatable base: unsupported quaternion set (no-op). |
+| `0033c97c` | `AnimatableBase.cpp` | read |  | Animatable base: unsupported vector3 get (no-op). |
+| `0033c998` | `AnimatableBase.cpp` | read |  | Animatable base: unsupported vector4 get (no-op). |
+| `0033c9b4` | `AnimatableBase.cpp` | read |  | Animatable base: unsupported quaternion get (no-op). |
+| `0033d728` | `AnimationController.cpp` | read |  | Animation controller: its helper must be set up before use. |
 
 ## VrShell/Src/AppModel (30/33)
 
@@ -133,22 +133,22 @@ words; no Meta code.
 | --- | --- | --- | --- | --- |
 | `002136a8` | `ShellFrameHelpers.cpp` | unread |  |  |
 
-## VrShell/Src/ComponentUI (1/13)
+## VrShell/Src/ComponentUI (5/13)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
 | `003160b0` | `AdaptabilityController.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_geom.c wm_adapt_init` | Adaptability controller: radius below minimum is fatal; handle starts at min + 0.2 m. |
-| `003172b0` | `AdaptabilityModeRequest.cpp` | unread |  |  |
+| `003172b0` | `AdaptabilityModeRequest.cpp` | read |  | Adaptability mode request JSON: key adaptabilityMode, must be a known mode string; anything else is logged and ignored. |
 | `00319148` | `CornerResizeHandlesUI.cpp` | unread |  |  |
-| `0031b390` | `HandleUI.cpp` | unread |  |  |
+| `0031b390` | `HandleUI.cpp` | read |  | Handle view shape: on a landscape-cylinder host the handle's own curve is set from the host's width and density so it bends with the panel; flat host = flat handle; other shapes assert. |
 | `0031c11c` | `HandleUI.cpp` | unread |  |  |
 | `0031d040` | `HighlightView.cpp` | unread |  |  |
-| `0031dc20` | `LoadingView.cpp` | unread |  |  |
+| `0031dc20` | `LoadingView.cpp` | read |  | Loading view layout (units = metres per dp at the host): shifted 42 dp down when its option is on; uses 12 dp and 18 dp offsets for the icon and text; flat and landscape cylinder only. Exact roles of 12/18 not pinned. |
 | `0031e168` | `LoadingView.cpp` | unread |  |  |
 | `0031e384` | `LoadingView.cpp` | unread |  |  |
 | `0031e4f4` | `LoadingView.cpp` | unread |  |  |
 | `0031f3a0` | `LoadingView.cpp` | unread |  |  |
-| `0031ff3c` | `TriangleUI.cpp` | unread |  |  |
+| `0031ff3c` | `TriangleUI.cpp` | read |  | Triangle view shape: same curve-matching rule as the handle (landscape cylinder or flat only). |
 | `0031ffcc` | `TriangleUI.cpp` | unread |  |  |
 
 ## VrShell/Src/ControlBar (9/9)
