@@ -229,3 +229,11 @@ address	status	betta	note
 00319148	read	-	Corner resize handles: begin a drag on the named handle layer (asserts it exists).
 001c2600	read	-	Android input driver frame: maps Android keyboard/mouse/gamepad events onto input devices; a mouse or keyboard device counts as active for 30 s after its last state change; the tracked keyboard has exactly one pose.
 001c9dd4	read	-	Builds the Gamepad and Mouse button maps (enum checked); includes two hold-time entries of 0.4 s (double 0.4), matching the 0.4 s held-button rule.
+002ff0dc	read	-	Browser recovery helper: asserts the monitor id is valid.
+002ff168	read	-	Recovers browser instances after a restart with launch reason "system-restore", per monitor according to monitor flags (bits 0 and 2 choose which monitors); calls the per-monitor recovery.
+002ff320	read	-	Per-monitor browser recovery: skipped when that monitor already shows the browser; else relaunches it there and logs success.
+002ff5b0	read	-	Tells a recovered panel its new monitor (updatePanelMonitorId) unless persistent sessions are on.
+0030c6a8	read	-	Theater screen: reparents the media app's layer (media app must be desktop-hidden or minimised).
+0030c930	read	-	Theater screen: reattaches the media app after checking why it was hidden.
+0030cbd8	read	-	Theater screen owner change: logs mode; a new panel taking the theater screen replaces the old one; reset clears the state.
+0030ccc4	read	-	Theater screen: auto-reparents the media layer to the scene and keeps the media app out of the background.

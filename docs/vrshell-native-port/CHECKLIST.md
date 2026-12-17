@@ -11,7 +11,7 @@ panel geometry, input, drag and drop, control bar and bar host (quest1-DECOMP
 file named); **dropped** (Betta does not need it, reason given). Notes are our own
 words; no Meta code.
 
-**383 functions: 152 unread, 170 read, 55 rewritten, 6 dropped.**
+**383 functions: 144 unread, 178 read, 55 rewritten, 6 dropped.**
 
 ## Common/Layer/cpp (4/4)
 
@@ -180,7 +180,7 @@ words; no Meta code.
 | `0027a1e0` | `SwapChainApiOpenXr.cpp` | read |  | Converts filter/wrap/swizzle modes from OpenXR values (asserts on unknown values). |
 | `0027a41c` | `SwapChainApiOpenXr.cpp` | read |  | Converts filter/wrap/swizzle modes to OpenXR swapchain state values. |
 
-## VrShell/Src/Desktop (45/53)
+## VrShell/Src/Desktop (53/53)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
@@ -195,10 +195,10 @@ words; no Meta code.
 | `002fbb20` | `DesktopView.cpp` | read | `xr-home/src/main/cpp/wm/wm_desktop.c` | Monitor id lookup; an unknown id is an error. |
 | `002fbe78` | `DesktopView.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_desktop.c wm_desktop_init` | Desktop view: only 1 or 3 monitors; with 3, positions left/centre/right. |
 | `002fdad0` | `HoverController.cpp` | read |  | Hover controller: hover target and node id change together; plays "hover1" sound on a new hover. |
-| `002ff0dc` | `LegacyBrowserRecovery.cpp` | unread |  |  |
-| `002ff168` | `LegacyBrowserRecovery.cpp` | unread |  |  |
-| `002ff320` | `LegacyBrowserRecovery.cpp` | unread |  |  |
-| `002ff5b0` | `LegacyBrowserRecovery.cpp` | unread |  |  |
+| `002ff0dc` | `LegacyBrowserRecovery.cpp` | read |  | Browser recovery helper: asserts the monitor id is valid. |
+| `002ff168` | `LegacyBrowserRecovery.cpp` | read |  | Recovers browser instances after a restart with launch reason "system-restore", per monitor according to monitor flags (bits 0 and 2 choose which monitors); calls the per-monitor recovery. |
+| `002ff320` | `LegacyBrowserRecovery.cpp` | read |  | Per-monitor browser recovery: skipped when that monitor already shows the browser; else relaunches it there and logs success. |
+| `002ff5b0` | `LegacyBrowserRecovery.cpp` | read |  | Tells a recovered panel its new monitor (updatePanelMonitorId) unless persistent sessions are on. |
 | `00302998` | `PanelAppResizable.cpp` | read |  | Resizable panel update: keeps resize handles only when the panel is resizable, the desktop type allows it and the panel has its main layer; rebuilds the handles when the corner/edge options change. |
 | `00302b7c` | `PanelAppResizable.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_geom.c wm_on_resize_edge` | On-resize-edge: fraction = layoutScale*24/widthPx; u below it or above 1-it. |
 | `00302de8` | `PanelAppResizable.cpp` | read |  | Starting a resize on a panel that can't resize asserts. |
@@ -217,10 +217,10 @@ words; no Meta code.
 | `00304bf4` | `PanelAppsManager.cpp` | read |  | Collects panels into a list (no null entries allowed). |
 | `0030b104` | `SideBySideLayout.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_geom.c wm_side_by_side` | Side-by-side relayout: only one resizing window; anchor = resizing one (keeps offset) else middle (n/2, offset 0); neighbours packed at half widths + gap (layoutScale * gap dp); yaw = px * 2pi/(ppd*360). |
 | `0030b4cc` | `SideBySideLayout.cpp` | read |  | Side-by-side constructor: collects the desktop's monitors in order; must be exactly 3 (static three-monitor cooperative desktop). |
-| `0030c6a8` | `TheaterScreenController.cpp` | unread |  |  |
-| `0030c930` | `TheaterScreenController.cpp` | unread |  |  |
-| `0030cbd8` | `TheaterScreenController.cpp` | unread |  |  |
-| `0030ccc4` | `TheaterScreenController.cpp` | unread |  |  |
+| `0030c6a8` | `TheaterScreenController.cpp` | read |  | Theater screen: reparents the media app's layer (media app must be desktop-hidden or minimised). |
+| `0030c930` | `TheaterScreenController.cpp` | read |  | Theater screen: reattaches the media app after checking why it was hidden. |
+| `0030cbd8` | `TheaterScreenController.cpp` | read |  | Theater screen owner change: logs mode; a new panel taking the theater screen replaces the old one; reset clears the state. |
+| `0030ccc4` | `TheaterScreenController.cpp` | read |  | Theater screen: auto-reparents the media layer to the scene and keeps the media app out of the background. |
 | `0030dbb8` | `VrShellDesktopBase.cpp` | read |  | Desktop base needs a desktop view set. |
 | `0030eca0` | `VrShellDesktopBase.cpp` | read | `xr-home/src/main/cpp/wm/wm_desktop.c` | Monitor id must be valid. |
 | `0030ee68` | `VrShellDesktopBase.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_desktop.c wm_desktop_allows` | Desktop type switch: switching to the type already set is an error; immersive apps only on exclusive or tablet desktops; panels are removed for the switch. |
