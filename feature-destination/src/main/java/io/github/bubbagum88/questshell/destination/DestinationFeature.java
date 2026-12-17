@@ -2,15 +2,12 @@ package io.github.bubbagum88.questshell.destination;
 
 import android.content.Context;
 import android.content.pm.PackageManager;
-import android.graphics.Typeface;
 import android.net.Uri;
 import android.util.Log;
-import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import io.github.bubbagum88.questshell.core.AppEntry;
@@ -19,7 +16,6 @@ import io.github.bubbagum88.questshell.core.Route;
 import io.github.bubbagum88.questshell.core.ShellFeature;
 import io.github.bubbagum88.questshell.core.ShellHost;
 import io.github.bubbagum88.questshell.core.Usage;
-import io.github.bubbagum88.questshell.core.VrButtons;
 
 import java.util.List;
 
@@ -49,7 +45,7 @@ final public class DestinationFeature implements ShellFeature {
         heading = root.findViewById(R.id.dest_heading);
 
         primary = root.findViewById(R.id.dest_primary);
-        VrButtons.apply(primary, VrButtons.Style.PRIMARY);
+        PauseButtons.pill(primary, true);
         primary.setOnClickListener(v -> {
             if (prelaunchApp != null) host.sendCommand("systemux resumeDeferredLaunch");
             // v50 VrShell refuses `systemux pauseStateResult` and closes the
@@ -59,15 +55,18 @@ final public class DestinationFeature implements ShellFeature {
         });
 
         secondary = root.findViewById(R.id.dest_secondary);
-        VrButtons.apply(secondary, VrButtons.Style.DANGER);
+        PauseButtons.pill(secondary, false);
         secondary.setOnClickListener(v -> {
             if (prelaunchApp != null) host.sendCommand("quitAndHide");
             else quitPausedApp();
         });
 
-        Button sharing = root.findViewById(R.id.dest_sharing);
-        VrButtons.apply(sharing, VrButtons.Style.SECONDARY);
-        sharing.setOnClickListener(v -> host.open("systemux://sharing"));
+        // Stock's pause row has screenshot, record and cast buttons (plus
+        // Meta's report and invite). Betta's captures live in its sharing
+        // panel, so the row holds stock's rectangular Sharing button that
+        // opens it.
+        ViewGroup row = root.findViewById(R.id.dest_contextual);
+        row.addView(PauseButtons.rectangle(context, "Sharing", v -> host.open("systemux://sharing")));
 
         refreshLabel();
         return root;
@@ -93,12 +92,11 @@ final public class DestinationFeature implements ShellFeature {
             heading.setText(labelFor(prelaunchApp));
             primary.setText("Open");
             secondary.setText("Cancel");
-            VrButtons.apply(secondary, VrButtons.Style.SECONDARY);
             return;
         }
+        // Stock: Resume is the primary (accent) button, Quit the secondary one.
         primary.setText("Resume");
         secondary.setText("Quit");
-        VrButtons.apply(secondary, VrButtons.Style.DANGER);
 
         String pkg = null;
         List<String> recent = Usage.foregroundSince(context, System.currentTimeMillis() - 3600_000L);
@@ -111,7 +109,7 @@ final public class DestinationFeature implements ShellFeature {
             }
         }
         pausedApp = pkg;
-        heading.setText(pkg != null ? labelFor(pkg) : "App paused");
+        heading.setText(pkg != null ? labelFor(pkg) : "Unknown app");
     }
 
     /**
