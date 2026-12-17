@@ -2,7 +2,10 @@ package io.github.bubbagum88.questshell;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
+import android.view.MotionEvent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -78,6 +81,24 @@ final class DockBar implements ShellFeature {
     private boolean tilesBuilt;
     private static final long TILE_ANIM_MS = 300;
     private View profileButton, bellButton;
+
+    /**
+     * What the host offers for dragging a pinned tile off the bar (spec 60
+     * section 5): the drag layer and drop area live in the renderer, which
+     * reports where the pointer was let go.
+     */
+    interface DragHost {
+        /** Starts the drag while the pointer is still pressed; {@code end} gets (on the drop area, v). */
+        void start(android.graphics.drawable.Drawable icon, boolean removable,
+                   java.util.function.BiConsumer<Boolean, Float> end);
+    }
+
+    private DragHost dragHost;
+
+    DockBar setDragHost(DragHost dragHost) {
+        this.dragHost = dragHost;
+        return this;
+    }
 
     DockBar() { this(false); }
 
@@ -429,6 +450,53 @@ final class DockBar implements ShellFeature {
         if (!apps.isEmpty()) tilesBuilt = true;
     }
 
+    /**
+     * Press and hold a pinned tile 300 ms without leaving it and the host's
+     * drag starts; letting go over the drop area above the bar's far 80 %
+     * unpins it (spec 60 section 5, rule in {@link BarActions#dropUnpins}).
+     * Only pinned apps can be dragged off; others keep their long-press menu.
+     * Pokes are not told apart from pointer presses here, so they can start
+     * a drag too.
+     */
+    private void attachDrag(View icon, View tile, AppEntry app) {
+        final Handler hold = new Handler(Looper.getMainLooper());
+        final boolean[] pressed = {false};
+        final Runnable fire = () -> {
+            if (!pressed[0] || dragHost == null || !host.pins().contains(app.packageName)) return;
+            VrTooltips.hide(cmd -> host.sendCommand(cmd));
+            tile.setAlpha(0.4f);   // the tile left on the bar is tinted while its icon is away
+            dragHost.start(app.icon, true, (onDropArea, v) -> {
+                tile.setAlpha(1f);
+                if (BarActions.dropUnpins(onDropArea, v, true)) {
+                    host.pins().remove(app.packageName);
+                    rebuildTiles();
+                }
+            });
+        };
+        icon.setOnTouchListener((v, ev) -> {
+            switch (ev.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    pressed[0] = true;
+                    hold.postDelayed(fire, BarActions.clampHold(BarActions.DRAG_HOLD_MS));
+                    break;
+                case MotionEvent.ACTION_MOVE:
+                    if (ev.getX() < 0 || ev.getY() < 0 || ev.getX() > v.getWidth() || ev.getY() > v.getHeight()) {
+                        pressed[0] = false;
+                        hold.removeCallbacks(fire);
+                    }
+                    break;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    pressed[0] = false;
+                    hold.removeCallbacks(fire);
+                    break;
+                default:
+                    break;
+            }
+            return false;
+        });
+    }
+
     private void addTile(AppEntry app) {
         if (app == null) return;
         Context context = tiles.getContext();
@@ -455,6 +523,7 @@ final class DockBar implements ShellFeature {
             return true;
         });
         appTile.setTag(app.packageName);
+        attachDrag(appTile.findViewById(R.id.dock_tile_icon), appTile, app);
         tiles.addView(appTile);
     }
 
