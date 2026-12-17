@@ -60,4 +60,16 @@ public class ToastRulesTest {
         assertEquals(false, ToastRules.focusOpensFeed(true, false));
         assertEquals(true, ToastRules.focusOpensFeed(true, true));
     }
+
+    @Test
+    public void actionCountdowns() {
+        assertEquals(-1, ToastRules.countdownMs(null));
+        assertEquals(3000, ToastRules.countdownMs("short"));
+        assertEquals(15000, ToastRules.countdownMs("EXTENDED"));
+        assertEquals(5000, ToastRules.countdownMs("indefinite"));
+        assertEquals(5000, ToastRules.countdownMs("soon"));
+        assertEquals(0, ToastRules.countdownPercent(5000, 5000));
+        assertEquals(40, ToastRules.countdownPercent(5000, 3000));
+        assertEquals(100, ToastRules.countdownPercent(5000, 0));
+    }
 }

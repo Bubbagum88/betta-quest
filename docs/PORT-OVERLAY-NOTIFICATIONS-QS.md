@@ -182,3 +182,21 @@ CTA route, the attribute checker's persist test, the VR extras reader and the
 - Not wired yet: nothing in Lineage Home reports "shell focused over an app";
   the overlay work calls `shellFocusChanged` once it has that signal.
 
+## Toast action countdown — rewritten
+
+Read: the notification view's action button builder and countdown button
+(the method that picks which actions get buttons was not decompiled by jadx,
+so Betta keeps its own: up to two actions without a typed reply).
+
+An action whose extras carry `count_down_duration` (a toast length name; any
+case; unknown or INDEFINITE = DEFAULT) gets a countdown: the button fills with
+the accent as its time runs, then clicks itself. Clicking the toast stops its
+countdowns (`ToastRules.countdownMs`, `countdownPercent`, `ToastFeature`).
+Stock draws action buttons as round icon buttons with the title as a tooltip;
+Betta keeps text pills until icons can be loaded from the sender's package.
+
+Dropped from the package: the phone app icon download (phone notification
+mirroring, an account feature), the user agent and HTTP client helpers, feed
+logging, and the shell's own notification sender (Betta posts through
+Android's NotificationManager).
+

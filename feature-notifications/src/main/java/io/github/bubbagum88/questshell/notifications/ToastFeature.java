@@ -1,6 +1,10 @@
 package io.github.bubbagum88.questshell.notifications;
 
 import android.app.Notification;
+import java.util.ArrayList;
+import android.os.CountDownTimer;
+import android.graphics.drawable.LayerDrawable;
+import android.graphics.drawable.ClipDrawable;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
@@ -34,7 +38,7 @@ import java.util.List;
 public final class ToastFeature implements ShellFeature {
     /** Spec 59: toast background, primary and secondary text, hover overlay. */
     static final int BG = 0xFF1C2B33, TEXT = 0xFFF1F4F7, SECONDARY = 0x99FFFFFF, HOVER = 0x33FFFFFF,
-            BUTTON = 0x19FFFFFF;
+            BUTTON = 0x19FFFFFF, ACCENT = 0xFF0064E0;
 
     private LinearLayout box;
     private float density;
@@ -135,6 +139,7 @@ public final class ToastFeature implements ShellFeature {
         }
         card.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
+        final List<CountDownTimer> countdowns = new ArrayList<>();
         List<Notification.Action> actions = NotificationHub.actions(note);
         if (!actions.isEmpty()) {
             LinearLayout buttons = new LinearLayout(context);
@@ -153,6 +158,9 @@ public final class ToastFeature implements ShellFeature {
                 b.setBackground(rounded(BUTTON, 20));
                 b.setForeground(hoverFill(20));
                 b.setOnClickListener(v -> NotificationHub.runAction(action));
+                long countdown = ToastRules.countdownMs(
+                        action.getExtras().getString(ToastRules.EXTRA_COUNT_DOWN));
+                if (countdown > 0) countdowns.add(startCountdown(b, countdown));
                 LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT, dp(40));
                 if (i > 0) bLp.topMargin = dp(8);
@@ -164,6 +172,8 @@ public final class ToastFeature implements ShellFeature {
         card.setOnClickListener(v -> {
             // Stock: clicking a toast marks its notification clicked.
             NotificationHub.seen().set(note.key, SeenStates.State.CLICKED);
+            // Stock: clicking the toast stops its action countdowns.
+            for (CountDownTimer t : countdowns) t.cancel();
             NotificationHub.open(note);
         });
         card.setOnHoverListener((v, e) -> {
@@ -172,6 +182,30 @@ public final class ToastFeature implements ShellFeature {
             return false;
         });
         return card;
+    }
+
+    /**
+     * Stock countdown action: the button fills left to right with the accent as its time runs
+     * and clicks itself at the end.
+     */
+    private CountDownTimer startCountdown(final TextView button, final long totalMs) {
+        final GradientDrawable fill = new GradientDrawable();
+        fill.setColor(ACCENT);
+        fill.setCornerRadius(dp(20));
+        final ClipDrawable clip = new ClipDrawable(fill, Gravity.START, ClipDrawable.HORIZONTAL);
+        button.setBackground(new LayerDrawable(new Drawable[] {rounded(BUTTON, 20), clip}));
+        CountDownTimer timer = new CountDownTimer(totalMs, 100) {
+            @Override public void onTick(long left) {
+                clip.setLevel(ToastRules.countdownPercent(totalMs, left) * 100);
+            }
+
+            @Override public void onFinish() {
+                clip.setLevel(10000);
+                button.performClick();
+            }
+        };
+        timer.start();
+        return timer;
     }
 
     private static Drawable appIcon(Context context, String pkg) {

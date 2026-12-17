@@ -119,4 +119,28 @@ public final class ToastRules {
     public static boolean focusOpensFeed(boolean staysInFeed, boolean hasClickAction) {
         return staysInFeed && hasClickAction;
     }
+
+    /** Action extra naming a countdown length; the action runs itself when it ends (stock name). */
+    public static final String EXTRA_COUNT_DOWN = "count_down_duration";
+
+    /**
+     * An action button's countdown in ms, from a {@link Length} name (any case). Unknown
+     * names and INDEFINITE are DEFAULT, as stock reads them. Null name: no countdown, -1.
+     */
+    public static long countdownMs(String name) {
+        if (name == null) return -1;
+        for (Length l : Length.values()) {
+            if (l.name().equalsIgnoreCase(name)) {
+                return (l == Length.INDEFINITE ? Length.DEFAULT : l).seconds * 1000L;
+            }
+        }
+        return Length.DEFAULT.seconds * 1000L;
+    }
+
+    /** Countdown fill, 0 to 100, from the time left (stock: elapsed * 100 / total). */
+    public static int countdownPercent(long totalMs, long leftMs) {
+        if (totalMs <= 0) return 100;
+        long elapsed = Math.max(0, Math.min(totalMs, totalMs - leftMs));
+        return (int) (elapsed * 100 / totalMs);
+    }
 }
