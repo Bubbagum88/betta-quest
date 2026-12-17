@@ -249,4 +249,4 @@ address	status	betta	note
 001dcec0	read	-	Per-hand lookup of the hand-tracking state, same rule.
 001dd0ac	read	-	Tracked keyboard description as JSON: trackedKeyboardId, name, size, flags.
 001dda10	read	-	Input update runs after the frame begins: it checks the frame's predicted display time matches the one the frame loop saw, then updates every device for that time.
-001ddd54	read	-	Controller pose update: needs a pose provider and a controller-type device; locates grip and aim spaces at the frame time and stores them with their valid flags.
+001ddd54	read	-	Controller device update: needs a pose provider and a controller-type device. Copies the controller state into the device's button and axis arrays (buttons as 0/1, trigger and grip values, thumbstick x/y) and sets its pose from the stored pose with a height offset added to y.

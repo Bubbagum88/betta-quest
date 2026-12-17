@@ -383,7 +383,7 @@ words; no Meta code.
 | `001dd0ac` | `InputOpenXr.cpp` | read |  | Tracked keyboard description as JSON: trackedKeyboardId, name, size, flags. |
 | `001dd620` | `InputOpenXr.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_devices.c wm_haptic_envelope` | Haptic clip playback per hand: bytes /255 -> amplitudes, 2 ms per sample (duration = n * 2,000,000 ns), sent as an amplitude-envelope vibration (OpenXR type 1000173001); a controller of the second kind may use its own alternative clip; an empty clip asserts; failures are logged. |
 | `001dda10` | `InputOpenXr.cpp` | read |  | Input update runs after the frame begins: it checks the frame's predicted display time matches the one the frame loop saw, then updates every device for that time. |
-| `001ddd54` | `InputOpenXr.cpp` | read |  | Controller pose update: needs a pose provider and a controller-type device; locates grip and aim spaces at the frame time and stores them with their valid flags. |
+| `001ddd54` | `InputOpenXr.cpp` | read |  | Controller device update: needs a pose provider and a controller-type device. Copies the controller state into the device's button and axis arrays (buttons as 0/1, trigger and grip values, thumbstick x/y) and sets its pose from the stored pose with a height offset added to y. |
 | `001f7610` | `ObjectTraceComparator.cpp` | unread |  |  |
 | `001eab3c` | `OpenXrActionStateHelpers.cpp` | read |  | Boolean action state read (asserts success). |
 | `001eabd0` | `OpenXrActionStateHelpers.cpp` | read |  | Float action state read (asserts success). |
