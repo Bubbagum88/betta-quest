@@ -228,9 +228,16 @@ public final class NotificationHub {
             importance = n.priority > Notification.PRIORITY_DEFAULT
                     ? NotificationRules.IMPORTANCE_HIGH : NotificationRules.IMPORTANCE_DEFAULT;
         }
+        float progress = -1f;
+        if (extras != null) {
+            int max = extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0);
+            boolean indeterminate = extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false);
+            if (max > 0 && !indeterminate) progress = Math.max(0f, Math.min(1f, extras.getInt(Notification.EXTRA_PROGRESS, 0) / (float) max));
+        }
         return new Note(sbn.getKey(), sbn.getPackageName(), label(context, sbn.getPackageName()),
                 title == null ? null : title.toString(), text == null ? null : text.toString(),
-                n.category, n.getChannelId(), importance, sbn.getPostTime(), sbn.isClearable());
+                n.category, n.getChannelId(), importance, sbn.getPostTime(), sbn.isClearable(),
+                sbn.getGroupKey(), n.getGroup() != null, (n.flags & Notification.FLAG_GROUP_SUMMARY) != 0, progress);
     }
 
     private static String label(Context context, String pkg) {
