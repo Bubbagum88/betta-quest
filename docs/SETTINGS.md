@@ -22,7 +22,7 @@ stock item is done with an Android setting, a root-helper command, or a Betta pr
 
 Settings is laid out like the v50 stock panel (quest1-DECOMP spec 59 section 5, read from the
 decompiled panel): the first page is a search bar over a grid of category tiles (System, Wi-Fi,
-Guardian, Personalization, Storage, Apps, Notifications, Devices, Privacy). A tile opens its
+Guardian, Personalization, Storage, Apps, Notifications, Devices, Accessibility, Privacy). A tile opens its
 category: a side nav lists its sections, with a round button back to the grid, and the content shows
 one section under a toolbar title. A plain open shows the section last opened if that was under an
 hour ago, else the grid (`SettingsReopen`, stock's rule). Sizes live in `SettingsStyle` (spec 59
@@ -49,7 +49,7 @@ items). An item is built with one of four factories in `SettingItem`:
 `CatalogueSection` draws a group: it reads every item in one helper start (`Helper.requestAll`),
 draws a toggle or a choice for each, writes the changed one and re-reads. Item ids are the stock ids
 from spec 24, so deep links stay the same. Current groups: Wi-Fi, Bluetooth, Theme and text, Night
-light, Colour correction, Audio, Do not disturb, Screen and charging, Language, Date and time,
+light, Vision, Hearing, Sound, Do not disturb, Screen and charging, Language, Date and time,
 Developer (USB and Wireless debugging).
 
 To add an item: add it to a group in `SettingCatalogue`; if it is an Android setting, add its key and
