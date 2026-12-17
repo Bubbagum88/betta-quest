@@ -72,6 +72,7 @@ final class DockBar implements ShellFeature {
     /** Whether this bar may show the debug tab (Home's bar panel, which leaves room for it). */
     private final boolean debugTabAllowed;
     private BarDebugTab debugTab;
+    private BarStatusPill statusPill;
 
     DockBar() { this(false); }
 
@@ -100,6 +101,8 @@ final class DockBar implements ShellFeature {
         bindMiniIcon(root.findViewById(R.id.btn_notifs), "Notifications", "systemux://notifications");
         bindMiniIcon(root.findViewById(R.id.btn_quick), "Quick settings", "systemux://quick_settings");
         bindMiniIcon(root.findViewById(R.id.btn_settings), "Settings", "systemux://settings");
+        statusPill = new BarStatusPill(parent.getContext());
+        ((FrameLayout) root.findViewById(R.id.status_slot)).addView(statusPill.view());
         tiles = root.findViewById(R.id.dock_tiles);
         librarySlot = root.findViewById(R.id.library_slot);
         if (debugTabAllowed && BarDebugTab.enabled(parent.getContext())) return withDebugTab(root);
@@ -144,11 +147,13 @@ final class DockBar implements ShellFeature {
         updateForegroundPackage();
         rebuildTiles();
         if (debugTab != null) debugTab.resume();
+        if (statusPill != null) statusPill.resume();
     }
 
     @Override
     public void onHide() {
         if (debugTab != null) debugTab.stop();
+        if (statusPill != null) statusPill.stop();
         if (activityWatch != null) {
             activityWatch.run();
             activityWatch = null;
