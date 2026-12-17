@@ -100,6 +100,12 @@ bool wm_present(const WmDensity *d, WmShape shape, int wPx, int hPx, float radiu
 bool wm_hit(const WmPresentation *pr, WmVec3 start, WmVec3 dir, float maxLen,
             float *u, float *v, WmVec3 *hit);
 
+/* Hit test for a window's handles (drag bar, corner handles): as wm_hit,
+ * but a flat handle is only hit from the front (ray going from +Z to -Z),
+ * as VrShell's handle views do; cylinders are inside-out as before. */
+bool wm_hit_handle(const WmPresentation *pr, WmVec3 start, WmVec3 dir, float maxLen,
+                   float *u, float *v, WmVec3 *hit);
+
 /* ---- Resizing --------------------------------------------------------- */
 
 #define WM_RESIZE_MIN_W   320

@@ -11,7 +11,7 @@ panel geometry, input, drag and drop, control bar and bar host (quest1-DECOMP
 file named); **dropped** (Betta does not need it, reason given). Notes are our own
 words; no Meta code.
 
-**383 functions: 159 unread, 164 read, 54 rewritten, 6 dropped.**
+**383 functions: 155 unread, 167 read, 55 rewritten, 6 dropped.**
 
 ## Common/Layer/cpp (4/4)
 
@@ -133,15 +133,15 @@ words; no Meta code.
 | --- | --- | --- | --- | --- |
 | `002136a8` | `ShellFrameHelpers.cpp` | read |  | Debug: dumps the scene graph to /sdcard/scenegraph-dump-<time>.json and logs the adb command. Betta: debug-only, not ported. |
 
-## VrShell/Src/ComponentUI (5/13)
+## VrShell/Src/ComponentUI (7/13)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
 | `003160b0` | `AdaptabilityController.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_geom.c wm_adapt_init` | Adaptability controller: radius below minimum is fatal; handle starts at min + 0.2 m. |
 | `003172b0` | `AdaptabilityModeRequest.cpp` | read |  | Adaptability mode request JSON: key adaptabilityMode, must be a known mode string; anything else is logged and ignored. |
-| `00319148` | `CornerResizeHandlesUI.cpp` | unread |  |  |
+| `00319148` | `CornerResizeHandlesUI.cpp` | read |  | Corner resize handles: begin a drag on the named handle layer (asserts it exists). |
 | `0031b390` | `HandleUI.cpp` | read |  | Handle view shape: on a landscape-cylinder host the handle's own curve is set from the host's width and density so it bends with the panel; flat host = flat handle; other shapes assert. |
-| `0031c11c` | `HandleUI.cpp` | unread |  |  |
+| `0031c11c` | `HandleUI.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_geom.c wm_hit_handle` | Handle hit test: flat handles are hit only from the front (segment from +Z to -Z), unlike panels (either way); cylinder handles need the start inside and end outside the unit circle; u, v must land in 0..1. A cylinder handle's u is scaled to its share of the host's arc (not ported; Betta's handles are flat). |
 | `0031d040` | `HighlightView.cpp` | unread |  |  |
 | `0031dc20` | `LoadingView.cpp` | read |  | Loading view layout (units = metres per dp at the host): shifted 42 dp down when its option is on; uses 12 dp and 18 dp offsets for the icon and text; flat and landscape cylinder only. Exact roles of 12/18 not pinned. |
 | `0031e168` | `LoadingView.cpp` | unread |  |  |
@@ -238,13 +238,13 @@ words; no Meta code.
 | `00313174` | `VrShellMonitor.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_geom.c wm_empty_monitor_bounds` | Empty monitor bounds: 800 x 500 dp centred (width by the pixel angle, height by metres/px at the monitor radius); when the monitor shows a control bar the bottom extends 40 dp lower. |
 | `00313500` | `VrShellMonitor.cpp` | read |  | Monitor dimension reset: only for a non-empty monitor that needs it (asserts otherwise). |
 
-## VrShell/Src/DragDrop (15/17)
+## VrShell/Src/DragDrop (17/17)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
 | `0020c208` | `DragDropController.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_input.c wm_drag_update` | Drag update: ray into drag frame; intersect mode = meet the drag shape, offset = coords(now) - coords(grab), abort with "outside drag shape" on a miss; angular mode (ray yaw/pitch minus grab angles, wrapped, times shape sizes) read but not ported, its units are unresolved; yaw unwrapped by whole turns to stay near last frame. |
 | `0020ca78` | `DragDropController.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_input.c coords` | Drag offset coordinates per shape: cylinder (yaw, y), plane (x, z), sphere (yaw, pitch); disc and silo refused. |
-| `0020cb78` | `DragDropController.cpp` | unread |  |  |
+| `0020cb78` | `DragDropController.cpp` | read |  | Drag start/stop: a drag must not already be running (draggable and its node unset); plays the grab and drop sounds (drag_drop_audio_grab / drag_drop_audio_drop); finds the drop target under the pointer. |
 | `0020d20c` | `DragDropController.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_input.c wm_drop_update` | Drop target tracking: first hit carrying a drop target wins; on change the old target gets exit, then the new one enter. |
 | `0020db38` | `DragDropController.cpp` | read |  | Drag controller on background: clears drag state. |
 | `0020db78` | `DragDropController.cpp` | read |  | On headset mount the drag state must be empty (invariant). |
@@ -254,7 +254,7 @@ words; no Meta code.
 | `0020f044` | `ExternalDragController.cpp` | read |  | External drop target change: exit is handled before enter (same rule as wm_drop_update). |
 | `0020f148` | `ExternalDragController.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_input.c wm_drag_far_field` | External drag with no hit: the ray (in drag space) meets the far-field cylinder (radius from the environment, must be > 0); normal = radial direction outward; if the point is under 0.1 m it moves along the ray up to y = 0.1. A hit on an input route instead uses that target's transform. |
 | `0020f714` | `ExternalDragController.cpp` | read |  | Starting an external drag while one is running asserts (one external drag at a time). |
-| `0020fce0` | `ISDKDragDropController.cpp` | unread |  |  |
+| `0020fce0` | `ISDKDragDropController.cpp` | read |  | Hand-tracking drag events: the first event of a drag must be a grab start (others ignored); same grab/drop sounds. |
 | `00210364` | `ISDKDragDropController.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_input.c wm_drag_update` | Interaction-SDK drag controller's update: same rule as 0020c208. |
 | `00210bf4` | `ISDKDragDropController.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_input.c coords` | Interaction-SDK copy of the per-shape offset coordinates. |
 | `00210cf4` | `ISDKDragDropController.cpp` | read |  | Interaction-SDK drag controller on background: clears drag state. |

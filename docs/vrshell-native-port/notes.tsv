@@ -223,3 +223,7 @@ address	status	betta	note
 002000b0	read	-	System gesture icon drawn by a small shader (a quad with a procedural icon; shader is Meta's text, not carried). Only the behaviour (an icon near the hand when system gestures are available) is relevant.
 001b9010	read	-	Hand render data fill from the attached device (asserts one is attached).
 001b935c	read	-	Hand render keyboard proximity: nearest hand-joint distance to a tracked keyboard (1000 m when none); returns 0 at or inside the box, d / 0.06 m under 6 cm, else its default. Same 6 cm edge as wm_hand_fade.
+0031c11c	rewritten	xr-home/src/main/cpp/wm/wm_geom.c wm_hit_handle	Handle hit test: flat handles are hit only from the front (segment from +Z to -Z), unlike panels (either way); cylinder handles need the start inside and end outside the unit circle; u, v must land in 0..1. A cylinder handle's u is scaled to its share of the host's arc (not ported; Betta's handles are flat).
+0020cb78	read	-	Drag start/stop: a drag must not already be running (draggable and its node unset); plays the grab and drop sounds (drag_drop_audio_grab / drag_drop_audio_drop); finds the drop target under the pointer.
+0020fce0	read	-	Hand-tracking drag events: the first event of a drag must be a grab start (others ignored); same grab/drop sounds.
+00319148	read	-	Corner resize handles: begin a drag on the named handle layer (asserts it exists).

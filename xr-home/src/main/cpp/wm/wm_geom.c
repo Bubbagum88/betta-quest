@@ -149,8 +149,8 @@ bool wm_present(const WmDensity *d, WmShape shape, int wPx, int hPx, float radiu
     }
 }
 
-bool wm_hit(const WmPresentation *pr, WmVec3 start, WmVec3 dir, float maxLen,
-            float *u, float *v, WmVec3 *hit) {
+static bool hit_impl(const WmPresentation *pr, WmVec3 start, WmVec3 dir, float maxLen,
+                     bool frontOnly, float *u, float *v, WmVec3 *hit) {
     WmVec3 a = to_local(&pr->pose, start);
     WmVec3 b = to_local(&pr->pose, add(start, scale(dir, maxLen)));
     float hu, hv;
@@ -160,7 +160,9 @@ bool wm_hit(const WmPresentation *pr, WmVec3 start, WmVec3 dir, float maxLen,
     case WM_SHAPE_SCREEN: {
         /* The segment must cross the panel's plane (either way, as in
          * VrShell). */
-        if (!((a.z > 0.f && b.z <= 0.f) || (a.z < 0.f && b.z >= 0.f))) return false;
+        if (frontOnly ? !(a.z > 0.f && b.z < 0.f)
+                      : !((a.z > 0.f && b.z <= 0.f) || (a.z < 0.f && b.z >= 0.f)))
+            return false;
         float t = a.z / (a.z - b.z);
         lp = add(a, scale(sub(b, a), t));
         hu = lp.x / pr->widthM + 0.5f;
@@ -252,6 +254,16 @@ bool wm_panel_distance(const WmPresentation *pr, WmVec3 point, float *distance,
     if (distance) *distance = d;
     if (normal) *normal = wm_qrot(pr->pose.q, n);
     return true;
+}
+
+bool wm_hit(const WmPresentation *pr, WmVec3 start, WmVec3 dir, float maxLen,
+            float *u, float *v, WmVec3 *hit) {
+    return hit_impl(pr, start, dir, maxLen, false, u, v, hit);
+}
+
+bool wm_hit_handle(const WmPresentation *pr, WmVec3 start, WmVec3 dir, float maxLen,
+                   float *u, float *v, WmVec3 *hit) {
+    return hit_impl(pr, start, dir, maxLen, true, u, v, hit);
 }
 
 /* ---- resizing ---- */

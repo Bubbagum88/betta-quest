@@ -525,7 +525,23 @@ static void haptics(void) {
     CHECK(wm_haptic_envelope(clip, 0, a) == 0);
 }
 
+static void handle_hit(void) {
+    WmDensity d = wm_density(NULL, NULL, false, 0, 0);
+    WmPresentation p;
+    WmPose at = {{0, 0, 0, 1}, {0, 0, -2}};
+    CHECK(wm_present(&d, WM_SHAPE_FLAT, 400, 100, 2.f, 1.f, FULL, at, &p));
+    float u, v;
+    /* from the front: both hit */
+    CHECK(wm_hit(&p, (WmVec3){0, 0, 0}, (WmVec3){0, 0, -1}, 5, &u, &v, NULL));
+    CHECK(wm_hit_handle(&p, (WmVec3){0, 0, 0}, (WmVec3){0, 0, -1}, 5, &u, &v, NULL));
+    NEAR(u, 0.5f, 1e-5f);
+    /* from behind: a panel is hit, a handle is not */
+    CHECK(wm_hit(&p, (WmVec3){0, 0, -4}, (WmVec3){0, 0, 1}, 5, &u, &v, NULL));
+    CHECK(!wm_hit_handle(&p, (WmVec3){0, 0, -4}, (WmVec3){0, 0, 1}, 5, &u, &v, NULL));
+}
+
 int main(void) {
+    handle_hit();
     haptics();
     activate();
     empty_monitor();
