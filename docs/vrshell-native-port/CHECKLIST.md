@@ -449,7 +449,7 @@ words; no Meta code.
 | `001bd660` | `CoControllerRenderBehavior.cpp` | unread |  |  |
 | `001bc250` | `CoCursorRenderBehavior.cpp` | unread |  |  |
 | `001b9010` | `CoHandRenderBehavior.cpp` | read |  | Hand render data fill from the attached device (asserts one is attached). |
-| `001b935c` | `CoHandRenderBehavior.cpp` | read |  | Hand render keyboard proximity: fades the hand within 6 cm of a tracked keyboard (same 0.06 m edge as wm_hand_fade); far distance 1000 m when no keyboard. |
+| `001b935c` | `CoHandRenderBehavior.cpp` | read |  | Hand render keyboard proximity: nearest hand-joint distance to a tracked keyboard (1000 m when none); returns 0 at or inside the box, d / 0.06 m under 6 cm, else its default. Same 6 cm edge as wm_hand_fade. |
 | `001b1e6c` | `InputAssetSystem.cpp` | unread |  |  |
 | `001b4004` | `ModelCache.cpp` | unread |  |  |
 | `001b4290` | `ModelCache.cpp` | unread |  |  |

@@ -222,4 +222,4 @@ address	status	betta	note
 001d5cd0	read	-	Writes the blended bone matrices for skinning (bone count must fit the maximum).
 002000b0	read	-	System gesture icon drawn by a small shader (a quad with a procedural icon; shader is Meta's text, not carried). Only the behaviour (an icon near the hand when system gestures are available) is relevant.
 001b9010	read	-	Hand render data fill from the attached device (asserts one is attached).
-001b935c	read	-	Hand render keyboard proximity: fades the hand within 6 cm of a tracked keyboard (same 0.06 m edge as wm_hand_fade); far distance 1000 m when no keyboard.
+001b935c	read	-	Hand render keyboard proximity: nearest hand-joint distance to a tracked keyboard (1000 m when none); returns 0 at or inside the box, d / 0.06 m under 6 cm, else its default. Same 6 cm edge as wm_hand_fade.
