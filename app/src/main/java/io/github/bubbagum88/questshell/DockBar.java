@@ -64,7 +64,6 @@ final class DockBar implements ShellFeature {
     private List<AppEntry> apps = Collections.emptyList();
     private String lastStatusJson;
     private final Map<String, RunningApp> panelApps = new HashMap<>();
-    private FrameLayout librarySlot;
     private final Map<String, RunningApp> panelServices = new HashMap<>();
     private String foregroundVrPkg;
     private Runnable activityWatch;
@@ -99,12 +98,11 @@ final class DockBar implements ShellFeature {
         View root = LayoutInflater.from(parent.getContext()).inflate(R.layout.dock_bar, parent, false);
         bindMiniIcon(root.findViewById(R.id.btn_profile), "Profile", "systemux://profile");
         bindMiniIcon(root.findViewById(R.id.btn_notifs), "Notifications", "systemux://notifications");
-        bindMiniIcon(root.findViewById(R.id.btn_quick), "Quick settings", "systemux://quick_settings");
-        bindMiniIcon(root.findViewById(R.id.btn_settings), "Settings", "systemux://settings");
         statusPill = new BarStatusPill(parent.getContext());
         ((FrameLayout) root.findViewById(R.id.status_slot)).addView(statusPill.view());
+        // stock's quick-settings button is this pill (spec 51 section 2)
+        bindMiniIcon(statusPill.view(), "Quick settings", "systemux://quick_settings");
         tiles = root.findViewById(R.id.dock_tiles);
-        librarySlot = root.findViewById(R.id.library_slot);
         if (debugTabAllowed && BarDebugTab.enabled(parent.getContext())) return withDebugTab(root);
         return root;
     }
@@ -306,13 +304,11 @@ final class DockBar implements ShellFeature {
 
         Set<String> added = new HashSet<>();
         List<String> pins = host.pins().list();
-        int pinnedCount = 0;
         for (String pkg : pins) {
             if (added.add(pkg)) {
                 AppEntry app = byPkg.get(pkg);
                 if (app != null) {
                     addTile(app);
-                    pinnedCount++;
                 }
             }
         }
@@ -328,10 +324,10 @@ final class DockBar implements ShellFeature {
             }
         }
 
-        // Separator between pinned and recents ONLY if both exist
-        if (pinnedCount > 0 && !validRecents.isEmpty()) {
-            tiles.addView(createSeparator(context, density));
-        }
+        // Library follows the pins; a divider then separates what comes after it
+        tiles.addView(systemIconTile(context, R.drawable.ic_library, "Library",
+                "systemux://library", "com.oculus.panelapp.library.LibraryPanelService"));
+        int afterLibrary = tiles.getChildCount();
 
         for (AppEntry app : validRecents) {
             added.add(app.packageName);
@@ -348,10 +344,8 @@ final class DockBar implements ShellFeature {
         if (foregroundVrPkg != null && added.add(foregroundVrPkg)) {
             addTile(byPkg.get(foregroundVrPkg));
         }
-        if (librarySlot != null) {
-            librarySlot.removeAllViews();
-            librarySlot.addView(systemIconTile(context, R.drawable.ic_library, "Library",
-                    "systemux://library", "com.oculus.panelapp.library.LibraryPanelService"));
+        if (tiles.getChildCount() > afterLibrary) {
+            tiles.addView(createSeparator(context, density), afterLibrary);
         }
     }
 
@@ -446,8 +440,8 @@ final class DockBar implements ShellFeature {
     private static View createSeparator(Context context, float density) {
         View sep = new View(context);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                Math.round(1.5f * density), Math.round(28 * density));
-        lp.leftMargin = Math.round(6 * density);
+                Math.round(2 * density), Math.round(34 * density));
+        lp.leftMargin = Math.round(4 * density);
         lp.rightMargin = Math.round(6 * density);
         sep.setLayoutParams(lp);
         sep.setBackgroundColor(context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_dock_separator));
