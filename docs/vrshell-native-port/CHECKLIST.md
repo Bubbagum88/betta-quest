@@ -11,7 +11,7 @@ panel geometry, input, drag and drop, control bar and bar host (quest1-DECOMP
 file named); **dropped** (Betta does not need it, reason given). Notes are our own
 words; no Meta code.
 
-**383 functions: 80 unread, 236 read, 61 rewritten, 6 dropped.**
+**383 functions: 0 unread, 315 read, 62 rewritten, 6 dropped.**
 
 ## Common/Layer/cpp (4/4)
 
@@ -133,7 +133,7 @@ words; no Meta code.
 | --- | --- | --- | --- | --- |
 | `002136a8` | `ShellFrameHelpers.cpp` | read |  | Debug: dumps the scene graph to /sdcard/scenegraph-dump-<time>.json and logs the adb command. Betta: debug-only, not ported. |
 
-## VrShell/Src/ComponentUI (11/13)
+## VrShell/Src/ComponentUI (13/13)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
@@ -142,14 +142,14 @@ words; no Meta code.
 | `00319148` | `CornerResizeHandlesUI.cpp` | read |  | Corner resize handles: begin a drag on the named handle layer (asserts it exists). |
 | `0031b390` | `HandleUI.cpp` | read |  | Handle view shape: on a landscape-cylinder host the handle's own curve is set from the host's width and density so it bends with the panel; flat host = flat handle; other shapes assert. |
 | `0031c11c` | `HandleUI.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_geom.c wm_hit_handle` | Handle hit test: flat handles are hit only from the front (segment from +Z to -Z), unlike panels (either way); cylinder handles need the start inside and end outside the unit circle; u, v must land in 0..1. A cylinder handle's u is scaled to its share of the host's arc (not ported; Betta's handles are flat). |
-| `0031d040` | `HighlightView.cpp` | unread |  |  |
+| `0031d040` | `HighlightView.cpp` | read |  | Highlight frame around a view: centred on the view's rectangle, sized by its half extents; flat and landscape cylinder only, other shapes are logged as unsupported. |
 | `0031dc20` | `LoadingView.cpp` | read |  | Loading view layout (units = metres per dp at the host): shifted 42 dp down when its option is on; uses 12 dp and 18 dp offsets for the icon and text; flat and landscape cylinder only. Exact roles of 12/18 not pinned. |
 | `0031e168` | `LoadingView.cpp` | read |  | Loading view layout once its icon is in: flat and landscape cylinder panels only (other shapes are an error). On a cylinder the icon's texture width is half the panel's pixel width over its scaled size and it is centred (offset 0.5 - width/2); on a flat panel it is placed by half its scaled size. |
 | `0031e384` | `LoadingView.cpp` | read |  | Loading view resize: recomputes the icon's share of the panel the same way for each part (flat or landscape cylinder only). |
 | `0031e4f4` | `LoadingView.cpp` | read |  | Creates the loading view (named loading_view) on the panel with the shape's geometry; same shape rule. |
 | `0031f3a0` | `LoadingView.cpp` | read |  | Takes the loaded icon (only one response expected), builds the icon quad and lays it out. |
 | `0031ff3c` | `TriangleUI.cpp` | read |  | Triangle view shape: same curve-matching rule as the handle (landscape cylinder or flat only). |
-| `0031ffcc` | `TriangleUI.cpp` | unread |  |  |
+| `0031ffcc` | `TriangleUI.cpp` | read |  | Small triangle UI piece: half-width each side of its centre; flat or landscape cylinder; other shapes unsupported. |
 
 ## VrShell/Src/ControlBar (9/9)
 
@@ -260,12 +260,12 @@ words; no Meta code.
 | `00210cf4` | `ISDKDragDropController.cpp` | read |  | Interaction-SDK drag controller on background: clears drag state. |
 | `00210d48` | `ISDKDragDropController.cpp` | read |  | Same, second entry point. |
 
-## VrShell/Src/Graphics (17/29)
+## VrShell/Src/Graphics (29/29)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
-| `0036543c` | `CachedProgram.cpp` | unread |  |  |
-| `003654bc` | `CachedProgram.cpp` | unread |  |  |
+| `0036543c` | `CachedProgram.cpp` | read |  | Builds a cached GL program on first use (log). |
+| `003654bc` | `CachedProgram.cpp` | read |  | Same for a second program kind. |
 | `001ec85a` | `Compositor.cpp` | read |  | Compositor: a null surface added is an error. |
 | `00365d5c` | `Compositor.cpp` | read |  | Compositor: enables/disables the planar passthrough mask buffer; logs eye buffer size at VR mode entry. |
 | `003662e0` | `Compositor.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_layers.c wm_frame_begin` | Compositor begin frame: only from Uninitialized or FrameEnded. |
@@ -278,23 +278,23 @@ words; no Meta code.
 | `00366f40` | `Compositor.cpp` | read |  | Null surface check (second entry). |
 | `00366ff8` | `Compositor.cpp` | read |  | Draw surfaces: count added each frame is bounded by the list size. |
 | `00367688` | `Compositor.cpp` | read |  | Planar passthrough mask framebuffer creation (logs before/after). |
-| `003693a8` | `Framebuffer.cpp` | unread |  |  |
-| `00369694` | `Framebuffer.cpp` | unread |  |  |
+| `003693a8` | `Framebuffer.cpp` | read |  | Creates a render framebuffer, with or without multisample render-to-texture; an incomplete framebuffer is an error. |
+| `00369694` | `Framebuffer.cpp` | read |  | Framebuffer over colour and depth swapchains. |
 | `0036b590` | `LayerGeometryResource.cpp` | rewritten | `wm_rounded_outline, wm_corner_segments` | Panel layer geometry. Cylinder shapes: a 30-segment strip (31 points per edge) around the arc, y -1..1, texture u along the arc (v along it for portrait). Flat panels with a corner radius in pixels: border type 0 all corners, 1 left pair, 2 right pair, 3 top pair, 4 bottom pair; radius 0 = plain quad. Corner = quarter ellipse r/w by r/h, int(r*0.417) segments (at least 1), fan-triangulated. A radius past the type's limit (a 5-entry table in the binary, not read: needs libshell.so) logs and falls back to a quad; Betta uses the overlap limits instead. Its corner helper: corner 0 bottom-left, 1 bottom-right, 2 top-left, 3 top-right; writes the arc centre then n+1 arc points with matching texture coordinates. |
-| `0036a81c` | `LayerImage2.cpp` | unread |  |  |
-| `0036a9b8` | `LayerImage2.cpp` | unread |  |  |
-| `0036a9f4` | `LayerImage2.cpp` | unread |  |  |
-| `0036aa30` | `LayerImage2.cpp` | unread |  |  |
-| `0036aab0` | `LayerImage2.cpp` | unread |  |  |
-| `0036ae60` | `LayerImage2.cpp` | unread |  |  |
-| `0036cbbc` | `LayerSwapChainResource.cpp` | unread |  |  |
+| `0036a81c` | `LayerImage2.cpp` | read |  | Layer image from a surface definition (must be given). |
+| `0036a9b8` | `LayerImage2.cpp` | read |  | Layer image accessor. |
+| `0036a9f4` | `LayerImage2.cpp` | read |  | Layer image accessor. |
+| `0036aa30` | `LayerImage2.cpp` | read |  | Layer image accessor. |
+| `0036aab0` | `LayerImage2.cpp` | read |  | Layer image over a swapchain: size and format from the swapchain. |
+| `0036ae60` | `LayerImage2.cpp` | read |  | Layer image swapchain update. |
+| `0036cbbc` | `LayerSwapChainResource.cpp` | read |  | Creates a layer swapchain: needs a texture format and length of at least 1; a failed create is an error. |
 | `003712c0` | `ShellSurfaceRender.cpp` | read |  | Draws the shell's own surfaces (MicroUI) in GL: binds program, uniforms, textures and buffers per surface, skips state it already set; optional per-surface logging; every 600 frames logs average draw calls and binds per frame. |
-| `003726e0` | `TextureFromBuffer.cpp` | unread |  |  |
+| `003726e0` | `TextureFromBuffer.cpp` | read |  | Texture loaded from a file buffer; logs a failed load. |
 | `00372aa4` | `TransformHelpers.cpp` | read |  | Panel unit X axis at a texture point (flat: the panel's X; cylinder: the tangent at that angle; screen shape like flat; other shapes are an error). |
 | `00372c88` | `TransformHelpers.cpp` | read |  | Panel unit Y axis at a texture point (flat and cylinder: the panel's Y; portrait cylinder: the tangent). |
 | `00372e64` | `TransformHelpers.cpp` | rewritten | `wm_uv_normal` | Panel normal at a texture point: flat (and screen) the panel's -Z; cylinder the outward radial direction at that angle (portrait uses 1-v); returned normalised in world space. Betta returns the user-side direction (opposite sign), like wm_panel_distance. |
 
-## VrShell/Src/Graphics/MicroUI (11/16)
+## VrShell/Src/Graphics/MicroUI (16/16)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
@@ -309,52 +309,52 @@ words; no Meta code.
 | `00375630` | `SurfaceDefContainer.cpp` | read |  | Key lookup for the debug-draw surface. |
 | `003756c8` | `SurfaceDefContainer.cpp` | read |  | Gets the debug-draw surface, pooled or new. |
 | `003758b0` | `SurfaceDefContainer.cpp` | read |  | Per-frame render of the pooled surfaces: before/after hooks; rebuilds geometry when vertex or triangle counts changed, else only updates attributes or positions that changed. Batching detail of the shell's GL UI; Betta Home draws its own panels. |
-| `003735c8` | `UICommon.cpp` | unread |  |  |
-| `00377784` | `UIViewCollection.cpp` | unread |  |  |
-| `003777f8` | `UIViewCollection.cpp` | unread |  |  |
-| `00377f18` | `UIViewCollection.cpp` | unread |  |  |
-| `00377f24` | `UIViewContainer.cpp` | unread |  |  |
+| `003735c8` | `UICommon.cpp` | read |  | Tiny shared helper; nothing to port. |
+| `00377784` | `UIViewCollection.cpp` | read |  | Removes a view from a collection. |
+| `003777f8` | `UIViewCollection.cpp` | read |  | Lists a collection's views. |
+| `00377f18` | `UIViewCollection.cpp` | read |  | Adds a view to a collection. |
+| `00377f24` | `UIViewContainer.cpp` | read |  | UI container render: when any view's geometry is dirty all geometry is rebuilt, else only dirty attributes are updated. |
 
-## VrShell/Src/Graphics/MicroUI/Views (7/34)
+## VrShell/Src/Graphics/MicroUI/Views (34/34)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
 | `0036da20` | `LayoutTreeNode.cpp` | read |  | Layout node build: attaches its background, foreground and veil layer views (logs each one by node name) and lays their quads out over the node's bounds. |
 | `0036e2bc` | `LayoutTreeNode.cpp` | read |  | Makes a node's hit-test quads once local bounds are known: one from the bounds' corners, one centred on the node's position minus its offset with its half size each way. Building before bounds are computed is an error. |
 | `0036e898` | `LayoutTreeNode.cpp` | read |  | Moves a node's quads and child views into world space with the node's transform (one matrix-point transform per corner). Same bounds-before-build rule. |
-| `003723d8` | `Texture.cpp` | unread |  |  |
-| `0037249c` | `Texture.cpp` | unread |  |  |
-| `0037310c` | `UIOnPanelView.cpp` | unread |  |  |
-| `003731dc` | `UIOnPanelView.cpp` | unread |  |  |
-| `003732bc` | `UIOnPanelView.cpp` | unread |  |  |
-| `00373340` | `UIOnPanelView.cpp` | unread |  |  |
-| `003733dc` | `UIOnPanelView.cpp` | unread |  |  |
+| `003723d8` | `Texture.cpp` | read |  | Texture from an apk:///assets/ path; an invalid id is an error. |
+| `0037249c` | `Texture.cpp` | read |  | Texture data length check. |
+| `0037310c` | `UIOnPanelView.cpp` | read |  | On-panel view: set vertex colour, marks it changed. |
+| `003731dc` | `UIOnPanelView.cpp` | read |  | On-panel view: set the panel (shape and size); unsupported shapes logged. |
+| `003732bc` | `UIOnPanelView.cpp` | read |  | On-panel view: set circle scale. |
+| `00373340` | `UIOnPanelView.cpp` | read |  | On-panel view: set panel transform. |
+| `003733dc` | `UIOnPanelView.cpp` | read |  | On-panel view: set panel-to-world transform. |
 | `00373734` | `UIQuadOnPanelView.cpp` | read |  | Sets which corners of an on-panel UI quad are rounded (a 4-bit mask) and its radius; rejects bad parameters; marks the quad for rebuild. |
 | `003738b8` | `UIQuadOnPanelView.cpp` | rewritten | `wm_curved_quad_strips` | Vertex count of a UI quad on a cylinder panel: its length along the curve in panel pixels, less the corner radius at each rounded end, gives one strip per 13 px less one (at least 0); each rounded end adds its corner segments; 2*strips+4 vertices. Corners that need more length than the quad has are logged (shape, corners, radius) and drawn anyway. Flat panels use the plain quad. |
 | `00373b08` | `UIQuadOnPanelView.cpp` | read |  | Shape check for on-panel quads: only the panel shapes it can bend onto; logs an unsupported one. |
 | `00373c54` | `UIQuadOnPanelView.cpp` | read |  | Builds the bent quad's vertices: rounded corners as quarter arcs (90 degrees over the corner segments), the middle in 13 px steps, each point placed on the cylinder. Betta draws its panel content into the panel texture, so it does not bend 3D quads (wm_curved_quad_strips keeps the count rule). |
-| `00376250` | `UIQuadView.cpp` | unread |  |  |
-| `00376464` | `UIQuadView.cpp` | unread |  |  |
-| `00376528` | `UIQuadView.cpp` | unread |  |  |
-| `003767fc` | `UITexturedQuadOnPanelView.cpp` | unread |  |  |
-| `003768b0` | `UITexturedQuadOnPanelView.cpp` | unread |  |  |
-| `00376944` | `UITexturedQuadOnPanelView.cpp` | unread |  |  |
-| `00376ad4` | `UITexturedQuadView.cpp` | unread |  |  |
-| `00376b38` | `UITexturedQuadView.cpp` | unread |  |  |
-| `00376be4` | `UITexturedQuadView.cpp` | unread |  |  |
-| `00376db0` | `UITriangleOnPanelView.cpp` | unread |  |  |
-| `00376ea0` | `UITriangleOnPanelView.cpp` | unread |  |  |
-| `0037725c` | `UIViewBase.cpp` | unread |  |  |
-| `00377340` | `UIViewBase.cpp` | unread |  |  |
-| `00377374` | `UIViewBase.cpp` | unread |  |  |
-| `003773a4` | `UIViewBase.cpp` | unread |  |  |
-| `003773d4` | `UIViewBase.cpp` | unread |  |  |
-| `00377428` | `UIViewBase.cpp` | unread |  |  |
-| `00377474` | `UIViewBase.cpp` | unread |  |  |
-| `003775a8` | `UIViewBase.cpp` | unread |  |  |
-| `003775f8` | `UIViewBase.cpp` | unread |  |  |
+| `00376250` | `UIQuadView.cpp` | read |  | Quad view: set all vertex colours. |
+| `00376464` | `UIQuadView.cpp` | read |  | Quad view: set one vertex colour. |
+| `00376528` | `UIQuadView.cpp` | read |  | Quad view: set one vertex position. |
+| `003767fc` | `UITexturedQuadOnPanelView.cpp` | read |  | Textured on-panel quad: set texture coordinates. |
+| `003768b0` | `UITexturedQuadOnPanelView.cpp` | read |  | Textured on-panel quad without a texture id: logged. |
+| `00376944` | `UITexturedQuadOnPanelView.cpp` | read |  | Textured on-panel quad: texture coordinate count must match vertex count. |
+| `00376ad4` | `UITexturedQuadView.cpp` | read |  | Textured quad: set texture id. |
+| `00376b38` | `UITexturedQuadView.cpp` | read |  | Textured quad: set vertex texture coordinates. |
+| `00376be4` | `UITexturedQuadView.cpp` | read |  | Textured quad without a texture id: logged. |
+| `00376db0` | `UITriangleOnPanelView.cpp` | read |  | Triangle on a cylinder panel: strips per 13 px along the curve, as the on-panel quad; flat and cylinder only. |
+| `00376ea0` | `UITriangleOnPanelView.cpp` | read |  | Builds that triangle's vertices; same shape rule. |
+| `0037725c` | `UIViewBase.cpp` | read |  | UI view creation (numbered, logged). |
+| `00377340` | `UIViewBase.cpp` | read |  | Marks view geometry dirty. |
+| `00377374` | `UIViewBase.cpp` | read |  | Marks view positions dirty. |
+| `003773a4` | `UIViewBase.cpp` | read |  | Marks view attributes dirty. |
+| `003773d4` | `UIViewBase.cpp` | read |  | Counts triangles updated in a view. |
+| `00377428` | `UIViewBase.cpp` | read |  | Counts positions updated in a view. |
+| `00377474` | `UIViewBase.cpp` | read |  | Counts attributes updated in a view. |
+| `003775a8` | `UIViewBase.cpp` | read |  | View hover notification. |
+| `003775f8` | `UIViewBase.cpp` | read |  | View visibility change marks geometry dirty. |
 
-## VrShell/Src/Input (46/54)
+## VrShell/Src/Input (54/54)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
@@ -363,8 +363,8 @@ words; no Meta code.
 | `001d5cd0` | `CapSenseHandsComponent.cpp` | read |  | Writes the blended bone matrices for skinning (bone count must fit the maximum). |
 | `001d2260` | `ControllerPointer.cpp` | read |  | Controller pointer: loads the morph-mesh laser model (must have surfaces). Betta draws its own ray. |
 | `001d3c90` | `HandFadeCoordinator.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_devices.c wm_hand_fade wm_keyboard_hand_distance` | Hand fade near a tracked keyboard: no keyboard or keyboard space not located -> hands at alpha 1; else per hand: d < 0.025 m -> passthrough hand 1, rendered hand 0; d < 0.06 -> t = (0.06-d)/0.035, passthrough t, hand 1-t; else passthrough off, hand 1. Distance helper (no source path, so not its own row): Hand-to-keyboard distance: point into keyboard space, z - 0.025, box half-extents with +0.01 in Y; inside -> 0, else the largest per-axis excess. Direction of the transform (world -> keyboard) inferred from the quaternion sandwich. |
-| `001ebd50` | `HandMaskRenderComponent.cpp` | unread |  |  |
-| `0020767c` | `HandRenderComponent.cpp` | unread |  |  |
+| `001ebd50` | `HandMaskRenderComponent.cpp` | read |  | Creates the hand mask render component (logs start and success). |
+| `0020767c` | `HandRenderComponent.cpp` | read |  | Hand skinning: joint transforms times inverse bind poses (counts must match). |
 | `001cb5a8` | `InputManager.cpp` | read |  | Loads the cursor set from the APK's cursors/ folder by name; duplicate names are logged. Betta draws its own cursor. |
 | `001cbb98` | `InputManager.cpp` | dropped |  | Select-event tracking for telemetry (press/release pairs tagged with the interaction type, e.g. controllerpoke/handpoke). Betta sends no telemetry. |
 | `001cc224` | `InputManager.cpp` | read |  | Adds a controller device (builds its tracked-controller model). Telemetry event dropped. Betta: wm_devices_add. |
@@ -384,14 +384,14 @@ words; no Meta code.
 | `001dd620` | `InputOpenXr.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_devices.c wm_haptic_envelope` | Haptic clip playback per hand: bytes /255 -> amplitudes, 2 ms per sample (duration = n * 2,000,000 ns), sent as an amplitude-envelope vibration (OpenXR type 1000173001); a controller of the second kind may use its own alternative clip; an empty clip asserts; failures are logged. |
 | `001dda10` | `InputOpenXr.cpp` | read |  | Input update runs after the frame begins: it checks the frame's predicted display time matches the one the frame loop saw, then updates every device for that time. |
 | `001ddd54` | `InputOpenXr.cpp` | read |  | Controller device update: needs a pose provider and a controller-type device. Copies the controller state into the device's button and axis arrays (buttons as 0/1, trigger and grip values, thumbstick x/y) and sets its pose from the stored pose with a height offset added to y. |
-| `001f7610` | `ObjectTraceComparator.cpp` | unread |  |  |
+| `001f7610` | `ObjectTraceComparator.cpp` | read |  | Compares two ray-trace results by their objects (both need a transform node); used to order hits. |
 | `001eab3c` | `OpenXrActionStateHelpers.cpp` | read |  | Boolean action state read (asserts success). |
 | `001eabd0` | `OpenXrActionStateHelpers.cpp` | read |  | Float action state read (asserts success). |
 | `001eac60` | `OpenXrActionStateHelpers.cpp` | read |  | 2D vector action state read (asserts success). |
 | `001ead00` | `OpenXrActionStateHelpers.cpp` | read |  | Space location read (asserts success); returns identity on failure paths. |
 | `001eaf74` | `OpenXrPathHelpers.cpp` | read |  | Interaction profile names it knows: oculus/touch_controller and facebook/touch_controller_pro. |
-| `001eb0f0` | `PassthroughHandPresence.cpp` | unread |  |  |
-| `001eb460` | `PassthroughHandPresence.cpp` | unread |  |  |
+| `001eb0f0` | `PassthroughHandPresence.cpp` | read |  | Creates the passthrough hand presence (log). |
+| `001eb460` | `PassthroughHandPresence.cpp` | read |  | Passthrough hand presence per frame: makes or erases each hand's mask render (logs the erase) as that hand's state changes. The fade distances themselves are in wm_hand_fade. |
 | `001eb808` | `PassthroughHandPresence.cpp` | read |  | Passthrough hand overlay for the tracked keyboard: paused after 5 s with no keyboard in view, resumed when one returns. Tracked keyboards are not supported on Quest 1; not ported. |
 | `001ed488` | `QuickActionsMenu.cpp` | read |  | Quick actions (wrist) menu frame: 8-state machine showing/hiding its three parts; "home only (fast tap)" state fades a part out by 1/30 per frame. Betta has no wrist menu yet. |
 | `001f0f88` | `QuickActionsMenuLayoutV2.cpp` | read |  | Quick actions menu layout: requires the assistant, bug report, mic mute, home, passthrough, reorient and video capture buttons and wires each. |
@@ -409,11 +409,11 @@ words; no Meta code.
 | `002000b0` | `SystemIcons.cpp` | read |  | System gesture icon drawn by a small shader (a quad with a procedural icon; shader is Meta's text, not carried). Only the behaviour (an icon near the hand when system gestures are available) is relevant. |
 | `00201500` | `TrackedController.cpp` | read |  | Tracked controller constructor: handedness must be left or right. |
 | `00204210` | `TrackedController.cpp` | read |  | Tracked controller one-time set-up: loads the controller model from the OS model file (must have surfaces; animation types checked), sets two look values 1.5 and 0.825 (meaning not pinned) and table defaults. Betta draws its own controller (Meta meshes never shipped). |
-| `00209d84` | `TrackedKeyboardDeviceManager.cpp` | unread |  |  |
-| `00209f84` | `TrackedKeyboardDeviceManager.cpp` | unread |  |  |
-| `0020a0f8` | `TrackedKeyboardDeviceManager.cpp` | unread |  |  |
+| `00209d84` | `TrackedKeyboardDeviceManager.cpp` | read |  | Tracked keyboard became tracked (logs the id). |
+| `00209f84` | `TrackedKeyboardDeviceManager.cpp` | read |  | Adds a tracked keyboard input device by its tracked object id; its model name comes from the runtime, UNKNOWN if that fails. |
+| `0020a0f8` | `TrackedKeyboardDeviceManager.cpp` | read |  | Removes a tracked keyboard device by id (log). |
 
-## VrShell/Src/Input/Shaka (23/24)
+## VrShell/Src/Input/Shaka (24/24)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
@@ -428,7 +428,7 @@ words; no Meta code.
 | `001e4ae0` | `LegacyInteractionRouter.cpp` | read |  | Ray/cursor look per interaction: controller ray 0.35 alpha idle, 0.40 selected (width x1.25); hand ray fades with a 0..1 factor (0.41-0.25f, 0.4f, 0.2+0.8f) and 0.26/0.4/1 when selected; poke factor = distance/0.15 m clamped. Field meanings not pinned; not ported until a headset capture confirms them. |
 | `001e5648` | `LegacyInteractionRouter.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_devices.c wm_route_use_secondary` | Legacy pointer routing: finds the one primary and one secondary interaction (asserts if two); the secondary drives the legacy pointer only when the primary holds neither select button and the secondary holds one. Field meaning of the second select bit inferred (non-targeted select). |
 | `001e5988` | `LegacyInteractionRouter.cpp` | read |  | Converts an interaction's buttons to the legacy button mask (down/pressed/released words; bits per button index, left hand shifted). Mask already documented in specs 17/39; also builds the pointer matrix from the device pose. |
-| `001ea4f8` | `OculusBodyDriver.cpp` | unread |  |  |
+| `001ea4f8` | `OculusBodyDriver.cpp` | read |  | Body tracking driver frame: needs the input scene and the user's position entity; updates the body device. Betta has no body tracking. |
 | `001c2600` | `ShakaButtonMaps.h` | read |  | Android input driver frame: maps Android keyboard/mouse/gamepad events onto input devices; a mouse or keyboard device counts as active for 30 s after its last state change; the tracked keyboard has exactly one pose. |
 | `001c9dd4` | `ShakaButtonMaps.h` | read |  | Builds the Gamepad and Mouse button maps (enum checked); includes two hold-time entries of 0.4 s (double 0.4), matching the 0.4 s held-button rule. |
 | `001f3fe4` | `ShellSceneProvider.cpp` | read |  | Scene target bookkeeping: dumps the target list (id, transform node, layer name) and warns when the generation counter runs away (possible leaked targets); hit tests need the cached frame objects. |
@@ -442,15 +442,15 @@ words; no Meta code.
 | `001f83ec` | `ShellSceneSystem.cpp` | read |  | Builds and refreshes the scene input entities each frame: for every view that is hit-testable it makes or updates a selectable entity (with its shape and transform), adds grabbable and draggable entities with their context nodes, and removes entities whose views are gone. |
 | `001f9ed8` | `ShellSceneSystem.cpp` | read |  | Small accessor (needs the frame objects); nothing to port. |
 
-## VrShell/Src/InputVisuals (12/15)
+## VrShell/Src/InputVisuals (15/15)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
-| `001bd660` | `CoControllerRenderBehavior.cpp` | unread |  |  |
-| `001bc250` | `CoCursorRenderBehavior.cpp` | unread |  |  |
+| `001bd660` | `CoControllerRenderBehavior.cpp` | read |  | Controller visual per frame: needs a device; fills the hand/controller render data (visible, pressed state of three inputs, a value scaled by 1/100 for the animation) and the controller pose. |
+| `001bc250` | `CoCursorRenderBehavior.cpp` | read |  | Cursor drawing per frame: for each device's interaction picks the cursor for the device type and places it at the hit; a missing interaction or unknown device type is logged and skipped. |
 | `001b9010` | `CoHandRenderBehavior.cpp` | read |  | Hand render data fill from the attached device (asserts one is attached). |
 | `001b935c` | `CoHandRenderBehavior.cpp` | read |  | Hand render keyboard proximity: nearest hand-joint distance to a tracked keyboard (1000 m when none); returns 0 at or inside the box, d / 0.06 m under 6 cm, else its default. Same 6 cm edge as wm_hand_fade. |
-| `001b1e6c` | `InputAssetSystem.cpp` | unread |  |  |
+| `001b1e6c` | `InputAssetSystem.cpp` | read |  | Input asset setup (once only): loads the cursor assets by name, logging each, and rejects a duplicate cursor name. |
 | `001b4004` | `ModelCache.cpp` | read |  | Loads a model file from the OS/APK; an empty buffer, null file or file with no models is an error naming the path. |
 | `001b4290` | `ModelCache.cpp` | read |  | Model override: only when the debug shell setting debug_check_sdcard_for_shell_assets is on, reads /sdcard/oculus/<model name> whole and uses it as the override (logs it); if missing, logs and falls back to the OS/APK copy. Betta's optional user-supplied controller mesh follows the same idea with its own path (controllers thread). |
 | `001b46b0` | `ModelCache.cpp` | read |  | Hand inverse bind pose lookup (all are filled when the cache is built; a missing one is an error). |
@@ -462,32 +462,32 @@ words; no Meta code.
 | `001b773c` | `OpenXrAssetLoader.cpp` | read |  | Returns the loaded bytes of a controller render model (logs the size); an unknown path logs "not found". |
 | `001beaac` | `VisualizationSystem.cpp` | read |  | Input visuals: makes the visual archetype (named, e.g. controllerHand) for each new input component and cleans it up when removed; a missing archetype or a component never cleaned up is an error. |
 
-## VrShell/Src/SceneGraphV2 (0/22)
+## VrShell/Src/SceneGraphV2 (22/22)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
-| `001f3dfc` | `ComponentContainer.h` | unread |  |  |
-| `003143e0` | `ComponentContainer.h` | unread |  |  |
-| `0031452c` | `ComponentContainer.h` | unread |  |  |
-| `00314678` | `ComponentContainer.h` | unread |  |  |
-| `003268c0` | `ComponentContainer.h` | unread |  |  |
-| `0032f4c0` | `ComponentContainer.h` | unread |  |  |
-| `003cd3ac` | `ComponentContainer.h` | unread |  |  |
-| `001a61ac` | `FrameObjects.h` | unread |  |  |
-| `001e7e04` | `FrameObjects.h` | unread |  |  |
-| `0020dcac` | `FrameObjects.h` | unread |  |  |
-| `002149f8` | `FrameObjects.h` | unread |  |  |
-| `002b9178` | `FrameObjects.h` | unread |  |  |
-| `003c91c4` | `HitTestableHelpers.cpp` | unread |  |  |
-| `003caa1c` | `SceneGraphV2.h` | unread |  |  |
-| `003cac64` | `SceneGraphV2.h` | unread |  |  |
-| `003caecc` | `SceneGraphV2.h` | unread |  |  |
-| `003cb11c` | `SceneGraphV2.h` | unread |  |  |
-| `003cc7a0` | `TransformNode.cpp` | unread |  |  |
-| `003cc7fc` | `TransformNode.cpp` | unread |  |  |
-| `003ccdbc` | `TransformNode.cpp` | unread |  |  |
-| `003cd0b8` | `TransformNode.cpp` | unread |  |  |
-| `003cd134` | `TransformNode.cpp` | unread |  |  |
+| `001f3dfc` | `ComponentContainer.h` | read |  | Component container removal for one component kind (missing component or failed erase is an error). |
+| `003143e0` | `ComponentContainer.h` | read |  | Same removal helper, another component kind. |
+| `0031452c` | `ComponentContainer.h` | read |  | Same removal helper, another component kind. |
+| `00314678` | `ComponentContainer.h` | read |  | Same removal helper, another component kind. |
+| `003268c0` | `ComponentContainer.h` | read |  | Same removal helper, another component kind. |
+| `0032f4c0` | `ComponentContainer.h` | read |  | Same removal helper, another component kind. |
+| `003cd3ac` | `ComponentContainer.h` | read |  | Component container add: one instance of a component kind per container. |
+| `001a61ac` | `FrameObjects.h` | read |  | Per-frame cache of views of one interface kind (here panel apps): rebuilt each frame; an insertion clash is an error. |
+| `001e7e04` | `FrameObjects.h` | read |  | Same per-frame cache for hit-testable views. |
+| `0020dcac` | `FrameObjects.h` | read |  | Same per-frame cache for drop targets. |
+| `002149f8` | `FrameObjects.h` | read |  | Same per-frame cache for origin attachment hosts. |
+| `002b9178` | `FrameObjects.h` | read |  | Same per-frame cache for tooltips. |
+| `003c91c4` | `HitTestableHelpers.cpp` | rewritten | `wm_ray_surface_distance` | Ray distance to a panel's whole surface, edges ignored: flat (and screen) = its plane, hit from either side, forward only; landscape cylinder = the full cylinder; portrait = the same cylinder turned 90 degrees. Distance measured in panel space from the start to the crossing. Other shapes are an error. |
+| `003caa1c` | `SceneGraphV2.h` | read |  | Scene graph property update with the dirty-subtree rule (a property cannot be dirty only in a subtree). |
+| `003cac64` | `SceneGraphV2.h` | read |  | Same rule, another property. |
+| `003caecc` | `SceneGraphV2.h` | read |  | Same rule, another property. |
+| `003cb11c` | `SceneGraphV2.h` | read |  | Same rule, another property. |
+| `003cc7a0` | `TransformNode.cpp` | read |  | Scene graph root accessor (must exist). |
+| `003cc7fc` | `TransformNode.cpp` | read |  | Sets a node's parent: the root has none, a node cannot parent itself. |
+| `003ccdbc` | `TransformNode.cpp` | read |  | Node-to-ancestor transform (the ancestor must be found). |
+| `003cd0b8` | `TransformNode.cpp` | read |  | Field node accessor (must exist). |
+| `003cd134` | `TransformNode.cpp` | read |  | Compares two nodes' tree positions via their ancestors at a level (non-negative levels only). |
 
 ## VrShell/Src/SystemUX (12/12)
 

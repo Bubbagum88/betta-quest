@@ -240,6 +240,15 @@ bool wm_uv_to_world(const WmPresentation *pr, float u, float v, WmVec3 *world);
  * user-side convention of wm_panel_distance. False for a hidden panel. */
 bool wm_uv_normal(const WmPresentation *pr, float u, float v, WmVec3 *normal);
 
+/* Distance along a ray (from `start` in direction `dir`, any length) to a
+ * panel's whole surface, ignoring its edges: a flat panel's plane, hit
+ * from either side, or the full cylinder its arc lies on, crossed going
+ * outward (the user's side is inside). VrShell measures this for a held
+ * panel whose ray has slid off it. False when the ray runs away from the
+ * surface or the panel is hidden. Which cylinder crossing VrShell keeps
+ * for a ray starting outside was not read; Betta keeps the outward one. */
+bool wm_ray_surface_distance(const WmPresentation *pr, WmVec3 start, WmVec3 dir, float *dist);
+
 /* ---- Proximity (poke) ------------------------------------------------- */
 
 /* Signed distance (metres) from a point to a panel's surface and the

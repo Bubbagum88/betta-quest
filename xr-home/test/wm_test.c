@@ -668,6 +668,27 @@ static void uv_normal(void) {
     NEAR(n.x, 1.f, 1e-5f); NEAR(n.z, 0.f, 1e-5f);
     p.shape = WM_SHAPE_HIDDEN;
     CHECK(!wm_uv_normal(&p, 0.5f, 0.5f, &n));
+
+    /* surface distance ignores the panel's edges */
+    WmPose ahead = {{0, 0, 0, 1}, {0, 0, -2}};
+    CHECK(wm_present(&d, WM_SHAPE_FLAT, 400, 300, 2.f, 1.f, FULL, ahead, &p));
+    float dist;
+    /* aimed 45 degrees off, far past the small panel: plane still hit at 2*sqrt(2) */
+    CHECK(wm_ray_surface_distance(&p, (WmVec3){0, 0, 0}, (WmVec3){0.70710678f, 0, -0.70710678f}, &dist));
+    NEAR(dist, 2.828427f, 1e-4f);
+    CHECK(!wm_hit(&p, (WmVec3){0, 0, 0}, (WmVec3){0.70710678f, 0, -0.70710678f}, 10, NULL, NULL, NULL));
+    /* from behind, toward it: hit; away from it: none */
+    CHECK(wm_ray_surface_distance(&p, (WmVec3){0, 0, -3}, (WmVec3){0, 0, 1}, &dist));
+    NEAR(dist, 1.f, 1e-5f);
+    CHECK(!wm_ray_surface_distance(&p, (WmVec3){0, 0, 0}, (WmVec3){0, 0, 1}, &dist));
+    /* cylinder radius 2 round the user: any direction meets it at 2 */
+    CHECK(wm_present(&d, WM_SHAPE_CYL_LANDSCAPE, 400, 300, 2.f, 1.f, FULL, at, &p));
+    CHECK(wm_ray_surface_distance(&p, (WmVec3){0, 0, 0}, (WmVec3){0, 0, 1}, &dist));
+    NEAR(dist, 2.f, 1e-5f);
+    CHECK(wm_ray_surface_distance(&p, (WmVec3){1, 0, 0}, (WmVec3){1, 0, 0}, &dist));
+    NEAR(dist, 1.f, 1e-5f);
+    /* straight up the axis never meets it */
+    CHECK(!wm_ray_surface_distance(&p, (WmVec3){0, 0, 0}, (WmVec3){0, 1, 0}, &dist));
 }
 
 int main(void) {

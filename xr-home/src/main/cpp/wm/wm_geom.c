@@ -535,3 +535,33 @@ bool wm_uv_normal(const WmPresentation *pr, float u, float v, WmVec3 *normal) {
     if (normal) *normal = qrot(pr->pose.q, n);
     return true;
 }
+
+bool wm_ray_surface_distance(const WmPresentation *pr, WmVec3 start, WmVec3 dir, float *dist) {
+    WmVec3 a = to_local(&pr->pose, start);
+    WmVec3 d = qrot(qconj(pr->pose.q), dir);
+    float t;
+    switch (pr->shape) {
+    case WM_SHAPE_FLAT:
+    case WM_SHAPE_SCREEN:
+        if (d.z == 0.f) return false;
+        t = -a.z / d.z;
+        if (t < 0.f) return false;
+        break;
+    case WM_SHAPE_CYL_LANDSCAPE:
+    case WM_SHAPE_CYL_PORTRAIT: {
+        float r = pr->radius;
+        float qa = d.x * d.x + d.z * d.z;
+        float qb = 2.f * (a.x * d.x + a.z * d.z);
+        float qc = a.x * a.x + a.z * a.z - r * r;
+        float disc = qb * qb - 4.f * qa * qc;
+        if (qa <= 0.f || disc < 0.f) return false;
+        t = (-qb + sqrtf(disc)) / (2.f * qa);
+        if (t < 0.f) return false;
+        break;
+    }
+    default:
+        return false;
+    }
+    if (dist) *dist = t * sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
+    return true;
+}

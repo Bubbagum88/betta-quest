@@ -301,3 +301,83 @@ address	status	betta	note
 00372aa4	read	-	Panel unit X axis at a texture point (flat: the panel's X; cylinder: the tangent at that angle; screen shape like flat; other shapes are an error).
 00372c88	read	-	Panel unit Y axis at a texture point (flat and cylinder: the panel's Y; portrait cylinder: the tangent).
 00372e64	rewritten	wm_uv_normal	Panel normal at a texture point: flat (and screen) the panel's -Z; cylinder the outward radial direction at that angle (portrait uses 1-v); returned normalised in world space. Betta returns the user-side direction (opposite sign), like wm_panel_distance.
+003c91c4	rewritten	wm_ray_surface_distance	Ray distance to a panel's whole surface, edges ignored: flat (and screen) = its plane, hit from either side, forward only; landscape cylinder = the full cylinder; portrait = the same cylinder turned 90 degrees. Distance measured in panel space from the start to the crossing. Other shapes are an error.
+001a61ac	read	-	Per-frame cache of views of one interface kind (here panel apps): rebuilt each frame; an insertion clash is an error.
+001e7e04	read	-	Same per-frame cache for hit-testable views.
+0020dcac	read	-	Same per-frame cache for drop targets.
+002149f8	read	-	Same per-frame cache for origin attachment hosts.
+002b9178	read	-	Same per-frame cache for tooltips.
+001b1e6c	read	-	Input asset setup (once only): loads the cursor assets by name, logging each, and rejects a duplicate cursor name.
+001bc250	read	-	Cursor drawing per frame: for each device's interaction picks the cursor for the device type and places it at the hit; a missing interaction or unknown device type is logged and skipped.
+001bd660	read	-	Controller visual per frame: needs a device; fills the hand/controller render data (visible, pressed state of three inputs, a value scaled by 1/100 for the animation) and the controller pose.
+001ea4f8	read	-	Body tracking driver frame: needs the input scene and the user's position entity; updates the body device. Betta has no body tracking.
+001eb0f0	read	-	Creates the passthrough hand presence (log).
+001eb460	read	-	Passthrough hand presence per frame: makes or erases each hand's mask render (logs the erase) as that hand's state changes. The fade distances themselves are in wm_hand_fade.
+001ebd50	read	-	Creates the hand mask render component (logs start and success).
+0020767c	read	-	Hand skinning: joint transforms times inverse bind poses (counts must match).
+00209d84	read	-	Tracked keyboard became tracked (logs the id).
+00209f84	read	-	Adds a tracked keyboard input device by its tracked object id; its model name comes from the runtime, UNKNOWN if that fails.
+0020a0f8	read	-	Removes a tracked keyboard device by id (log).
+001f3dfc	read	-	Component container removal for one component kind (missing component or failed erase is an error).
+003143e0	read	-	Same removal helper, another component kind.
+0031452c	read	-	Same removal helper, another component kind.
+00314678	read	-	Same removal helper, another component kind.
+003268c0	read	-	Same removal helper, another component kind.
+0032f4c0	read	-	Same removal helper, another component kind.
+003cd3ac	read	-	Component container add: one instance of a component kind per container.
+001f7610	read	-	Compares two ray-trace results by their objects (both need a transform node); used to order hits.
+0031d040	read	-	Highlight frame around a view: centred on the view's rectangle, sized by its half extents; flat and landscape cylinder only, other shapes are logged as unsupported.
+0031ffcc	read	-	Small triangle UI piece: half-width each side of its centre; flat or landscape cylinder; other shapes unsupported.
+00376db0	read	-	Triangle on a cylinder panel: strips per 13 px along the curve, as the on-panel quad; flat and cylinder only.
+00376ea0	read	-	Builds that triangle's vertices; same shape rule.
+0036543c	read	-	Builds a cached GL program on first use (log).
+003654bc	read	-	Same for a second program kind.
+003693a8	read	-	Creates a render framebuffer, with or without multisample render-to-texture; an incomplete framebuffer is an error.
+00369694	read	-	Framebuffer over colour and depth swapchains.
+0036a81c	read	-	Layer image from a surface definition (must be given).
+0036a9b8	read	-	Layer image accessor.
+0036a9f4	read	-	Layer image accessor.
+0036aa30	read	-	Layer image accessor.
+0036aab0	read	-	Layer image over a swapchain: size and format from the swapchain.
+0036ae60	read	-	Layer image swapchain update.
+0036cbbc	read	-	Creates a layer swapchain: needs a texture format and length of at least 1; a failed create is an error.
+003723d8	read	-	Texture from an apk:///assets/ path; an invalid id is an error.
+0037249c	read	-	Texture data length check.
+003726e0	read	-	Texture loaded from a file buffer; logs a failed load.
+0037310c	read	-	On-panel view: set vertex colour, marks it changed.
+003731dc	read	-	On-panel view: set the panel (shape and size); unsupported shapes logged.
+003732bc	read	-	On-panel view: set circle scale.
+00373340	read	-	On-panel view: set panel transform.
+003733dc	read	-	On-panel view: set panel-to-world transform.
+003735c8	read	-	Tiny shared helper; nothing to port.
+00376250	read	-	Quad view: set all vertex colours.
+00376464	read	-	Quad view: set one vertex colour.
+00376528	read	-	Quad view: set one vertex position.
+003767fc	read	-	Textured on-panel quad: set texture coordinates.
+003768b0	read	-	Textured on-panel quad without a texture id: logged.
+00376944	read	-	Textured on-panel quad: texture coordinate count must match vertex count.
+00376ad4	read	-	Textured quad: set texture id.
+00376b38	read	-	Textured quad: set vertex texture coordinates.
+00376be4	read	-	Textured quad without a texture id: logged.
+0037725c	read	-	UI view creation (numbered, logged).
+00377340	read	-	Marks view geometry dirty.
+00377374	read	-	Marks view positions dirty.
+003773a4	read	-	Marks view attributes dirty.
+003773d4	read	-	Counts triangles updated in a view.
+00377428	read	-	Counts positions updated in a view.
+00377474	read	-	Counts attributes updated in a view.
+003775a8	read	-	View hover notification.
+003775f8	read	-	View visibility change marks geometry dirty.
+00377784	read	-	Removes a view from a collection.
+003777f8	read	-	Lists a collection's views.
+00377f18	read	-	Adds a view to a collection.
+00377f24	read	-	UI container render: when any view's geometry is dirty all geometry is rebuilt, else only dirty attributes are updated.
+003caa1c	read	-	Scene graph property update with the dirty-subtree rule (a property cannot be dirty only in a subtree).
+003cac64	read	-	Same rule, another property.
+003caecc	read	-	Same rule, another property.
+003cb11c	read	-	Same rule, another property.
+003cc7a0	read	-	Scene graph root accessor (must exist).
+003cc7fc	read	-	Sets a node's parent: the root has none, a node cannot parent itself.
+003ccdbc	read	-	Node-to-ancestor transform (the ancestor must be found).
+003cd0b8	read	-	Field node accessor (must exist).
+003cd134	read	-	Compares two nodes' tree positions via their ancestors at a level (non-negative levels only).
