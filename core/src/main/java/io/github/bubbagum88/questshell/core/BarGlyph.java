@@ -20,6 +20,7 @@ public final class BarGlyph extends View {
     private int color;
     private float level = 1f;
     private boolean charging;
+    private BarStatus.Wifi wifi = BarStatus.Wifi.FULL;
 
     public BarGlyph(Context context, Kind kind, int color) {
         super(context);
@@ -36,6 +37,12 @@ public final class BarGlyph extends View {
         invalidate();
     }
 
+    /** Which Wi-Fi glyph to draw: arcs for the signal, a slash for no internet or off. */
+    public void setWifi(BarStatus.Wifi wifi) {
+        this.wifi = wifi;
+        invalidate();
+    }
+
     @Override
     protected void onDraw(Canvas c) {
         float u = Math.min(getWidth(), getHeight()) / 24f;
@@ -49,12 +56,24 @@ public final class BarGlyph extends View {
             case WIFI: {
                 // three arcs and a dot, fanning up from a point below centre
                 float baseY = cy + 7 * u;
-                for (int i = 1; i <= 3; i++) {
+                int arcs;
+                switch (wifi) {
+                    case LOW: arcs = 1; break;
+                    case MID: arcs = 2; break;
+                    case FULL: arcs = 3; break;
+                    case NO_INTERNET: arcs = 3; break;
+                    default: arcs = 0; break;
+                }
+                for (int i = 1; i <= arcs; i++) {
                     float r = i * 4.5f * u;
                     c.drawArc(new RectF(cx - r, baseY - r, cx + r, baseY + r), 225, 90, false, paint);
                 }
                 paint.setStyle(Paint.Style.FILL);
                 c.drawCircle(cx, baseY, 1.4f * u, paint);
+                if (wifi == BarStatus.Wifi.NO_INTERNET || wifi == BarStatus.Wifi.OFF) {
+                    paint.setStyle(Paint.Style.STROKE);
+                    c.drawLine(cx - 9 * u, cy - 9 * u, cx + 9 * u, cy + 9 * u, paint);
+                }
                 break;
             }
             case BATTERY: {
