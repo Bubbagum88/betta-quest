@@ -330,6 +330,15 @@ void wm_side_by_side(const WmDensity *d, const int *widthPx, int n, int resizing
     for (int i = 0; i < n; i++) yaw[i] = pa * (float)offsetPx[i];
 }
 
+WmBounds wm_empty_monitor_bounds(const WmDensity *d, float radius, bool withControlBar) {
+    float pa = wm_px_angle(d), pm = wm_px_metres(d, radius);
+    float w = (float)wm_dp_to_px(d, WM_EMPTY_MONITOR_W_DP);
+    float h = (float)wm_dp_to_px(d, WM_EMPTY_MONITOR_H_DP);
+    WmBounds b = {-w * 0.5f * pa, w * 0.5f * pa, -h * 0.5f * pm, h * 0.5f * pm};
+    if (withControlBar) b.yMin -= (float)wm_dp_to_px(d, WM_CONTROL_BAR_H_DP) * pm;
+    return b;
+}
+
 WmBounds wm_desktop_bounds(const WmDensity *d, float radius, const int *offsetPx,
                            const int *widthPx, const int *heightPx, int n) {
     WmBounds b = {0, 0, 0, 0};

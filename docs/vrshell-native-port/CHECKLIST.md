@@ -11,7 +11,7 @@ panel geometry, input, drag and drop, control bar and bar host (quest1-DECOMP
 file named); **dropped** (Betta does not need it, reason given). Notes are our own
 words; no Meta code.
 
-**383 functions: 249 unread, 78 read, 51 rewritten, 5 dropped.**
+**383 functions: 241 unread, 85 read, 52 rewritten, 5 dropped.**
 
 ## Common/Layer/cpp (4/4)
 
@@ -180,7 +180,7 @@ words; no Meta code.
 | `0027a1e0` | `SwapChainApiOpenXr.cpp` | unread |  |  |
 | `0027a41c` | `SwapChainApiOpenXr.cpp` | unread |  |  |
 
-## VrShell/Src/Desktop (26/53)
+## VrShell/Src/Desktop (34/53)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
@@ -199,16 +199,16 @@ words; no Meta code.
 | `002ff168` | `LegacyBrowserRecovery.cpp` | unread |  |  |
 | `002ff320` | `LegacyBrowserRecovery.cpp` | unread |  |  |
 | `002ff5b0` | `LegacyBrowserRecovery.cpp` | unread |  |  |
-| `00302998` | `PanelAppResizable.cpp` | unread |  |  |
+| `00302998` | `PanelAppResizable.cpp` | read |  | Resizable panel update: keeps resize handles only when the panel is resizable, the desktop type allows it and the panel has its main layer; rebuilds the handles when the corner/edge options change. |
 | `00302b7c` | `PanelAppResizable.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_geom.c wm_on_resize_edge` | On-resize-edge: fraction = layoutScale*24/widthPx; u below it or above 1-it. |
-| `00302de8` | `PanelAppResizable.cpp` | unread |  |  |
-| `00303130` | `PanelAppResizable.cpp` | unread |  |  |
+| `00302de8` | `PanelAppResizable.cpp` | read |  | Starting a resize on a panel that can't resize asserts. |
+| `00303130` | `PanelAppResizable.cpp` | read |  | Cancelling a resize when none is running asserts. |
 | `002f247c` | `PanelAppsManager.cpp` | unread |  |  |
 | `00303438` | `PanelAppsManager.cpp` | unread |  |  |
 | `00303758` | `PanelAppsManager.cpp` | unread |  |  |
 | `003038c0` | `PanelAppsManager.cpp` | unread |  |  |
 | `00303ec0` | `PanelAppsManager.cpp` | unread |  |  |
-| `003040b0` | `PanelAppsManager.cpp` | unread |  |  |
+| `003040b0` | `PanelAppsManager.cpp` | read |  | Last-opened panel list per monitor: skips headless panel services; logs inserts. |
 | `0030424c` | `PanelAppsManager.cpp` | unread |  |  |
 | `00304494` | `PanelAppsManager.cpp` | unread |  |  |
 | `00304684` | `PanelAppsManager.cpp` | unread |  |  |
@@ -233,10 +233,10 @@ words; no Meta code.
 | `00311840` | `VrShellDesktopBase.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_desktop.c wm_desktop_move` | Background swap of a component between monitors. |
 | `003119f4` | `VrShellDesktopBase.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_desktop.c wm_desktop_swap` | Swap two monitors' panels; refused with an empty monitor. |
 | `00312148` | `VrShellDesktopBase.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_desktop.c wm_desktop_move` | Move a panel between monitors: cooperative desktop only, both monitor ids valid. |
-| `00312d00` | `VrShellMonitor.cpp` | unread |  |  |
-| `00312f0c` | `VrShellMonitor.cpp` | unread |  |  |
-| `00313174` | `VrShellMonitor.cpp` | unread |  |  |
-| `00313500` | `VrShellMonitor.cpp` | unread |  |  |
+| `00312d00` | `VrShellMonitor.cpp` | read |  | Monitor frame: follows its foreground panel's size; when the size changes it rebuilds the presentation (flat or landscape cylinder only; other shapes assert), crop full. |
+| `00312f0c` | `VrShellMonitor.cpp` | read |  | Monitor presentation getter (asserts it exists). |
+| `00313174` | `VrShellMonitor.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_geom.c wm_empty_monitor_bounds` | Empty monitor bounds: 800 x 500 dp centred (width by the pixel angle, height by metres/px at the monitor radius); when the monitor shows a control bar the bottom extends 40 dp lower. |
+| `00313500` | `VrShellMonitor.cpp` | read |  | Monitor dimension reset: only for a non-empty monitor that needs it (asserts otherwise). |
 
 ## VrShell/Src/DragDrop (15/17)
 

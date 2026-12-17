@@ -133,3 +133,11 @@ address	status	betta	note
 0020e5d8	read	-	External drag frame: no animating state here; needs source telemetry (dropped in Betta) and a drag parent after positioning; updates the drop target.
 0020f044	read	-	External drop target change: exit is handled before enter (same rule as wm_drop_update).
 0020f714	read	-	Starting an external drag while one is running asserts (one external drag at a time).
+00313174	rewritten	xr-home/src/main/cpp/wm/wm_geom.c wm_empty_monitor_bounds	Empty monitor bounds: 800 x 500 dp centred (width by the pixel angle, height by metres/px at the monitor radius); when the monitor shows a control bar the bottom extends 40 dp lower.
+00312d00	read	-	Monitor frame: follows its foreground panel's size; when the size changes it rebuilds the presentation (flat or landscape cylinder only; other shapes assert), crop full.
+00312f0c	read	-	Monitor presentation getter (asserts it exists).
+00313500	read	-	Monitor dimension reset: only for a non-empty monitor that needs it (asserts otherwise).
+00302998	read	-	Resizable panel update: keeps resize handles only when the panel is resizable, the desktop type allows it and the panel has its main layer; rebuilds the handles when the corner/edge options change.
+00302de8	read	-	Starting a resize on a panel that can't resize asserts.
+00303130	read	-	Cancelling a resize when none is running asserts.
+003040b0	read	-	Last-opened panel list per monitor: skips headless panel services; logs inserts.

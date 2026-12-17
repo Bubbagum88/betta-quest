@@ -497,7 +497,19 @@ static void far_field(void) {
     CHECK(!wm_drag_far_field((WmVec3){20, 1, 0}, (WmVec3){-1, 0, 0}, 10, &pos, &n)); /* outside */
 }
 
+static void empty_monitor(void) {
+    WmDensity d = wm_density(NULL, NULL, false, 0, 0);   /* 16 px/deg */
+    WmBounds b = wm_empty_monitor_bounds(&d, 1.f, false);
+    /* 800 dp at 16 px/deg = 50 degrees wide; 500 dp at r 1 m = 0.5454 m tall */
+    NEAR(b.yawMax, 25.f * 3.14159265f / 180.f, 1e-5f); NEAR(b.yawMin, -b.yawMax, 0);
+    NEAR(b.yMax, 250.f * 2.f * 3.14159265f / (16.f * 360.f), 1e-5f); NEAR(b.yMin, -b.yMax, 0);
+    WmBounds c = wm_empty_monitor_bounds(&d, 1.f, true);
+    NEAR(c.yMax, b.yMax, 0);
+    NEAR(c.yMin, b.yMin - 40.f * 2.f * 3.14159265f / (16.f * 360.f), 1e-5f); /* bar strip */
+}
+
 int main(void) {
+    empty_monitor();
     far_field();
     drag_item();
     uv_world();

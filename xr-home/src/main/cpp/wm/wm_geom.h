@@ -138,6 +138,11 @@ typedef struct { float yawMin, yawMax, yMin, yMax; } WmBounds;
 void wm_side_by_side(const WmDensity *d, const int *widthPx, int n, int resizing,
                      int anchorPx, float gapDp, int *offsetPx, float *yaw);
 
+/* Bounds of an empty monitor around its centre: 800 x 500 dp (yaw from
+ * the pixel angle, height from metres per pixel at `radius`). With a
+ * control bar the bottom reaches 40 dp lower, as in VrShell. */
+WmBounds wm_empty_monitor_bounds(const WmDensity *d, float radius, bool withControlBar);
+
 /* Bounds of the desktop: union of window bounds, grown by 16 dp. */
 WmBounds wm_desktop_bounds(const WmDensity *d, float radius, const int *offsetPx,
                            const int *widthPx, const int *heightPx, int n);
