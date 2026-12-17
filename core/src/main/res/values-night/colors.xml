@@ -15,7 +15,8 @@
     <color name="vr_pill_active">#4C8BF5</color>
     <color name="vr_pill_background">#888888</color>
     <color name="vr_tile_hover">#33FFFFFF</color>
-    <color name="vr_tile_pressed">#44000000</color>
+    <color name="vr_tile_pressed">#19FFFFFF</color>
+    <color name="vr_running_dot">#33FFFFFF</color>
 
     <!-- Buttons -->
     <color name="vr_btn_text">#F4F7FF</color>

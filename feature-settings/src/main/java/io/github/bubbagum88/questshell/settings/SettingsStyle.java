@@ -55,6 +55,11 @@ final class SettingsStyle {
 
     /** Corners (section 3, newer set). */
     static final int CARD_CORNER = 16;
+    /** Info box corner and side margin (spec 59). */
+    static final int INFO_CORNER = 12;
+    /** Round badge behind a category glyph on a grid tile (Betta's own). */
+    static final int TILE_GLYPH_SIZE = 32;
+    static final int INFO_SIDE_MARGIN = 24;
     static final int FIELD_CORNER = 20;
 
     /** Type sizes, sp (spec 59 section 2): Body 1 and Body 2. */

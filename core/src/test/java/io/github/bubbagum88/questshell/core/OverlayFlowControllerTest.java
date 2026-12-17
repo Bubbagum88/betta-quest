@@ -16,6 +16,8 @@ public class OverlayFlowControllerTest {
             new OverlayFlowController.Listener() {
                 public void onFlowChanged(OverlayFlow f, boolean a) { events.add(f + (a ? "+" : "-")); }
                 public void onInputFocusChanged(boolean f) { events.add("focus=" + f); }
+                public void onReset(OverlayFlowController.ResetReason r) { events.add("reset=" + r); }
+                public void onCue(OverlayFlowController.Cue cue) { events.add("cue=" + cue); }
             });
 
     @Test public void exclusiveDialogTakesFocusAndReleasesIt() {
@@ -33,13 +35,54 @@ public class OverlayFlowControllerTest {
         assertEquals(Arrays.asList("NON_MODAL+"), events);
     }
 
-    @Test public void focusHeldUntilLastFocusFlowEnds() {
+    @Test public void oneFlowAtATime() {
         c.activate(OverlayFlow.KEYBOARD);
-        c.activate(OverlayFlow.EXCLUSIVE_DIALOG);
-        c.deactivate(OverlayFlow.KEYBOARD);
-        assertTrue(c.hasInputFocus());
-        c.deactivate(OverlayFlow.EXCLUSIVE_DIALOG);
+        c.activate(OverlayFlow.NON_MODAL);
+        assertEquals(OverlayFlow.NON_MODAL, c.current());
+        assertFalse(c.isActive(OverlayFlow.KEYBOARD));
         assertFalse(c.hasInputFocus());
+        assertEquals(Arrays.asList("KEYBOARD+", "focus=true", "KEYBOARD-", "NON_MODAL+", "focus=false"), events);
+        assertFalse(c.deactivate(OverlayFlow.KEYBOARD));
+    }
+
+    @Test public void routingTriesGuardianThenKeyboardThenDesktop() {
+        assertEquals(OverlayFlow.GUARDIAN, c.route("g", u -> u.equals("g"), u -> true));
+        assertEquals(OverlayFlow.KEYBOARD, c.route("k", u -> false, u -> u.equals("k")));
+        events.clear();
+        assertEquals(OverlayFlow.DESKTOP, c.route("x", u -> false, u -> false));
+        assertTrue(events.contains("cue=APPEAR"));
+        events.clear();
+        c.route("y", u -> false, u -> false);
+        assertFalse(events.contains("cue=APPEAR"));   // desktop already up: no second cue
+    }
+
+    @Test public void homeButtonDismissesUnlessGuardianIsUp() {
+        c.onForegroundPackage("com.example.game");
+        c.activate(OverlayFlow.GUARDIAN);
+        assertFalse(c.onHomeButton());
+        assertTrue(c.isActive(OverlayFlow.GUARDIAN));
+        c.activate(OverlayFlow.DESKTOP);
+        events.clear();
+        assertTrue(c.onHomeButton());
+        assertNull(c.current());
+        assertNull(c.primaryPackage());
+        assertEquals(Arrays.asList("DESKTOP-", "focus=false", "reset=RESUME_PRIMARY", "cue=DISMISS"), events);
+    }
+
+    @Test public void anotherAppResetsTheOverlay() {
+        c.onPrimaryPackage("a", false, false, false);
+        c.activate(OverlayFlow.DESKTOP);
+        events.clear();
+        assertFalse(c.onPrimaryPackage("a", false, false, false));
+        assertTrue(c.isActive(OverlayFlow.DESKTOP));
+        assertTrue(c.onPrimaryPackage("b", false, true, false));
+        assertNull(c.current());
+        assertEquals("b", c.primaryPackage());
+        assertTrue(events.contains("reset=PRIMARY_CHANGED_IMMERSIVE"));
+        c.activate(OverlayFlow.DESKTOP);
+        assertTrue(c.onPrimaryPackage("c", false, false, true));   // silent: no reset
+        assertTrue(c.isActive(OverlayFlow.DESKTOP));
+        assertEquals("b", c.primaryPackage());
     }
 
     @Test public void repeatedActivateAndDeactivateAreNoOps() {

@@ -8,6 +8,8 @@
          headset: SecurityException in addToDisplay). A normal permission,
          granted at install; no wake locks are taken by Betta itself. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Microphone mute switch in quick settings (AudioManager.setMicrophoneMute). -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- Android 10 lists every installed app without extra permissions. -->

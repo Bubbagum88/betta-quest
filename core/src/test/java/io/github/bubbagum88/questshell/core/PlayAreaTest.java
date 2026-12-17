@@ -20,9 +20,10 @@ public class PlayAreaTest {
         // A 2 m x 2 m square traced corner to corner.
         PlayArea a = PlayArea.fromTrace(new float[] {-1, 1, 1, -1}, new float[] {-1, -1, 1, 1});
         assertNotNull(a);
-        // Marked edge tiles count as inside, then the corners are smoothed off:
-        // within a tile's width of the 4 m2 drawn.
-        assertEquals(4.0f, a.area(), 0.6f);
+        // The outline sits on the brush's half-value line, about 1.5 cells
+        // (6 cm) outside the trace, as on stock: a 2.12 m square, about 4.5 m2.
+        float side = 2f + 3f * GuardianPaint.CELL_M;
+        assertEquals(side * side, a.area(), 0.25f);
         assertTrue(a.contains(0, 0));
         assertFalse(a.contains(2, 0));
     }
