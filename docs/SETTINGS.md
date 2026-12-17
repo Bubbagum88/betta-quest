@@ -69,6 +69,10 @@ media index, after an in-place confirm; "Clear all app caches"), `AboutSection` 
 App notifications, Default apps), and the older Betta sections (backlight, LED, pins, app names,
 appearance, pairing, tweaks, telemetry switches).
 
+Apps > App locks (`AppLocksSection`): filter All / Locked / Unlocked, Select all, a lock switch per
+app and a bulk Lock / Unlock bar, each behind the device lock; state in service-applock; rules in
+`AppLockList`.
+
 ## The root helper
 
 `Helper.request` / `requestAll` start `RootHelper` through `su` and send one line per command over an
@@ -126,3 +130,5 @@ Pure rules run with plain `javac` and JUnit, no Android SDK: `AndroidSettingsTes
 `SystemPropsTest`, `LocalesTest`, `TimeZonesTest`, `AppCommandsTest` (core), `SettingCatalogueTest`,
 `AboutTextTest`, `SettingsTextTest`, `StorageMeterTest`, `StorageSortTest`, `StorageKindsTest` (feature-settings), `SettingsFileTest` (core), `RadiosTest` (quick settings). The Android
 view code is only compiled in CI; none of it has run on a headset.
+
+App lock rules: `AppLockListTest` (feature-settings).
