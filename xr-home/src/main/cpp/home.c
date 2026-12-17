@@ -26,6 +26,8 @@
 #include <unistd.h>
 #include <android/log.h>
 #include "env.h"
+#include "wm/wm_geom.h"
+#include "wm/wm_input.h"
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
 #include <GLES3/gl3.h>
@@ -815,31 +817,36 @@ static XrQuaternionf panel_orientation(float yaw, float pitch) {
 
 // Ray from a hand's aim pose against every panel; the nearest hit wins.
 // Each panel faces +z in its own frame. Returns the panel's index or -1.
+// The test is wm_hit_handle (front only, as this code always did) over a
+// 100 m segment, the length every VrShell pointer ray has; the winner is
+// wm_pick_best over the hits' nearness scores (wm/wm_input.h).
 static int ray_panels(Home *h, XrPosef aim, float *u, float *v, XrVector3f *hitPoint) {
-    XrVector3f d = qrot(aim.orientation, (XrVector3f){0, 0, -1});
-    int best = -1;
-    float bestT = 1e9f;
+    WmVec3 start, dir;
+    WmPose aimPose = {{aim.orientation.x, aim.orientation.y, aim.orientation.z, aim.orientation.w},
+                      {aim.position.x, aim.position.y, aim.position.z}};
+    wm_ray_from_pose(aimPose, &start, &dir);
+    float scores[MAX_PANELS], us[MAX_PANELS], vs[MAX_PANELS];
+    WmVec3 hits[MAX_PANELS];
+    int index[MAX_PANELS], n = 0;               // the panels that were hit
     for (int i = 0; i < MAX_PANELS; i++) {
         Panel *p = &h->panels[i];
         if (!p->used || p->hidden) continue;
-        XrQuaternionf inv = qconj(p->pose.orientation);
-        XrVector3f rel = {aim.position.x - p->pose.position.x, aim.position.y - p->pose.position.y,
-                          aim.position.z - p->pose.position.z};
-        XrVector3f o = qrot(inv, rel), dl = qrot(inv, d);
-        if (dl.z > -1e-4f) continue;  // pointing away from the panel's face
-        float t = -o.z / dl.z;
-        if (t <= 0 || t >= bestT) continue;
-        float x = o.x + dl.x * t, y = o.y + dl.y * t;
-        float uu = x / p->widthM + 0.5f, vv = 0.5f - y / p->heightM;
-        if (uu < 0 || uu > 1 || vv < 0 || vv > 1) continue;
-        best = i;
-        bestT = t;
-        *u = uu;
-        *v = vv;
-        *hitPoint = (XrVector3f){aim.position.x + d.x * t, aim.position.y + d.y * t,
-                                 aim.position.z + d.z * t};
+        WmPresentation pr = {WM_SHAPE_FLAT,
+                             {{p->pose.orientation.x, p->pose.orientation.y,
+                               p->pose.orientation.z, p->pose.orientation.w},
+                              {p->pose.position.x, p->pose.position.y, p->pose.position.z}},
+                             2.0f, p->widthM, p->heightM, 0.0f};
+        if (!wm_hit_handle(&pr, start, dir, WM_RAY_MAX_DIST, &us[n], &vs[n], &hits[n])) continue;
+        float dx = hits[n].x - start.x, dy = hits[n].y - start.y, dz = hits[n].z - start.z;
+        scores[n] = wm_hit_score(sqrtf(dx * dx + dy * dy + dz * dz));
+        index[n++] = i;
     }
-    return best;
+    int k = wm_pick_best(scores, n);
+    if (k < 0) return -1;
+    *u = us[k];
+    *v = vs[k];
+    *hitPoint = (XrVector3f){hits[k].x, hits[k].y, hits[k].z};
+    return index[k];
 }
 
 static int panel_add(Home *h, uint32_t wPx, uint32_t hPx, float widthM, XrVector3f pos, float yaw) {

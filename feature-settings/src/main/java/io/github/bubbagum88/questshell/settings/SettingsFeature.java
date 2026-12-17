@@ -66,6 +66,8 @@ public final class SettingsFeature implements ShellFeature {
                     "app info", "permissions", "force stop", "clear data", "uninstall", "remove", "version", "size")
             .add("apps", "applocks", "App locks", new AppLocksSection(),
                     "lock", "locked", "pin", "password", "protect", "parental")
+            .add("personalization", "library", "Library", new LibraryPersonalizationSection(),
+                    "library", "sort", "filter", "default", "order")
             .add("apps", "names", "Hide and rename apps", new AppNamesSection(),
                     "hide", "hidden", "rename", "name", "label")
             .add("notifications", "notifications", "Notifications", new NotificationsSection(),

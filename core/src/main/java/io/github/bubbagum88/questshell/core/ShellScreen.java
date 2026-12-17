@@ -174,6 +174,7 @@ public final class ShellScreen implements ShellHost {
     }
 
     private void launchNow(AppEntry app) {
+        if (launchInterceptor != null && launchInterceptor.test(app)) return;
         if (appLauncher != null) {
             appLauncher.accept(app);
             recents.touch(app.packageName);
@@ -239,6 +240,16 @@ public final class ShellScreen implements ShellHost {
     public void setRouter(Consumer<String> router) {
         this.router = router;
     }
+
+    /**
+     * Asked first on every app launch from this screen; true means it handled the tap (Home's
+     * dock opens the app's window list when the app already has windows) and nothing launches.
+     */
+    public void setLaunchInterceptor(java.util.function.Predicate<AppEntry> launchInterceptor) {
+        this.launchInterceptor = launchInterceptor;
+    }
+
+    private java.util.function.Predicate<AppEntry> launchInterceptor;
 
     public void setAppLauncher(Consumer<AppEntry> appLauncher) {
         this.appLauncher = appLauncher;
