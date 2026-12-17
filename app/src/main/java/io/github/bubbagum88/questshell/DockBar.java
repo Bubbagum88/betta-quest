@@ -15,6 +15,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import io.github.bubbagum88.questshell.core.AppEntry;
+import io.github.bubbagum88.questshell.core.BarActions;
 import io.github.bubbagum88.questshell.core.ForegroundApp;
 import io.github.bubbagum88.questshell.core.PanelInput;
 import io.github.bubbagum88.questshell.core.ShellFeature;
@@ -96,12 +97,15 @@ final class DockBar implements ShellFeature {
         parent.getRootView().setBackgroundColor(android.graphics.Color.TRANSPARENT);
 
         View root = LayoutInflater.from(parent.getContext()).inflate(R.layout.dock_bar, parent, false);
-        bindMiniIcon(root.findViewById(R.id.btn_profile), "Profile", "systemux://profile");
-        bindMiniIcon(root.findViewById(R.id.btn_notifs), "Notifications", "systemux://notifications");
+        bindStatusButton(root.findViewById(R.id.btn_profile), "Profile", "systemux://profile",
+                PANELAPP + "profile.ProfilePanelService");
+        bindStatusButton(root.findViewById(R.id.btn_notifs), "Notifications", "systemux://notifications",
+                PANELAPP + "notifications.NotificationsPanelService");
         statusPill = new BarStatusPill(parent.getContext());
         ((FrameLayout) root.findViewById(R.id.status_slot)).addView(statusPill.view());
         // stock's quick-settings button is this pill (spec 51 section 2)
-        bindMiniIcon(statusPill.view(), "Quick settings", "systemux://quick_settings");
+        bindStatusButton(statusPill.view(), "Quick settings", "systemux://quick_settings",
+                PANELAPP + "quicksettings.QuickSettingsPanelService");
         tiles = root.findViewById(R.id.dock_tiles);
         if (debugTabAllowed && BarDebugTab.enabled(parent.getContext())) return withDebugTab(root);
         return root;
@@ -131,8 +135,25 @@ final class DockBar implements ShellFeature {
         return frame;
     }
 
-    private void bindMiniIcon(View view, String label, String link) {
-        view.setOnClickListener(v -> host.open(link));
+    /** Where stock-hosted Betta's status panels live (the same names its panel targets use). */
+    private static final String PANELAPP = "com.oculus.panelapp.";
+
+    /**
+     * A status button toggles its panel (spec 60 section 3): panels sent to
+     * the background come forward, panels in front go back, and with none
+     * open the route opens. Where no panel service of that name is running
+     * (Home hosts these screens itself) it simply opens the route.
+     */
+    private void bindStatusButton(View view, String label, String link, String serviceClass) {
+        view.setOnClickListener(v -> {
+            RunningApp panel = panelServices.get(host.context().getPackageName() + "/" + serviceClass);
+            boolean has = panel != null && !panel.panelIds.isEmpty();
+            switch (BarActions.statusButton(has && panel.isBackground(), has && !panel.isBackground())) {
+                case FOREGROUND: sendSystemAction("foregroundPanels", panel.panelIds); break;
+                case BACKGROUND: sendSystemAction("backgroundPanels", panel.panelIds); break;
+                default: host.open(link); break;
+            }
+        });
         VrDepth.set(view, VrDepth.DEFAULT_DEPTH);
         VrTooltips.attach(view, label, PanelInput.MAIN_LAYER, "top", cmd -> host.sendCommand(cmd));
     }
