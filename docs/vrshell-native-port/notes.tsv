@@ -57,3 +57,26 @@ address	status	betta	note
 00366f40	read	-	Null surface check (second entry).
 00366ff8	read	-	Draw surfaces: count added each frame is bounded by the list size.
 00367688	read	-	Planar passthrough mask framebuffer creation (logs before/after).
+002fbe78	rewritten	xr-home/src/main/cpp/wm/wm_desktop.c wm_desktop_init	Desktop view: only 1 or 3 monitors; with 3, positions left/centre/right.
+002fbb20	read	xr-home/src/main/cpp/wm/wm_desktop.c	Monitor id lookup; an unknown id is an error.
+0030dbb8	read	-	Desktop base needs a desktop view set.
+0030eca0	read	xr-home/src/main/cpp/wm/wm_desktop.c	Monitor id must be valid.
+0030ee68	rewritten	xr-home/src/main/cpp/wm/wm_desktop.c wm_desktop_allows	Desktop type switch: switching to the type already set is an error; immersive apps only on exclusive or tablet desktops; panels are removed for the switch.
+0030f320	rewritten	xr-home/src/main/cpp/wm/wm_desktop.c wm_desktop_remove	Remove a panel from its monitor.
+0030f638	read	xr-home/src/main/cpp/wm/wm_desktop.c	Monitor id must be valid (second entry).
+0030f890	rewritten	xr-home/src/main/cpp/wm/wm_desktop.c wm_desktop_target	Monitor for a new panel: the panel's own preferred monitor if valid, else the desktop's default.
+0030fa40	rewritten	xr-home/src/main/cpp/wm/wm_desktop.c wm_desktop_foreground	Insert a panel into a monitor.
+00310c24	rewritten	xr-home/src/main/cpp/wm/wm_desktop.c wm_desktop_target	Target monitor for a launch: non-cooperative = default monitor; a primary panel already on a monitor (foreground or background) is restored there; explicit valid monitor; target self = source's monitor; target other = monitor after the source's, or the one before when the source is last; else "Using default target monitor".
+003113e8	read	xr-home/src/main/cpp/wm/wm_desktop.c	Foreground/background bookkeeping per monitor; logs a monitor with no panels.
+00311840	rewritten	xr-home/src/main/cpp/wm/wm_desktop.c wm_desktop_move	Background swap of a component between monitors.
+003119f4	rewritten	xr-home/src/main/cpp/wm/wm_desktop.c wm_desktop_swap	Swap two monitors' panels; refused with an empty monitor.
+00312148	rewritten	xr-home/src/main/cpp/wm/wm_desktop.c wm_desktop_move	Move a panel between monitors: cooperative desktop only, both monitor ids valid.
+002f941c	read	-	Background animation: the panel is reparented under an animation node and dropped by half its height (-0.5).
+002f96c0	read	-	Launch and focus animations with a per-panel delay; the focus animation starts a quarter of the panel's height lower (-0.25) and rises. Curves are data tables, not read.
+002ef034	read	-	Click controller: the input route node must be in the frame.
+002fdad0	read	-	Hover controller: hover target and node id change together; plays "hover1" sound on a new hover.
+002fb6b4	read	-	A desktop panel must carry the desktop-panel component.
+002fa294	dropped	-	Desktop telemetry (exclusive-mode metrics). Betta sends no telemetry.
+002fa324	dropped	-	Desktop telemetry. Betta sends no telemetry.
+002fa438	dropped	-	Desktop telemetry flush. Betta sends no telemetry.
+002fa948	dropped	-	Desktop telemetry flush. Betta sends no telemetry.

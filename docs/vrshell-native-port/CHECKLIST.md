@@ -11,7 +11,7 @@ panel geometry, input, drag and drop, control bar and bar host (quest1-DECOMP
 file named); **dropped** (Betta does not need it, reason given). Notes are our own
 words; no Meta code.
 
-**383 functions: 325 unread, 27 read, 31 rewritten, 0 dropped.**
+**383 functions: 302 unread, 37 read, 40 rewritten, 4 dropped.**
 
 ## Common/Layer/cpp (4/4)
 
@@ -180,21 +180,21 @@ words; no Meta code.
 | `0027a1e0` | `SwapChainApiOpenXr.cpp` | unread |  |  |
 | `0027a41c` | `SwapChainApiOpenXr.cpp` | unread |  |  |
 
-## VrShell/Src/Desktop (3/53)
+## VrShell/Src/Desktop (26/53)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
-| `002ef034` | `ClickController.cpp` | unread |  |  |
-| `002f941c` | `DesktopAnimationController.cpp` | unread |  |  |
-| `002f96c0` | `DesktopAnimationController.cpp` | unread |  |  |
-| `002fa294` | `DesktopPanelControllerAnalytics.cpp` | unread |  |  |
-| `002fa324` | `DesktopPanelControllerAnalytics.cpp` | unread |  |  |
-| `002fa438` | `DesktopPanelControllerAnalytics.cpp` | unread |  |  |
-| `002fa948` | `DesktopPanelControllerAnalytics.cpp` | unread |  |  |
-| `002fb6b4` | `DesktopPanelHelper.cpp` | unread |  |  |
-| `002fbb20` | `DesktopView.cpp` | unread |  |  |
-| `002fbe78` | `DesktopView.cpp` | unread |  |  |
-| `002fdad0` | `HoverController.cpp` | unread |  |  |
+| `002ef034` | `ClickController.cpp` | read |  | Click controller: the input route node must be in the frame. |
+| `002f941c` | `DesktopAnimationController.cpp` | read |  | Background animation: the panel is reparented under an animation node and dropped by half its height (-0.5). |
+| `002f96c0` | `DesktopAnimationController.cpp` | read |  | Launch and focus animations with a per-panel delay; the focus animation starts a quarter of the panel's height lower (-0.25) and rises. Curves are data tables, not read. |
+| `002fa294` | `DesktopPanelControllerAnalytics.cpp` | dropped |  | Desktop telemetry (exclusive-mode metrics). Betta sends no telemetry. |
+| `002fa324` | `DesktopPanelControllerAnalytics.cpp` | dropped |  | Desktop telemetry. Betta sends no telemetry. |
+| `002fa438` | `DesktopPanelControllerAnalytics.cpp` | dropped |  | Desktop telemetry flush. Betta sends no telemetry. |
+| `002fa948` | `DesktopPanelControllerAnalytics.cpp` | dropped |  | Desktop telemetry flush. Betta sends no telemetry. |
+| `002fb6b4` | `DesktopPanelHelper.cpp` | read |  | A desktop panel must carry the desktop-panel component. |
+| `002fbb20` | `DesktopView.cpp` | read | `xr-home/src/main/cpp/wm/wm_desktop.c` | Monitor id lookup; an unknown id is an error. |
+| `002fbe78` | `DesktopView.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_desktop.c wm_desktop_init` | Desktop view: only 1 or 3 monitors; with 3, positions left/centre/right. |
+| `002fdad0` | `HoverController.cpp` | read |  | Hover controller: hover target and node id change together; plays "hover1" sound on a new hover. |
 | `002ff0dc` | `LegacyBrowserRecovery.cpp` | unread |  |  |
 | `002ff168` | `LegacyBrowserRecovery.cpp` | unread |  |  |
 | `002ff320` | `LegacyBrowserRecovery.cpp` | unread |  |  |
@@ -221,18 +221,18 @@ words; no Meta code.
 | `0030c930` | `TheaterScreenController.cpp` | unread |  |  |
 | `0030cbd8` | `TheaterScreenController.cpp` | unread |  |  |
 | `0030ccc4` | `TheaterScreenController.cpp` | unread |  |  |
-| `0030dbb8` | `VrShellDesktopBase.cpp` | unread |  |  |
-| `0030eca0` | `VrShellDesktopBase.cpp` | unread |  |  |
-| `0030ee68` | `VrShellDesktopBase.cpp` | unread |  |  |
-| `0030f320` | `VrShellDesktopBase.cpp` | unread |  |  |
-| `0030f638` | `VrShellDesktopBase.cpp` | unread |  |  |
-| `0030f890` | `VrShellDesktopBase.cpp` | unread |  |  |
-| `0030fa40` | `VrShellDesktopBase.cpp` | unread |  |  |
-| `00310c24` | `VrShellDesktopBase.cpp` | unread |  |  |
-| `003113e8` | `VrShellDesktopBase.cpp` | unread |  |  |
-| `00311840` | `VrShellDesktopBase.cpp` | unread |  |  |
-| `003119f4` | `VrShellDesktopBase.cpp` | unread |  |  |
-| `00312148` | `VrShellDesktopBase.cpp` | unread |  |  |
+| `0030dbb8` | `VrShellDesktopBase.cpp` | read |  | Desktop base needs a desktop view set. |
+| `0030eca0` | `VrShellDesktopBase.cpp` | read | `xr-home/src/main/cpp/wm/wm_desktop.c` | Monitor id must be valid. |
+| `0030ee68` | `VrShellDesktopBase.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_desktop.c wm_desktop_allows` | Desktop type switch: switching to the type already set is an error; immersive apps only on exclusive or tablet desktops; panels are removed for the switch. |
+| `0030f320` | `VrShellDesktopBase.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_desktop.c wm_desktop_remove` | Remove a panel from its monitor. |
+| `0030f638` | `VrShellDesktopBase.cpp` | read | `xr-home/src/main/cpp/wm/wm_desktop.c` | Monitor id must be valid (second entry). |
+| `0030f890` | `VrShellDesktopBase.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_desktop.c wm_desktop_target` | Monitor for a new panel: the panel's own preferred monitor if valid, else the desktop's default. |
+| `0030fa40` | `VrShellDesktopBase.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_desktop.c wm_desktop_foreground` | Insert a panel into a monitor. |
+| `00310c24` | `VrShellDesktopBase.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_desktop.c wm_desktop_target` | Target monitor for a launch: non-cooperative = default monitor; a primary panel already on a monitor (foreground or background) is restored there; explicit valid monitor; target self = source's monitor; target other = monitor after the source's, or the one before when the source is last; else "Using default target monitor". |
+| `003113e8` | `VrShellDesktopBase.cpp` | read | `xr-home/src/main/cpp/wm/wm_desktop.c` | Foreground/background bookkeeping per monitor; logs a monitor with no panels. |
+| `00311840` | `VrShellDesktopBase.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_desktop.c wm_desktop_move` | Background swap of a component between monitors. |
+| `003119f4` | `VrShellDesktopBase.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_desktop.c wm_desktop_swap` | Swap two monitors' panels; refused with an empty monitor. |
+| `00312148` | `VrShellDesktopBase.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_desktop.c wm_desktop_move` | Move a panel between monitors: cooperative desktop only, both monitor ids valid. |
 | `00312d00` | `VrShellMonitor.cpp` | unread |  |  |
 | `00312f0c` | `VrShellMonitor.cpp` | unread |  |  |
 | `00313174` | `VrShellMonitor.cpp` | unread |  |  |

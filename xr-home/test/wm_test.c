@@ -4,6 +4,7 @@
 #include "../src/main/cpp/wm/wm_geom.h"
 #include "../src/main/cpp/wm/wm_input.h"
 #include "../src/main/cpp/wm/wm_layers.h"
+#include "../src/main/cpp/wm/wm_desktop.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -285,7 +286,52 @@ static void layers(void) {
     CHECK(r.start == r.end);
 }
 
+static void desktop(void) {
+    WmDesktop d;
+    CHECK(!wm_desktop_init(&d, WM_DESKTOP_COOPERATIVE, 2));
+    CHECK(wm_desktop_init(&d, WM_DESKTOP_COOPERATIVE, 3));
+    CHECK(d.defaultMonitor == 1);
+    CHECK(wm_desktop_allows(WM_DESKTOP_EXCLUSIVE, WM_COOP_IMMERSIVE));
+    CHECK(wm_desktop_allows(WM_DESKTOP_TABLET, WM_COOP_IMMERSIVE));
+    CHECK(!wm_desktop_allows(WM_DESKTOP_COOPERATIVE, WM_COOP_IMMERSIVE));
+    CHECK(!wm_desktop_allows(WM_DESKTOP_INVALID, WM_COOP_COOPERATIVE));
+
+    /* default goes to the centre */
+    CHECK(wm_desktop_target(&d, 10, -1, WM_TARGET_DEFAULT, -1) == 1);
+    int drop;
+    CHECK(wm_desktop_foreground(&d, 1, 10, &drop) && drop == WM_NO_PANEL);
+    /* other from the centre: the right; from the right (last): the centre */
+    CHECK(wm_desktop_target(&d, 11, -1, WM_TARGET_OTHER, 10) == 2);
+    CHECK(wm_desktop_foreground(&d, 2, 11, NULL));
+    CHECK(wm_desktop_target(&d, 12, -1, WM_TARGET_OTHER, 11) == 1);
+    CHECK(wm_desktop_foreground(&d, 0, 13, NULL));
+    CHECK(wm_desktop_target(&d, 12, -1, WM_TARGET_OTHER, 13) == 1);
+    CHECK(wm_desktop_target(&d, 12, -1, WM_TARGET_SELF, 11) == 2);
+    CHECK(wm_desktop_target(&d, 12, 0, WM_TARGET_SELF, 11) == 0);      /* explicit wins */
+    CHECK(wm_desktop_target(&d, 12, -1, WM_TARGET_SELF, 99) == -1);    /* unknown source */
+    CHECK(wm_desktop_target(&d, 11, 0, WM_TARGET_DEFAULT, -1) == 2);   /* already placed */
+
+    /* foreground over 10 pushes it to the centre's background */
+    CHECK(wm_desktop_foreground(&d, 1, 12, NULL));
+    CHECK(d.m[1].fg == 12 && d.m[1].bgCount == 1 && d.m[1].bg[0] == 10);
+    CHECK(wm_desktop_find(&d, 10) == 1);
+    CHECK(wm_desktop_swap(&d, 0, 2) && d.m[0].fg == 11 && d.m[2].fg == 13);
+    CHECK(wm_desktop_background(&d, 13) && d.m[2].fg == WM_NO_PANEL);
+    CHECK(!wm_desktop_swap(&d, 0, 2));                                 /* empty monitor */
+    CHECK(wm_desktop_move(&d, 11, 2) && d.m[2].fg == 11 && d.m[0].fg == WM_NO_PANEL);
+    CHECK(wm_desktop_move(&d, 12, 2) && d.m[2].fg == 12 && d.m[1].fg == 11); /* swapped back */
+    CHECK(wm_desktop_remove(&d, 10) && wm_desktop_find(&d, 10) == -1);
+
+    /* the background list keeps 8; the oldest falls off */
+    CHECK(wm_desktop_init(&d, WM_DESKTOP_EXCLUSIVE, 1));
+    for (int i = 0; i < 10; i++) wm_desktop_foreground(&d, 0, 100 + i, &drop);
+    CHECK(d.m[0].fg == 109 && d.m[0].bgCount == 8 && d.m[0].bg[0] == 108 && drop == 100);
+    CHECK(!wm_desktop_move(&d, 109, 0) || d.type == WM_DESKTOP_COOPERATIVE);
+    CHECK(wm_desktop_target(&d, 1, -1, WM_TARGET_OTHER, 109) == 0);    /* not cooperative */
+}
+
 int main(void) {
+    desktop();
     control_bar();
     layers();
     input();
