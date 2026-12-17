@@ -80,6 +80,23 @@ bool wm_drag_update(WmDrag *g, WmVec3 start, WmVec3 dir, float *dx, float *dy);
 
 void wm_drag_end(WmDrag *g);
 
+/* Pose of a dragged item that floats over the surface under the pointer
+ * (VrShell's external drag, e.g. an app icon): `pullBack` metres back
+ * along the ray from the hit, facing the user (its +Z against the ray,
+ * +Y toward `up`). When the ray is within 0.9999 of parallel to `up` the
+ * rotation is left as identity, as VrShell does. VrShell eases later
+ * frames toward this pose; the easing curve is not ported. */
+WmPose wm_drag_item_pose(WmVec3 hit, WmVec3 rayDir, WmVec3 up, float pullBack);
+
+/* Where a dragged item goes when the ray hits nothing: on the far-field
+ * cylinder (vertical axis through the origin of the frame the ray is
+ * given in, radius = the environment's far-field radius). `normal`
+ * points away from the axis, so it can be passed as the ray direction to
+ * wm_drag_item_pose (VrShell does the same). If that point is under 0.1 m high it slides along the ray up to
+ * 0.1 m, as VrShell does. False when the ray never leaves the cylinder
+ * (it starts outside, or runs straight up/down). */
+bool wm_drag_far_field(WmVec3 start, WmVec3 dir, float radius, WmVec3 *pos, WmVec3 *normal);
+
 /* ---- drop targets ---- */
 
 /* Tracks which drop target the dragged thing is over; reports exit of the

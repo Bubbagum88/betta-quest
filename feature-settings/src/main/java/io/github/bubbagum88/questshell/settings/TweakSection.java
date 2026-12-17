@@ -78,6 +78,7 @@ final class TweakSection extends RootSection {
                 case "button":
                     anyControl = true;
                     Button button = new Button(context);
+                    Ui.styleButton(button, false);
                     button.setAllCaps(false);
                     button.setText(c.on.isEmpty() ? "Run" : c.on);
                     button.setOnClickListener(v -> confirmThen(context, c.confirm,

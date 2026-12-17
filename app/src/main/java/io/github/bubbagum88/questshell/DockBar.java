@@ -15,6 +15,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import io.github.bubbagum88.questshell.core.AppEntry;
+import io.github.bubbagum88.questshell.core.BarActions;
 import io.github.bubbagum88.questshell.core.ForegroundApp;
 import io.github.bubbagum88.questshell.core.PanelInput;
 import io.github.bubbagum88.questshell.core.ShellFeature;
@@ -64,11 +65,24 @@ final class DockBar implements ShellFeature {
     private List<AppEntry> apps = Collections.emptyList();
     private String lastStatusJson;
     private final Map<String, RunningApp> panelApps = new HashMap<>();
-    private FrameLayout librarySlot;
     private final Map<String, RunningApp> panelServices = new HashMap<>();
     private String foregroundVrPkg;
     private Runnable activityWatch;
     private boolean otherPanelActive;
+    /** Whether this bar may show the debug tab (Home's bar panel, which leaves room for it). */
+    private final boolean debugTabAllowed;
+    private BarDebugTab debugTab;
+    private BarStatusPill statusPill;
+    /** Apps whose tile the bar already showed, so only a new one animates in (spec 60 section 8). */
+    private final Set<String> shownTiles = new HashSet<>();
+    private boolean tilesBuilt;
+    private static final long TILE_ANIM_MS = 300;
+    private View profileButton, bellButton;
+
+    DockBar() { this(false); }
+
+    /** @param debugTabAllowed true where the panel is {@link BarDebugTab#ROOM_DP} wider on each side */
+    DockBar(boolean debugTabAllowed) { this.debugTabAllowed = debugTabAllowed; }
 
     @Override
     public String title() {
@@ -88,17 +102,79 @@ final class DockBar implements ShellFeature {
         parent.getRootView().setBackgroundColor(android.graphics.Color.TRANSPARENT);
 
         View root = LayoutInflater.from(parent.getContext()).inflate(R.layout.dock_bar, parent, false);
-        bindMiniIcon(root.findViewById(R.id.btn_profile), "Profile", "systemux://profile");
-        bindMiniIcon(root.findViewById(R.id.btn_notifs), "Notifications", "systemux://notifications");
-        bindMiniIcon(root.findViewById(R.id.btn_quick), "Quick settings", "systemux://quick_settings");
-        bindMiniIcon(root.findViewById(R.id.btn_settings), "Settings", "systemux://settings");
+        profileButton = root.findViewById(R.id.btn_profile);
+        bellButton = root.findViewById(R.id.btn_notifs);
+        bindStatusButton(profileButton, "Profile", "systemux://profile",
+                PANELAPP + "profile.ProfilePanelService");
+        bindStatusButton(bellButton, "Notifications", "systemux://notifications",
+                PANELAPP + "notifications.NotificationsPanelService");
+        statusPill = new BarStatusPill(parent.getContext());
+        statusPill.view().setBackgroundResource(R.drawable.bar_status_bg);
+        ((FrameLayout) root.findViewById(R.id.status_slot)).addView(statusPill.view());
+        // stock's quick-settings button is this pill (spec 51 section 2)
+        bindStatusButton(statusPill.view(), "Quick settings", "systemux://quick_settings",
+                PANELAPP + "quicksettings.QuickSettingsPanelService");
         tiles = root.findViewById(R.id.dock_tiles);
-        librarySlot = root.findViewById(R.id.library_slot);
+        if (debugTabAllowed && BarDebugTab.enabled(parent.getContext())) return withDebugTab(root);
         return root;
     }
 
-    private void bindMiniIcon(View view, String label, String link) {
-        view.setOnClickListener(v -> host.open(link));
+    /**
+     * Stock's debug tab (quest1-DECOMP spec 60 section 6) at the bar's left
+     * end: the tab first, so the bar draws over the part tucked under it,
+     * and the bar inset by the tab's room on both sides so it stays centred.
+     */
+    private View withDebugTab(View bar) {
+        Context context = bar.getContext();
+        float density = context.getResources().getDisplayMetrics().density;
+        BarDebugTab.HoverFrame frame = new BarDebugTab.HoverFrame(context);
+        debugTab = new BarDebugTab(host, context,
+                context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_dock_bg));
+        frame.addView(debugTab.view(), new FrameLayout.LayoutParams(
+                Math.round(BarDebugTab.WIDTH_DP * density), ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.Gravity.START));
+        int room = Math.round(BarDebugTab.ROOM_DP * density);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        lp.leftMargin = room;
+        lp.rightMargin = room;
+        frame.addView(bar, lp);
+        frame.bind(debugTab, bar.findViewById(R.id.btn_profile));
+        return frame;
+    }
+
+    /** A status button shows "selected" while its panel is in front (spec 60 section 3). */
+    private void updateSelected() {
+        if (profileButton == null) return;
+        profileButton.setSelected(panelInFront(PANELAPP + "profile.ProfilePanelService"));
+        bellButton.setSelected(panelInFront(PANELAPP + "notifications.NotificationsPanelService"));
+        statusPill.view().setSelected(panelInFront(PANELAPP + "quicksettings.QuickSettingsPanelService"));
+    }
+
+    private boolean panelInFront(String serviceClass) {
+        RunningApp panel = panelServices.get(host.context().getPackageName() + "/" + serviceClass);
+        return panel != null && !panel.panelIds.isEmpty() && !panel.isBackground();
+    }
+
+    /** Where stock-hosted Betta's status panels live (the same names its panel targets use). */
+    private static final String PANELAPP = "com.oculus.panelapp.";
+
+    /**
+     * A status button toggles its panel (spec 60 section 3): panels sent to
+     * the background come forward, panels in front go back, and with none
+     * open the route opens. Where no panel service of that name is running
+     * (Home hosts these screens itself) it simply opens the route.
+     */
+    private void bindStatusButton(View view, String label, String link, String serviceClass) {
+        view.setOnClickListener(v -> {
+            RunningApp panel = panelServices.get(host.context().getPackageName() + "/" + serviceClass);
+            boolean has = panel != null && !panel.panelIds.isEmpty();
+            switch (BarActions.statusButton(has && panel.isBackground(), has && !panel.isBackground())) {
+                case FOREGROUND: sendSystemAction("foregroundPanels", panel.panelIds); break;
+                case BACKGROUND: sendSystemAction("backgroundPanels", panel.panelIds); break;
+                default: host.open(link); break;
+            }
+        });
         VrDepth.set(view, VrDepth.DEFAULT_DEPTH);
         VrTooltips.attach(view, label, PanelInput.MAIN_LAYER, "top", cmd -> host.sendCommand(cmd));
     }
@@ -110,10 +186,14 @@ final class DockBar implements ShellFeature {
         }
         updateForegroundPackage();
         rebuildTiles();
+        if (debugTab != null) debugTab.resume();
+        if (statusPill != null) statusPill.resume();
     }
 
     @Override
     public void onHide() {
+        if (debugTab != null) debugTab.stop();
+        if (statusPill != null) statusPill.stop();
         if (activityWatch != null) {
             activityWatch.run();
             activityWatch = null;
@@ -220,6 +300,7 @@ final class DockBar implements ShellFeature {
         panelServices.clear();
         panelServices.putAll(nextServices);
         otherPanelActive = anotherActive;
+        updateSelected();
         updateForegroundPackage();
         rebuildTiles();
     }
@@ -266,13 +347,11 @@ final class DockBar implements ShellFeature {
 
         Set<String> added = new HashSet<>();
         List<String> pins = host.pins().list();
-        int pinnedCount = 0;
         for (String pkg : pins) {
             if (added.add(pkg)) {
                 AppEntry app = byPkg.get(pkg);
                 if (app != null) {
                     addTile(app);
-                    pinnedCount++;
                 }
             }
         }
@@ -288,10 +367,10 @@ final class DockBar implements ShellFeature {
             }
         }
 
-        // Separator between pinned and recents ONLY if both exist
-        if (pinnedCount > 0 && !validRecents.isEmpty()) {
-            tiles.addView(createSeparator(context, density));
-        }
+        // Library follows the pins; a divider then separates what comes after it
+        tiles.addView(systemIconTile(context, R.drawable.ic_library, "Library",
+                "systemux://library", "com.oculus.panelapp.library.LibraryPanelService"));
+        int afterLibrary = tiles.getChildCount();
 
         for (AppEntry app : validRecents) {
             added.add(app.packageName);
@@ -308,11 +387,10 @@ final class DockBar implements ShellFeature {
         if (foregroundVrPkg != null && added.add(foregroundVrPkg)) {
             addTile(byPkg.get(foregroundVrPkg));
         }
-        if (librarySlot != null) {
-            librarySlot.removeAllViews();
-            librarySlot.addView(systemIconTile(context, R.drawable.ic_library, "Library",
-                    "systemux://library", "com.oculus.panelapp.library.LibraryPanelService"));
+        if (tiles.getChildCount() > afterLibrary) {
+            tiles.addView(createSeparator(context, density), afterLibrary);
         }
+        animateNewTiles();
     }
 
     private void sendSystemAction(String actionType, List<Integer> targetPanelIds) {
@@ -331,11 +409,31 @@ final class DockBar implements ShellFeature {
         }
     }
 
+    /** A tile for an app not shown before fades and scales in over 300 ms; the first fill and reloads do not. */
+    private void animateNewTiles() {
+        Set<String> now = new HashSet<>();
+        for (int i = 0; i < tiles.getChildCount(); i++) {
+            View tile = tiles.getChildAt(i);
+            if (!(tile.getTag() instanceof String)) continue;
+            String key = (String) tile.getTag();
+            now.add(key);
+            if (tilesBuilt && !shownTiles.contains(key)) {
+                tile.setAlpha(0f);
+                tile.setScaleX(0f);
+                tile.setScaleY(0f);
+                tile.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(TILE_ANIM_MS).start();
+            }
+        }
+        shownTiles.clear();
+        shownTiles.addAll(now);
+        if (!apps.isEmpty()) tilesBuilt = true;
+    }
+
     private void addTile(AppEntry app) {
         if (app == null) return;
         Context context = tiles.getContext();
         float density = context.getResources().getDisplayMetrics().density;
-        tiles.addView(buildIconTile(context, runningState(app.packageName), iconView -> {
+        View appTile = buildIconTile(context, runningState(app.packageName), iconView -> {
             iconView.setImageDrawable(app.icon);
             iconView.setContentDescription(app.label);
             VrTooltips.attach(iconView, app.label, PanelInput.MAIN_LAYER, "top", cmd -> host.sendCommand(cmd));
@@ -355,7 +453,9 @@ final class DockBar implements ShellFeature {
             VrTooltips.hide(cmd -> host.sendCommand(cmd));
             host.showAppMenu(v, app);
             return true;
-        }));
+        });
+        appTile.setTag(app.packageName);
+        tiles.addView(appTile);
     }
 
     private View systemIconTile(Context context, int iconRes, String label, String link, String serviceClass) {
@@ -369,7 +469,8 @@ final class DockBar implements ShellFeature {
                     context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_btn_text)));
             iconView.setContentDescription(label);
             iconView.setBackgroundResource(io.github.bubbagum88.questshell.core.R.drawable.vr_icon_tile_bg);
-            VrTooltips.attach(iconView, label, PanelInput.MAIN_LAYER, "top", cmd -> host.sendCommand(cmd));
+            // stock shows the Library tile's tooltip at once; status buttons wait 300 ms
+            VrTooltips.attach(iconView, label, PanelInput.MAIN_LAYER, "top", 0, cmd -> host.sendCommand(cmd));
         }, v -> {
             RunningApp current = panelServices.get(fullName);
             if (current == null || current.panelIds.isEmpty()) {
@@ -394,11 +495,11 @@ final class DockBar implements ShellFeature {
         configureIcon.accept(iconView);
 
         View indicator = tile.findViewById(R.id.dock_tile_pill);
-        if (state != null) {
+        // stock's dot shows for an app with a panel in front or immersive; one
+        // with its panels sent to the background shows none (spec 60 section 2)
+        if (state != null && !state.isBackground()) {
             indicator.setVisibility(View.VISIBLE);
-            indicator.setBackgroundResource(state.isBackground()
-                    ? io.github.bubbagum88.questshell.core.R.drawable.vr_pill_background
-                    : io.github.bubbagum88.questshell.core.R.drawable.vr_pill_active);
+            indicator.setBackgroundResource(io.github.bubbagum88.questshell.core.R.drawable.vr_running_dot);
         }
         return tile;
     }
@@ -406,8 +507,8 @@ final class DockBar implements ShellFeature {
     private static View createSeparator(Context context, float density) {
         View sep = new View(context);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                Math.round(1.5f * density), Math.round(28 * density));
-        lp.leftMargin = Math.round(6 * density);
+                Math.round(2 * density), Math.round(34 * density));
+        lp.leftMargin = Math.round(4 * density);
         lp.rightMargin = Math.round(6 * density);
         sep.setLayoutParams(lp);
         sep.setBackgroundColor(context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_dock_separator));

@@ -149,3 +149,77 @@ WmDropChange wm_drop_update(WmDropTracker *t, int target) {
     }
     return c;
 }
+
+static WmVec3 cross3(WmVec3 a, WmVec3 b) {
+    WmVec3 r = {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
+    return r;
+}
+
+/* Quaternion from an orthonormal basis given as columns x, y, z. */
+static WmQuat quat_from_basis(WmVec3 x, WmVec3 y, WmVec3 z) {
+    WmQuat q;
+    float t = x.x + y.y + z.z;
+    if (t > 0.f) {
+        float s = sqrtf(t + 1.f) * 2.f;
+        q.w = 0.25f * s;
+        q.x = (y.z - z.y) / s;
+        q.y = (z.x - x.z) / s;
+        q.z = (x.y - y.x) / s;
+    } else if (x.x > y.y && x.x > z.z) {
+        float s = sqrtf(1.f + x.x - y.y - z.z) * 2.f;
+        q.w = (y.z - z.y) / s;
+        q.x = 0.25f * s;
+        q.y = (y.x + x.y) / s;
+        q.z = (z.x + x.z) / s;
+    } else if (y.y > z.z) {
+        float s = sqrtf(1.f + y.y - x.x - z.z) * 2.f;
+        q.w = (z.x - x.z) / s;
+        q.x = (y.x + x.y) / s;
+        q.y = 0.25f * s;
+        q.z = (z.y + y.z) / s;
+    } else {
+        float s = sqrtf(1.f + z.z - x.x - y.y) * 2.f;
+        q.w = (x.y - y.x) / s;
+        q.x = (z.x + x.z) / s;
+        q.y = (z.y + y.z) / s;
+        q.z = 0.25f * s;
+    }
+    return q;
+}
+
+WmPose wm_drag_item_pose(WmVec3 hit, WmVec3 rayDir, WmVec3 up, float pullBack) {
+    WmPose p;
+    p.p.x = hit.x - rayDir.x * pullBack;
+    p.p.y = hit.y - rayDir.y * pullBack;
+    p.p.z = hit.z - rayDir.z * pullBack;
+    p.q.x = p.q.y = p.q.z = 0.f;
+    p.q.w = 1.f;
+    float d = rayDir.x * up.x + rayDir.y * up.y + rayDir.z * up.z;
+    if (d < -0.9999f || d > 0.9999f) return p;
+    WmVec3 x = cross3(rayDir, up);
+    float l = sqrtf(x.x * x.x + x.y * x.y + x.z * x.z);
+    if (l > 0.f) { x.x /= l; x.y /= l; x.z /= l; }
+    WmVec3 y = cross3(x, rayDir);
+    WmVec3 z = {-rayDir.x, -rayDir.y, -rayDir.z};
+    p.q = quat_from_basis(x, y, z);
+    return p;
+}
+
+bool wm_drag_far_field(WmVec3 start, WmVec3 dir, float radius, WmVec3 *pos, WmVec3 *normal) {
+    float a = dir.x * dir.x + dir.z * dir.z;
+    float b = 2.f * (start.x * dir.x + start.z * dir.z);
+    float c = start.x * start.x + start.z * start.z - radius * radius;
+    if (radius <= 0.f || a <= 0.f || c >= 0.f) return false;
+    float t = (-b + sqrtf(b * b - 4.f * a * c)) / (2.f * a);
+    WmVec3 p = {start.x + dir.x * t, start.y + dir.y * t, start.z + dir.z * t};
+    WmVec3 n = {p.x / radius, 0.f, p.z / radius};
+    if (p.y < 0.1f && dir.y != 0.f) {
+        float k = (0.1f - p.y) / dir.y; /* VrShell steps along the ray */
+        p.x += dir.x * k;
+        p.y = 0.1f;
+        p.z += dir.z * k;
+    }
+    if (pos) *pos = p;
+    if (normal) *normal = n;
+    return true;
+}

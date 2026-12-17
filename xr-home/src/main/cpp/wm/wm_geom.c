@@ -119,6 +119,7 @@ bool wm_present(const WmDensity *d, WmShape shape, int wPx, int hPx, float radiu
     float arcPx = portrait ? crop.h * hPx : crop.w * wPx;
     float tallPx = portrait ? crop.w * wPx : crop.h * hPx;
 
+    if (shape == WM_SHAPE_EQUIRECT_360 || shape == WM_SHAPE_EQUIRECT_180) shape = WM_SHAPE_FLAT;
     out->shape = shape;
     out->radius = radius;
     out->widthM = arcPx * m;
@@ -148,8 +149,8 @@ bool wm_present(const WmDensity *d, WmShape shape, int wPx, int hPx, float radiu
     }
 }
 
-bool wm_hit(const WmPresentation *pr, WmVec3 start, WmVec3 dir, float maxLen,
-            float *u, float *v, WmVec3 *hit) {
+static bool hit_impl(const WmPresentation *pr, WmVec3 start, WmVec3 dir, float maxLen,
+                     bool frontOnly, float *u, float *v, WmVec3 *hit) {
     WmVec3 a = to_local(&pr->pose, start);
     WmVec3 b = to_local(&pr->pose, add(start, scale(dir, maxLen)));
     float hu, hv;
@@ -159,7 +160,9 @@ bool wm_hit(const WmPresentation *pr, WmVec3 start, WmVec3 dir, float maxLen,
     case WM_SHAPE_SCREEN: {
         /* The segment must cross the panel's plane (either way, as in
          * VrShell). */
-        if (!((a.z > 0.f && b.z <= 0.f) || (a.z < 0.f && b.z >= 0.f))) return false;
+        if (frontOnly ? !(a.z > 0.f && b.z < 0.f)
+                      : !((a.z > 0.f && b.z <= 0.f) || (a.z < 0.f && b.z >= 0.f)))
+            return false;
         float t = a.z / (a.z - b.z);
         lp = add(a, scale(sub(b, a), t));
         hu = lp.x / pr->widthM + 0.5f;
@@ -200,6 +203,67 @@ bool wm_hit(const WmPresentation *pr, WmVec3 start, WmVec3 dir, float maxLen,
     if (v) *v = hv;
     if (hit) *hit = to_world(&pr->pose, lp);
     return true;
+}
+
+bool wm_uv_to_world(const WmPresentation *pr, float u, float v, WmVec3 *world) {
+    WmVec3 lp;
+    switch (pr->shape) {
+    case WM_SHAPE_FLAT:
+    case WM_SHAPE_SCREEN:
+        lp = v3((u - 0.5f) * pr->widthM, (0.5f - v) * pr->heightM, 0.f);
+        break;
+    case WM_SHAPE_CYL_LANDSCAPE:
+    case WM_SHAPE_CYL_PORTRAIT: {
+        float lu = u, lv = v;
+        if (pr->shape == WM_SHAPE_CYL_PORTRAIT) { /* undo wm_hit's swap */
+            lu = 1.f - v;
+            lv = u;
+        }
+        float theta = (lu - 0.5f) * pr->centralAngle;
+        lp = v3(pr->radius * sinf(theta), (0.5f - lv) * pr->heightM, -pr->radius * cosf(theta));
+        break;
+    }
+    default:
+        return false;
+    }
+    if (world) *world = to_world(&pr->pose, lp);
+    return true;
+}
+
+bool wm_panel_distance(const WmPresentation *pr, WmVec3 point, float *distance,
+                       WmVec3 *normal) {
+    WmVec3 lp = to_local(&pr->pose, point);
+    WmVec3 n;
+    float d;
+    switch (pr->shape) {
+    case WM_SHAPE_FLAT:
+    case WM_SHAPE_SCREEN:
+        d = lp.z;
+        n = (WmVec3){0.f, 0.f, 1.f};
+        break;
+    case WM_SHAPE_CYL_LANDSCAPE:
+    case WM_SHAPE_CYL_PORTRAIT: {
+        float r = sqrtf(lp.x * lp.x + lp.z * lp.z);
+        d = pr->radius - r;
+        n = r > 0.f ? (WmVec3){-lp.x / r, 0.f, -lp.z / r} : (WmVec3){1.f, 0.f, 0.f};
+        break;
+    }
+    default:
+        return false;
+    }
+    if (distance) *distance = d;
+    if (normal) *normal = wm_qrot(pr->pose.q, n);
+    return true;
+}
+
+bool wm_hit(const WmPresentation *pr, WmVec3 start, WmVec3 dir, float maxLen,
+            float *u, float *v, WmVec3 *hit) {
+    return hit_impl(pr, start, dir, maxLen, false, u, v, hit);
+}
+
+bool wm_hit_handle(const WmPresentation *pr, WmVec3 start, WmVec3 dir, float maxLen,
+                   float *u, float *v, WmVec3 *hit) {
+    return hit_impl(pr, start, dir, maxLen, true, u, v, hit);
 }
 
 /* ---- resizing ---- */
@@ -278,6 +342,15 @@ void wm_side_by_side(const WmDensity *d, const int *widthPx, int n, int resizing
     for (int i = 0; i < n; i++) yaw[i] = pa * (float)offsetPx[i];
 }
 
+WmBounds wm_empty_monitor_bounds(const WmDensity *d, float radius, bool withControlBar) {
+    float pa = wm_px_angle(d), pm = wm_px_metres(d, radius);
+    float w = (float)wm_dp_to_px(d, WM_EMPTY_MONITOR_W_DP);
+    float h = (float)wm_dp_to_px(d, WM_EMPTY_MONITOR_H_DP);
+    WmBounds b = {-w * 0.5f * pa, w * 0.5f * pa, -h * 0.5f * pm, h * 0.5f * pm};
+    if (withControlBar) b.yMin -= (float)wm_dp_to_px(d, WM_CONTROL_BAR_H_DP) * pm;
+    return b;
+}
+
 WmBounds wm_desktop_bounds(const WmDensity *d, float radius, const int *offsetPx,
                            const int *widthPx, const int *heightPx, int n) {
     WmBounds b = {0, 0, 0, 0};
@@ -298,6 +371,33 @@ WmBounds wm_desktop_bounds(const WmDensity *d, float radius, const int *offsetPx
     b.yMin -= m * pm;
     b.yMax += m * pm;
     return b;
+}
+
+/* ---- control bar ---- */
+
+int wm_control_bar_width(const WmDensity *d, WmShape shape, float hostWidth, float layerScale,
+                         float radius) {
+    if (layerScale <= 0.f || hostWidth <= 0.f) return 0;
+    float unit;
+    if (shape == WM_SHAPE_CYL_LANDSCAPE) unit = wm_px_angle(d);
+    else if (shape == WM_SHAPE_FLAT) unit = wm_px_metres(d, radius);
+    else return 0;
+    if (unit <= 0.f) return 0;
+    int w = (int)lroundf(hostWidth / (layerScale * unit));
+    return w < WM_CONTROL_BAR_MIN_W_PX ? 0 : w;
+}
+
+void wm_control_bar_crop(float left, float right, float visLeft, float visRight,
+                         float *cropX, float *cropW) {
+    float span = right - left;
+    float l = 0.f, r = 0.f;
+    if (span > 0.f) {
+        if (visLeft > left) l = (visLeft - left) / span;
+        if (visRight < right) r = (right - visRight) / span;
+    }
+    *cropX = l;
+    *cropW = 1.f - r - l;
+    if (*cropW < 0.f) *cropW = 0.f;
 }
 
 /* ---- adaptability ---- */
@@ -326,4 +426,142 @@ bool wm_fade_step(WmFade *f, float target, double now) {
     f->value = clamp01(v);
     f->lastTime = now;
     return f->value == target;
+}
+
+bool wm_uv_in_crop(float u, float v, WmCrop crop) {
+    if (u < 0.f || u > 1.f || v < 0.f || v > 1.f) return false;
+    if (u < crop.x || u > crop.x + crop.w) return false;
+    return v >= crop.y && v <= crop.y + crop.h;
+}
+
+void wm_uv_clamp_crop(WmCrop crop, float *u, float *v) {
+    float ur = crop.x + crop.w, vb = crop.y + crop.h;
+    if (*u > ur) *u = ur;
+    if (*u < crop.x) *u = crop.x;
+    if (*v > vb) *v = vb;
+    if (*v < crop.y) *v = crop.y;
+}
+
+WmCrop wm_tex_fit(int mode, WmCrop rect, float contentAspect, float rectAspect) {
+    if (mode != 1 || contentAspect <= 0.f || rectAspect <= 0.f) return rect;
+    WmCrop r = rect;
+    if (contentAspect <= rectAspect) {
+        float k = contentAspect / rectAspect;
+        r.x = rect.x + rect.w * (1.f - k) * 0.5f;
+        r.w = rect.w * k;
+    } else {
+        float k = rectAspect / contentAspect;
+        r.y = rect.y + rect.h * (1.f - k) * 0.5f;
+        r.h = rect.h * k;
+    }
+    return r;
+}
+
+int wm_corner_segments(float radiusPx) {
+    int n = (int)(radiusPx * 0.417f);
+    return n < 1 ? 1 : n;
+}
+
+int wm_rounded_outline(WmRoundCorners corners, float wPx, float hPx, float radiusPx,
+                       float *xy, int max) {
+    /* corners in outline order: bottom-left, bottom-right, top-right, top-left */
+    static const bool rounded[5][4] = {
+        {true, true, true, true},     /* all */
+        {true, false, false, true},   /* left */
+        {false, true, true, false},   /* right */
+        {false, false, true, true},   /* top */
+        {true, true, false, false},   /* bottom */
+    };
+    static const float sx[4] = {0.f, 1.f, 1.f, 0.f}, sy[4] = {0.f, 0.f, 1.f, 1.f};
+    int type = (int)corners;
+    if (type < 0 || type > 4) type = 0;
+    float ru = (wPx > 0.f) ? radiusPx / wPx : 0.f;
+    float rv = (hPx > 0.f) ? radiusPx / hPx : 0.f;
+    float maxU = (type == WM_ROUND_LEFT || type == WM_ROUND_RIGHT) ? 1.f : 0.5f;
+    float maxV = (type == WM_ROUND_TOP || type == WM_ROUND_BOTTOM) ? 1.f : 0.5f;
+    bool round = ru > 0.f && rv > 0.f && ru <= maxU && rv <= maxV;
+    int n = wm_corner_segments(radiusPx);
+    int count = 0;
+    for (int k = 0; k < 4; k++) count += (round && rounded[type][k]) ? n + 1 : 1;
+    if (count > max) return 0;
+    int o = 0;
+    for (int k = 0; k < 4; k++) {
+        if (!(round && rounded[type][k])) {
+            xy[o++] = sx[k] * 2.f - 1.f;
+            xy[o++] = sy[k] * 2.f - 1.f;
+            continue;
+        }
+        /* centre of the arc in 0..1 panel fractions */
+        float cx = sx[k] ? 1.f - ru : ru, cy = sy[k] ? 1.f - rv : rv;
+        float a0 = 3.14159265f + (float)k * 1.57079633f;   /* BL starts at 180 deg */
+        for (int i = 0; i <= n; i++) {
+            float a = a0 + 1.57079633f * (float)i / (float)n;
+            float fx = cx + ru * cosf(a), fy = cy + rv * sinf(a);
+            xy[o++] = fx * 2.f - 1.f;
+            xy[o++] = fy * 2.f - 1.f;
+        }
+    }
+    return count;
+}
+
+int wm_curved_quad_strips(float lengthPx, float radiusPx, int cornerSegs, bool roundedStart,
+                          bool roundedEnd, bool *invalid) {
+    float middle = lengthPx - (roundedStart ? radiusPx : 0.f) - (roundedEnd ? radiusPx : 0.f);
+    if (invalid) *invalid = middle < -0.0001f;
+    int n = (int)(middle / 13.f) - 1;
+    if (n < 0) n = 0;
+    if (roundedStart) n += cornerSegs;
+    if (roundedEnd) n += cornerSegs;
+    return n;
+}
+
+bool wm_uv_normal(const WmPresentation *pr, float u, float v, WmVec3 *normal) {
+    WmVec3 n;
+    switch (pr->shape) {
+    case WM_SHAPE_FLAT:
+    case WM_SHAPE_SCREEN:
+        n = v3(0.f, 0.f, 1.f);
+        break;
+    case WM_SHAPE_CYL_LANDSCAPE:
+    case WM_SHAPE_CYL_PORTRAIT: {
+        float lu = pr->shape == WM_SHAPE_CYL_PORTRAIT ? 1.f - v : u;
+        float theta = (lu - 0.5f) * pr->centralAngle;
+        n = v3(-sinf(theta), 0.f, cosf(theta));
+        break;
+    }
+    default:
+        return false;
+    }
+    if (normal) *normal = qrot(pr->pose.q, n);
+    return true;
+}
+
+bool wm_ray_surface_distance(const WmPresentation *pr, WmVec3 start, WmVec3 dir, float *dist) {
+    WmVec3 a = to_local(&pr->pose, start);
+    WmVec3 d = qrot(qconj(pr->pose.q), dir);
+    float t;
+    switch (pr->shape) {
+    case WM_SHAPE_FLAT:
+    case WM_SHAPE_SCREEN:
+        if (d.z == 0.f) return false;
+        t = -a.z / d.z;
+        if (t < 0.f) return false;
+        break;
+    case WM_SHAPE_CYL_LANDSCAPE:
+    case WM_SHAPE_CYL_PORTRAIT: {
+        float r = pr->radius;
+        float qa = d.x * d.x + d.z * d.z;
+        float qb = 2.f * (a.x * d.x + a.z * d.z);
+        float qc = a.x * a.x + a.z * a.z - r * r;
+        float disc = qb * qb - 4.f * qa * qc;
+        if (qa <= 0.f || disc < 0.f) return false;
+        t = (-qb + sqrtf(disc)) / (2.f * qa);
+        if (t < 0.f) return false;
+        break;
+    }
+    default:
+        return false;
+    }
+    if (dist) *dist = t * sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
+    return true;
 }

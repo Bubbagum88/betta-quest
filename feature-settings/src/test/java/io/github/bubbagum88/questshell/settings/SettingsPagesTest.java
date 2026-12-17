@@ -28,12 +28,24 @@ public class SettingsPagesTest {
     }
 
     @Test
+    public void searchRanksPrefixThenTitleThenCategoryThenKeyword() {
+        SettingsPages<String> p = new SettingsPages<String>()
+                .add("system", "a", "Backlight", "A", "zzz")
+                .add("system", "b", "Light mode", "B", "zzz")
+                .add("storage", "c", "Anything", "C", "light")
+                .add("system", "d", "Sys", "D", "zzz");
+        assertEquals(List.of("B", "A", "C"), sections(p.search("light")));
+        assertEquals(List.of("A", "B", "D"), sections(p.search("system")));
+    }
+
+    @Test
     public void gridShowsEveryCategoryInStockOrder() {
         List<SettingsPages.Page<String>> home = pages().home();
-        assertEquals(9, home.size());
+        assertEquals(10, home.size());
         assertEquals("system", home.get(0).id);
         assertEquals("network", home.get(1).id);
-        assertEquals("privacy", home.get(8).id);
+        assertEquals("accessibility", home.get(8).id);
+        assertEquals("privacy", home.get(9).id);
         assertTrue(pages().page("guardian").entries.isEmpty());
     }
 
