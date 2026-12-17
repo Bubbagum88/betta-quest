@@ -73,6 +73,7 @@ final class DockBar implements ShellFeature {
     private final boolean debugTabAllowed;
     private BarDebugTab debugTab;
     private BarStatusPill statusPill;
+    private View profileButton, bellButton;
 
     DockBar() { this(false); }
 
@@ -97,11 +98,14 @@ final class DockBar implements ShellFeature {
         parent.getRootView().setBackgroundColor(android.graphics.Color.TRANSPARENT);
 
         View root = LayoutInflater.from(parent.getContext()).inflate(R.layout.dock_bar, parent, false);
-        bindStatusButton(root.findViewById(R.id.btn_profile), "Profile", "systemux://profile",
+        profileButton = root.findViewById(R.id.btn_profile);
+        bellButton = root.findViewById(R.id.btn_notifs);
+        bindStatusButton(profileButton, "Profile", "systemux://profile",
                 PANELAPP + "profile.ProfilePanelService");
-        bindStatusButton(root.findViewById(R.id.btn_notifs), "Notifications", "systemux://notifications",
+        bindStatusButton(bellButton, "Notifications", "systemux://notifications",
                 PANELAPP + "notifications.NotificationsPanelService");
         statusPill = new BarStatusPill(parent.getContext());
+        statusPill.view().setBackgroundResource(R.drawable.bar_status_bg);
         ((FrameLayout) root.findViewById(R.id.status_slot)).addView(statusPill.view());
         // stock's quick-settings button is this pill (spec 51 section 2)
         bindStatusButton(statusPill.view(), "Quick settings", "systemux://quick_settings",
@@ -133,6 +137,19 @@ final class DockBar implements ShellFeature {
         frame.addView(bar, lp);
         frame.bind(debugTab, bar.findViewById(R.id.btn_profile));
         return frame;
+    }
+
+    /** A status button shows "selected" while its panel is in front (spec 60 section 3). */
+    private void updateSelected() {
+        if (profileButton == null) return;
+        profileButton.setSelected(panelInFront(PANELAPP + "profile.ProfilePanelService"));
+        bellButton.setSelected(panelInFront(PANELAPP + "notifications.NotificationsPanelService"));
+        statusPill.view().setSelected(panelInFront(PANELAPP + "quicksettings.QuickSettingsPanelService"));
+    }
+
+    private boolean panelInFront(String serviceClass) {
+        RunningApp panel = panelServices.get(host.context().getPackageName() + "/" + serviceClass);
+        return panel != null && !panel.panelIds.isEmpty() && !panel.isBackground();
     }
 
     /** Where stock-hosted Betta's status panels live (the same names its panel targets use). */
@@ -279,6 +296,7 @@ final class DockBar implements ShellFeature {
         panelServices.clear();
         panelServices.putAll(nextServices);
         otherPanelActive = anotherActive;
+        updateSelected();
         updateForegroundPackage();
         rebuildTiles();
     }
