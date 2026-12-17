@@ -217,3 +217,9 @@ address	status	betta	note
 0027a41c	read	-	Converts filter/wrap/swizzle modes to OpenXR swapchain state values.
 002665e0	read	-	Display metrics log (two sizes, density, name).
 002136a8	read	-	Debug: dumps the scene graph to /sdcard/scenegraph-dump-<time>.json and logs the adb command. Betta: debug-only, not ported.
+001d4324	read	-	Controller-held hands: loads the default hand pose model (must have nodes and a fixed pose) and the per-sensor delta poses.
+001d4e90	read	-	Additive hand pose blend: for each bone, rotation = rotation * slerp(identity, delta, w), translation += delta * w; sizes must match the default pose. Weights come from the controller's touch sensors. Betta has no controller hands yet.
+001d5cd0	read	-	Writes the blended bone matrices for skinning (bone count must fit the maximum).
+002000b0	read	-	System gesture icon drawn by a small shader (a quad with a procedural icon; shader is Meta's text, not carried). Only the behaviour (an icon near the hand when system gestures are available) is relevant.
+001b9010	read	-	Hand render data fill from the attached device (asserts one is attached).
+001b935c	read	-	Hand render keyboard proximity: fades the hand within 6 cm of a tracked keyboard (same 0.06 m edge as wm_hand_fade); far distance 1000 m when no keyboard.

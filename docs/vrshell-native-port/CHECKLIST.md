@@ -11,7 +11,7 @@ panel geometry, input, drag and drop, control bar and bar host (quest1-DECOMP
 file named); **dropped** (Betta does not need it, reason given). Notes are our own
 words; no Meta code.
 
-**383 functions: 165 unread, 158 read, 54 rewritten, 6 dropped.**
+**383 functions: 159 unread, 164 read, 54 rewritten, 6 dropped.**
 
 ## Common/Layer/cpp (4/4)
 
@@ -354,13 +354,13 @@ words; no Meta code.
 | `003775a8` | `UIViewBase.cpp` | unread |  |  |
 | `003775f8` | `UIViewBase.cpp` | unread |  |  |
 
-## VrShell/Src/Input (32/54)
+## VrShell/Src/Input (36/54)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
-| `001d4324` | `CapSenseHandsComponent.cpp` | unread |  |  |
-| `001d4e90` | `CapSenseHandsComponent.cpp` | unread |  |  |
-| `001d5cd0` | `CapSenseHandsComponent.cpp` | unread |  |  |
+| `001d4324` | `CapSenseHandsComponent.cpp` | read |  | Controller-held hands: loads the default hand pose model (must have nodes and a fixed pose) and the per-sensor delta poses. |
+| `001d4e90` | `CapSenseHandsComponent.cpp` | read |  | Additive hand pose blend: for each bone, rotation = rotation * slerp(identity, delta, w), translation += delta * w; sizes must match the default pose. Weights come from the controller's touch sensors. Betta has no controller hands yet. |
+| `001d5cd0` | `CapSenseHandsComponent.cpp` | read |  | Writes the blended bone matrices for skinning (bone count must fit the maximum). |
 | `001d2260` | `ControllerPointer.cpp` | read |  | Controller pointer: loads the morph-mesh laser model (must have surfaces). Betta draws its own ray. |
 | `001d3c90` | `HandFadeCoordinator.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_devices.c wm_hand_fade wm_keyboard_hand_distance` | Hand fade near a tracked keyboard: no keyboard or keyboard space not located -> hands at alpha 1; else per hand: d < 0.025 m -> passthrough hand 1, rendered hand 0; d < 0.06 -> t = (0.06-d)/0.035, passthrough t, hand 1-t; else passthrough off, hand 1. Distance helper (no source path, so not its own row): Hand-to-keyboard distance: point into keyboard space, z - 0.025, box half-extents with +0.01 in Y; inside -> 0, else the largest per-axis excess. Direction of the transform (world -> keyboard) inferred from the quaternion sandwich. |
 | `001ebd50` | `HandMaskRenderComponent.cpp` | unread |  |  |
@@ -406,7 +406,7 @@ words; no Meta code.
 | `001f2ef0` | `QuickActionsMenuLayoutV2.cpp` | read |  | Quick actions hover exit: clears the highlight. |
 | `001f3068` | `QuickActionsMenuLayoutV2.cpp` | read |  | Quick actions fast tap: home only (select1 sound). |
 | `001f3474` | `QuickActionsMenuTooltip.cpp` | read |  | Quick actions tooltip: attached under a given node (asserts one is given). |
-| `002000b0` | `SystemIcons.cpp` | unread |  |  |
+| `002000b0` | `SystemIcons.cpp` | read |  | System gesture icon drawn by a small shader (a quad with a procedural icon; shader is Meta's text, not carried). Only the behaviour (an icon near the hand when system gestures are available) is relevant. |
 | `00201500` | `TrackedController.cpp` | read |  | Tracked controller constructor: handedness must be left or right. |
 | `00204210` | `TrackedController.cpp` | read |  | Tracked controller one-time set-up: loads the controller model from the OS model file (must have surfaces; animation types checked), sets two look values 1.5 and 0.825 (meaning not pinned) and table defaults. Betta draws its own controller (Meta meshes never shipped). |
 | `00209d84` | `TrackedKeyboardDeviceManager.cpp` | unread |  |  |
@@ -442,14 +442,14 @@ words; no Meta code.
 | `001f83ec` | `ShellSceneSystem.cpp` | unread |  |  |
 | `001f9ed8` | `ShellSceneSystem.cpp` | unread |  |  |
 
-## VrShell/Src/InputVisuals (0/15)
+## VrShell/Src/InputVisuals (2/15)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
 | `001bd660` | `CoControllerRenderBehavior.cpp` | unread |  |  |
 | `001bc250` | `CoCursorRenderBehavior.cpp` | unread |  |  |
-| `001b9010` | `CoHandRenderBehavior.cpp` | unread |  |  |
-| `001b935c` | `CoHandRenderBehavior.cpp` | unread |  |  |
+| `001b9010` | `CoHandRenderBehavior.cpp` | read |  | Hand render data fill from the attached device (asserts one is attached). |
+| `001b935c` | `CoHandRenderBehavior.cpp` | read |  | Hand render keyboard proximity: fades the hand within 6 cm of a tracked keyboard (same 0.06 m edge as wm_hand_fade); far distance 1000 m when no keyboard. |
 | `001b1e6c` | `InputAssetSystem.cpp` | unread |  |  |
 | `001b4004` | `ModelCache.cpp` | unread |  |  |
 | `001b4290` | `ModelCache.cpp` | unread |  |  |
