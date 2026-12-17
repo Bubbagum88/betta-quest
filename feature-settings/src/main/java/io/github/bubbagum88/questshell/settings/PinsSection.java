@@ -75,6 +75,7 @@ final class PinsSection implements SettingsSection {
 
     private static Button button(Context context, String label, Runnable click) {
         Button button = new Button(context);
+        Ui.styleButton(button, false);
         button.setText(label);
         button.setAllCaps(false);
         button.setOnClickListener(v -> click.run());

@@ -25,6 +25,7 @@ final class PairingSection extends RootSection {
 
     private Button pair(Context context, String label, boolean right) {
         Button button = new Button(context);
+        Ui.styleButton(button, false);
         button.setText(label);
         button.setAllCaps(false);
         button.setOnClickListener(v -> run(RootOptions.pairCommand(right), 25, true));

@@ -31,11 +31,23 @@ public final class VrTooltips {
 
     public static void attach(View view, String text, String hostLayer, String position,
                               Consumer<String> sendCommand) {
-        attach(view, () -> text, null, hostLayer, position, sendCommand);
+        attach(view, () -> text, null, hostLayer, position, DELAY_MS, sendCommand);
+    }
+
+    /** As above with the hover delay given: stock shows the Library tile's tooltip at once (spec 60 section 4). */
+    public static void attach(View view, String text, String hostLayer, String position,
+                              long delayMs, Consumer<String> sendCommand) {
+        attach(view, () -> text, null, hostLayer, position, delayMs, sendCommand);
     }
 
     public static void attach(View view, Supplier<String> text, Supplier<String> subtext,
                               String hostLayer, String position, Consumer<String> sendCommand) {
+        attach(view, text, subtext, hostLayer, position, DELAY_MS, sendCommand);
+    }
+
+    public static void attach(View view, Supplier<String> text, Supplier<String> subtext,
+                              String hostLayer, String position, long delayMs,
+                              Consumer<String> sendCommand) {
         // One state per view: a shared field made every view's hover and
         // detach act on the cookie of whichever view was attached last.
         final TooltipState state = new TooltipState();
@@ -82,7 +94,7 @@ public final class VrTooltips {
                     }
                 };
                 pendingRunnable = state.pending;
-                MAIN.postDelayed(state.pending, DELAY_MS);
+                MAIN.postDelayed(state.pending, delayMs);
             } else if (action == MotionEvent.ACTION_HOVER_EXIT) {
                 hideIfOwner.run();
             }

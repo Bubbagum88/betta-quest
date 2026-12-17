@@ -77,7 +77,8 @@ final class SettingsPages<S> {
 
     /**
      * The grid, in the stock grid's order (System first, then Wi-Fi, Guardian,
-     * Personalization, Storage, Apps, Notifications, Devices, Privacy). Stock's
+     * Personalization, Storage, Apps, Notifications, Devices, Accessibility,
+     * Privacy). Stock's
      * account, cloud and help tiles are dropped (spec 24's drop list); tiles
      * for hardware the Quest 1 lacks are left out. Every category is shown,
      * even one with no sections yet (isaac, 2026-12-04: no hidden tiles).
@@ -91,6 +92,7 @@ final class SettingsPages<S> {
             {"apps", "Apps"},
             {"notifications", "Notifications"},
             {"devices", "Devices"},
+            {"accessibility", "Accessibility"},
             {"privacy", "Privacy"},
     };
 
@@ -163,18 +165,26 @@ final class SettingsPages<S> {
     }
 
     /**
-     * Sections matching {@code query} anywhere, ignoring case: title matches,
-     * then keyword matches, each in home order. Empty for an empty query.
+     * Sections matching {@code query} anywhere, ignoring case: title matches
+     * (those starting with the query first), then matches in the category's
+     * title, then keyword matches, each in home order. Empty for an empty query.
      */
     List<Entry<S>> search(String query) {
         String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
         if (q.isEmpty()) return Collections.emptyList();
         List<Entry<S>> byTitle = new ArrayList<>();
+        List<Entry<S>> byPrefix = new ArrayList<>();
+        List<Entry<S>> byPage = new ArrayList<>();
         List<Entry<S>> byKeyword = new ArrayList<>();
         for (Page<S> page : pages) {
             for (Entry<S> entry : page.entries) {
-                if (entry.title.toLowerCase(Locale.ROOT).contains(q)) {
+                String title = entry.title.toLowerCase(Locale.ROOT);
+                if (title.startsWith(q)) {
+                    byPrefix.add(entry);
+                } else if (title.contains(q)) {
                     byTitle.add(entry);
+                } else if (page.title.toLowerCase(Locale.ROOT).contains(q)) {
+                    byPage.add(entry);
                 } else {
                     for (String keyword : entry.keywords) {
                         if (keyword.toLowerCase(Locale.ROOT).contains(q)) {
@@ -185,8 +195,10 @@ final class SettingsPages<S> {
                 }
             }
         }
-        byTitle.addAll(byKeyword);
-        return byTitle;
+        byPrefix.addAll(byTitle);
+        byPrefix.addAll(byPage);
+        byPrefix.addAll(byKeyword);
+        return byPrefix;
     }
 
     /**
