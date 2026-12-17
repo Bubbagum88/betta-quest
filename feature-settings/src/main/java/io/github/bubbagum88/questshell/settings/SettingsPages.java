@@ -77,7 +77,8 @@ final class SettingsPages<S> {
 
     /**
      * The grid, in the stock grid's order (System first, then Wi-Fi, Guardian,
-     * Personalization, Storage, Apps, Notifications, Devices, Privacy). Stock's
+     * Personalization, Storage, Apps, Notifications, Devices, Accessibility,
+     * Privacy). Stock's
      * account, cloud and help tiles are dropped (spec 24's drop list); tiles
      * for hardware the Quest 1 lacks are left out. Every category is shown,
      * even one with no sections yet (isaac, 2026-12-04: no hidden tiles).
@@ -91,6 +92,7 @@ final class SettingsPages<S> {
             {"apps", "Apps"},
             {"notifications", "Notifications"},
             {"devices", "Devices"},
+            {"accessibility", "Accessibility"},
             {"privacy", "Privacy"},
     };
 
