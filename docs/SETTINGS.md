@@ -59,7 +59,9 @@ value pattern to `AndroidSettings` first (the helper refuses anything not listed
 ### Hand-written sections
 
 Some pages need more than a switch: `AppsSection` (Manage apps: version, size, open, force stop,
-clear data, uninstall, nine runtime permissions), `StorageSection` (free space, biggest apps, "Clear
+clear data, uninstall, nine runtime permissions), `StorageSection` (free space against the headset's
+nominal size, a 16 dp meter of apps / pictures / videos / downloads / system / free with a colour
+legend, as the stock storage page draws it; rules in `StorageMeter`; biggest apps, "Clear
 all app caches"), `AboutSection` / `AboutText` (software versions, legal line, Wi-Fi MAC address),
 `AndroidPagesSection` (buttons that open Android's own pages: Developer options, Apps, Date & time,
 App notifications, Default apps), and the older Betta sections (backlight, LED, pins, app names,
@@ -120,5 +122,5 @@ across a reboot have not been tested.
 
 Pure rules run with plain `javac` and JUnit, no Android SDK: `AndroidSettingsTest`,
 `SystemPropsTest`, `LocalesTest`, `TimeZonesTest`, `AppCommandsTest` (core), `SettingCatalogueTest`,
-`AboutTextTest`, `SettingsTextTest` (feature-settings), `SettingsFileTest` (core), `RadiosTest` (quick settings). The Android
+`AboutTextTest`, `SettingsTextTest`, `StorageMeterTest` (feature-settings), `SettingsFileTest` (core), `RadiosTest` (quick settings). The Android
 view code is only compiled in CI; none of it has run on a headset.
