@@ -32,7 +32,352 @@ address	status	betta	note
 0021dd20	rewritten	xr-home/src/main/cpp/wm/wm_input.h WM_RAY_MAX_DIST	Hand ray preprocessor: 100 m collider.
 0021e820	read	xr-home/src/main/cpp/wm/wm_input.h WM_RAY_MAX_DIST	Headset (gaze) ray: exactly one headset device; 100 m collider. Betta has no gaze pointer yet.
 00229110	read	xr-home/src/main/cpp/wm/wm_input.h WM_RAY_MAX_DIST	Mouse ray: 100 m collider. Betta has no mouse pointer yet.
-00218720	read	-	Android key buttons (1 and 2): a key press is reported as held only within 0.4 s of its down event unless still down; for Android key devices, not OpenXR controllers.
+00218720	rewritten	wm_android_key_held	Android key buttons (1 and 2): a key press is reported as held only within 0.4 s of its down event unless still down; for Android key devices, not OpenXR controllers.
 001ffef0	read	xr-home/src/main/cpp/wm/wm_input.h WM_SURF_CLICK_GRAB	Click-grab adapter needs a draggable context (the thing that moves).
 001fff40	read	xr-home/src/main/cpp/wm/wm_input.h WM_SURF_CLICK_GRAB	Click-grab adapter hit test forwards to the wrapped hit-testable.
 001ffacc	read	-	Hit-testable adapter: wraps one hit-testable (null is an error).
+00313c4c	rewritten	xr-home/src/main/cpp/wm/wm_geom.c wm_control_bar_width, wm_control_bar_crop	Control bar layout: host must be flat or landscape cylinder; strip width px = round(host width / (host layer scale * px size)), shown only from 100 px; height 40 dp; when the host is clipped at its sides the strip is cropped by the same fractions; sends controlBarShow with layer/width/state (spec 20).
+0031369c	read	-	Control bar instance: the panel must be the well-known ControlBar panel type.
+00314d2c	read	xr-home/src/main/cpp/wm/wm_geom.c wm_present	Control bar background quad: same pixel model as panels (flat or landscape cylinder only).
+00314790	read	-	controlBarAction JSON: layer, action, autoClose, rightPositionDip; invalid JSON is logged (spec 20).
+003150f8	read	-	Control bar manager: one host per strip layer; missing host is an error.
+00315460	read	-	Control bar manager: strip layer names come from the control bar panel's pool; invalid name is an error.
+00315844	read	-	Overflow menu needs the control bar panel created and a valid layer name.
+00315a50	read	-	Host lookup for a strip layer.
+00315ab8	read	-	overflowMenuShow: layer, controlBarLayer, sourceAction to the ControlBar panel (spec 20).
+001ec85a	read	-	Compositor: a null surface added is an error.
+00365d5c	read	-	Compositor: enables/disables the planar passthrough mask buffer; logs eye buffer size at VR mode entry.
+003662e0	rewritten	xr-home/src/main/cpp/wm/wm_layers.c wm_frame_begin	Compositor begin frame: only from Uninitialized or FrameEnded.
+003663f0	rewritten	xr-home/src/main/cpp/wm/wm_layers.c wm_layers_order	Compositor end frame: joins the 13 slots in order (back to front) and submits.
+0036689c	rewritten	xr-home/src/main/cpp/wm/wm_layers.c wm_retire_poll, wm_retire_push	Previous-frame ring (MAX_PREV_FRAMES 2): poll fences without waiting; stop at a busy one unless both slots are taken, then free the oldest anyway; then hold this frame's layer resources and swapchains behind a new fence.
+00366b90	rewritten	xr-home/src/main/cpp/wm/wm_layers.c wm_frame_begin	Same begin-frame state check (second path).
+00366c58	rewritten	xr-home/src/main/cpp/wm/wm_layers.c wm_frame_end	State must be FrameBegan or FrameEnded here.
+00366c94	rewritten	xr-home/src/main/cpp/wm/wm_layers.c wm_layers_add	Adding a layer needs FrameBegan; layer goes into its slot.
+00366ee8	rewritten	xr-home/src/main/cpp/wm/wm_layers.c wm_layers_add	Layer slot assignment by kind (spec 47 slot table).
+00366f40	read	-	Null surface check (second entry).
+00366ff8	read	-	Draw surfaces: count added each frame is bounded by the list size.
+00367688	read	-	Planar passthrough mask framebuffer creation (logs before/after).
+002fbe78	rewritten	xr-home/src/main/cpp/wm/wm_desktop.c wm_desktop_init	Desktop view: only 1 or 3 monitors; with 3, positions left/centre/right.
+002fbb20	read	xr-home/src/main/cpp/wm/wm_desktop.c	Monitor id lookup; an unknown id is an error.
+0030dbb8	read	-	Desktop base needs a desktop view set.
+0030eca0	read	xr-home/src/main/cpp/wm/wm_desktop.c	Monitor id must be valid.
+0030ee68	rewritten	xr-home/src/main/cpp/wm/wm_desktop.c wm_desktop_allows	Desktop type switch: switching to the type already set is an error; immersive apps only on exclusive or tablet desktops; panels are removed for the switch.
+0030f320	rewritten	xr-home/src/main/cpp/wm/wm_desktop.c wm_desktop_remove	Remove a panel from its monitor.
+0030f638	read	xr-home/src/main/cpp/wm/wm_desktop.c	Monitor id must be valid (second entry).
+0030f890	rewritten	xr-home/src/main/cpp/wm/wm_desktop.c wm_desktop_target	Monitor for a new panel: the panel's own preferred monitor if valid, else the desktop's default.
+0030fa40	rewritten	xr-home/src/main/cpp/wm/wm_desktop.c wm_desktop_foreground	Insert a panel into a monitor.
+00310c24	rewritten	xr-home/src/main/cpp/wm/wm_desktop.c wm_desktop_target	Target monitor for a launch: non-cooperative = default monitor; a primary panel already on a monitor (foreground or background) is restored there; explicit valid monitor; target self = source's monitor; target other = monitor after the source's, or the one before when the source is last; else "Using default target monitor".
+003113e8	read	xr-home/src/main/cpp/wm/wm_desktop.c	Foreground/background bookkeeping per monitor; logs a monitor with no panels.
+00311840	rewritten	xr-home/src/main/cpp/wm/wm_desktop.c wm_desktop_move	Background swap of a component between monitors.
+003119f4	rewritten	xr-home/src/main/cpp/wm/wm_desktop.c wm_desktop_swap	Swap two monitors' panels; refused with an empty monitor.
+00312148	rewritten	xr-home/src/main/cpp/wm/wm_desktop.c wm_desktop_move	Move a panel between monitors: cooperative desktop only, both monitor ids valid.
+002f941c	read	-	Background animation: the panel is reparented under an animation node and dropped by half its height (-0.5).
+002f96c0	read	-	Launch and focus animations with a per-panel delay; the focus animation starts a quarter of the panel's height lower (-0.25) and rises. Curves are data tables, not read.
+002ef034	read	-	Click controller: the input route node must be in the frame.
+002fdad0	read	-	Hover controller: hover target and node id change together; plays "hover1" sound on a new hover.
+002fb6b4	read	-	A desktop panel must carry the desktop-panel component.
+002fa294	dropped	-	Desktop telemetry (exclusive-mode metrics). Betta sends no telemetry.
+002fa324	dropped	-	Desktop telemetry. Betta sends no telemetry.
+002fa438	dropped	-	Desktop telemetry flush. Betta sends no telemetry.
+002fa948	dropped	-	Desktop telemetry flush. Betta sends no telemetry.
+001cc444	rewritten	xr-home/src/main/cpp/wm/wm_devices.c wm_devices_set_primary	Primary/secondary pointer device: an unknown primary clears it; secondary "auto" = first other device in the table; unknown secondary clears it. Switch-time telemetry dropped.
+001cc918	rewritten	xr-home/src/main/cpp/wm/wm_devices.c wm_devices_remove	Per-frame device update: a device that stops updating is removed; removing the primary clears primary and secondary, removing the secondary clears it. Removed hands/controllers are kept until their own fade-out ends (Betta: renderer's job). Calls the keyboard hand fade when a tracked keyboard is on.
+001cc224	read	-	Adds a controller device (builds its tracked-controller model). Telemetry event dropped. Betta: wm_devices_add.
+001cc304	read	-	Adds a hand device with its hand mesh. Telemetry event dropped. Betta: wm_devices_add.
+001cf0e8	read	-	Stores whether hand system-gesture icons should draw (logged yes/no).
+001cbb98	dropped	-	Select-event tracking for telemetry (press/release pairs tagged with the interaction type, e.g. controllerpoke/handpoke). Betta sends no telemetry.
+001cb5a8	read	-	Loads the cursor set from the APK's cursors/ folder by name; duplicate names are logged. Betta draws its own cursor.
+001d3c90	rewritten	xr-home/src/main/cpp/wm/wm_devices.c wm_hand_fade wm_keyboard_hand_distance	Hand fade near a tracked keyboard: no keyboard or keyboard space not located -> hands at alpha 1; else per hand: d < 0.025 m -> passthrough hand 1, rendered hand 0; d < 0.06 -> t = (0.06-d)/0.035, passthrough t, hand 1-t; else passthrough off, hand 1. Distance helper (no source path, so not its own row): Hand-to-keyboard distance: point into keyboard space, z - 0.025, box half-extents with +0.01 in Y; inside -> 0, else the largest per-axis excess. Direction of the transform (world -> keyboard) inferred from the quaternion sandwich.
+001eb808	read	-	Passthrough hand overlay for the tracked keyboard: paused after 5 s with no keyboard in view, resumed when one returns. Tracked keyboards are not supported on Quest 1; not ported.
+001e5648	rewritten	xr-home/src/main/cpp/wm/wm_devices.c wm_route_use_secondary	Legacy pointer routing: finds the one primary and one secondary interaction (asserts if two); the secondary drives the legacy pointer only when the primary holds neither select button and the secondary holds one. Field meaning of the second select bit inferred (non-targeted select).
+001e5988	read	-	Converts an interaction's buttons to the legacy button mask (down/pressed/released words; bits per button index, left hand shifted). Mask already documented in specs 17/39; also builds the pointer matrix from the device pose.
+001e4ae0	read	-	Ray/cursor look per interaction: controller ray 0.35 alpha idle, 0.40 selected (width x1.25); hand ray fades with a 0..1 factor (0.41-0.25f, 0.4f, 0.2+0.8f) and 0.26/0.4/1 when selected; poke factor = distance/0.15 m clamped. Field meanings not pinned; not ported until a headset capture confirms them.
+001ed488	read	-	Quick actions (wrist) menu frame: 8-state machine showing/hiding its three parts; "home only (fast tap)" state fades a part out by 1/30 per frame. Betta has no wrist menu yet.
+00332840	rewritten	xr-home/src/main/cpp/wm/wm_geom.c wm_panel_distance	Point-to-panel distance and normal for poking: flat/screen = local depth (signed, + in front), normal = front normal; cylinder = radius - distance from axis (+ inside, the user's side), normal toward the axis, +X on the axis; hidden -> none; other shapes assert.
+00333a50	rewritten	xr-home/src/main/cpp/wm/wm_geom.c wm_present	Presentation by configure shape: 1, 12 (equirect 360), 13 (equirect 180) -> flat presentation, which records shape 1; 14 -> flat then shape kept 14; 2 landscape and 3 portrait cylinder; anything else asserts (Betta: returns false).
+0037b120	read	-	Bounds of a panel's anchor layers: union of the rects of its flat attachments (all, or only those tied to one layer id); empty rects skipped; non-flat anchors assert. Betta has no anchor layers yet.
+0033c728	read	-	Widget position names: 0 top, 1 bottom, 2 left, 3 right.
+0033a9e0	read	-	Old theaterScreen command: reads "theaterscreen action" and "media type" words, needs a layer name when the media type is 1, checks the layer exists, logs and applies. Word table values not resolved (built at start-up; binary not in this container).
+0033abac	read	-	theaterScreen JSON form: keys action, mediaType (both required), layerName (required when mediaType is 1, must name an existing layer), hideOcclusion (optional bool). Same apply call as the old form.
+0022ebf4	rewritten	xr-home/src/main/cpp/wm/wm_devices.c wm_button_map_check	Input config validation: at least one interaction mode; mode names non-empty and unique; each mode needs a required device type; per device, overrides must not repeat an original button, must not map onto any override's original (set intersection, so a->a fails too) nor onto a combination source; combinations need two or more sources, unique source sets, and must not map onto an override's original. Betta ports the button rules (modes are Shaka's own structure).
+0022fd98	read	-	Touch collider: a segment along the collider's -Z; asserts the hit point lies on that line in collider space (x, y within 1e-5).
+0022a838	read	-	Poke updater: places the poke point and its scale in the hand's tracked frame each frame (pose plumbing only).
+0022a548	read	-	Poke updater set-up: needs a hand device.
+00224238	read	-	Interactor factory: builds ray/poke/grab interactors for each device; exactly one hand entity per hand device.
+00226f04	read	-	Interactor factory: poke entity lookup (asserts it exists).
+00227748	read	-	Interactor factory: ray entity pose lookup (asserts it exists).
+00227e90	read	-	Interactor factory: ray entity pose lookup (second interactor kind).
+00222fac	read	-	Interaction groups: left, right and achiral entities must exist; devices are attached by handedness.
+00218238	read	-	Aggregate preprocessor: the headset device must be attached to the user-position entity.
+0022bc64	read	-	Input core start: refuses an invalid config (see 0022ebf4).
+0022be10	read	-	Input core frame: driver device ids must be valid, have no reserved bits and be unique per type; display time must never go backwards; then runs preprocessors and interactors. Betta: wm_devices_add refuses duplicate ids.
+0022ddd4	read	-	Input core: a device must keep the same number of buttons from frame to frame (asserts otherwise); computes pressed/released from the last frame's state.
+0021fa44	read	-	Input system event dispatch: every non-terminating interaction event needs its interactor entity.
+002281e4	read	-	Surface patch set-up for the interaction toolkit: needs a surface.
+002285d8	read	-	Surface patch bounds: unbounded (+-max float) extents.
+0021aa70	read	-	Controller scroll preprocessor: keeps one scroll entity per controller with a thumbstick, creates new ones and drops those whose device is gone (entity plumbing; scroll amounts come from the stick axis as given).
+00229a2c	read	-	Mouse scroll preprocessor: same plumbing as the controller one, for a mouse wheel.
+0021d4c8	read	-	Hand poke preprocessor: keeps one poke entity per tracked hand at its index fingertip (entity plumbing).
+00335dc8	rewritten	xr-home/src/main/cpp/wm/wm_geom.c wm_uv_to_world	A panel layer's top-edge point: world position of texture coords (0.5, 0) (asserts it exists). Betta: general uv -> world, the inverse of the hit test.
+00335f44	rewritten	xr-home/src/main/cpp/wm/wm_geom.c wm_uv_to_world	Same top-edge lookup for a second layer kind.
+00335870	read	-	Places a panel's sub-layer at a pixel offset inside it: metres/px from radius, density and layer scale (2pi*r/(ppd*360)); flat shapes (1, 12, 13, 14) translate (-x*m, y*m); landscape cylinder yaws by the x offset's angle; portrait turns about the other axis. Offset signs not pinned against a capture; not ported yet.
+00338368	read	-	Visibility factor must be 0..1; a value outside is logged and ignored (old value kept). Betta's WmFade clamps to 0..1.
+003387d4	read	-	Border (corner) radius in px: negative values are logged and clear the radius; else stored.
+00338838	read	-	Layer radius for the pixel density: asserts the model's radius is set (-1 = unset).
+003362d0	read	-	Gaze-to-layer distance: transforms two points (segment) into layer space and measures against the presentation; asserts the radius is set.
+00335f94	read	-	Surface reset: logs size, shape and stereo, recreates the swapchain for the new size.
+003396d4	read	-	layerOrigin JSON: virtualObject with an anchorName naming a known anchor; unknown names logged.
+0020ecc4	rewritten	xr-home/src/main/cpp/wm/wm_input.c wm_drag_item_pose	External drag item placement: position = hit - normal * pull-back distance; orientation built from forward = -normal and the frame's up (x = n cross up, y = x cross n); identity when |n.up| > 0.9999. First frame snaps; later frames ease toward the target with the frame time (easing helper not read; not ported).
+0020f148	rewritten	xr-home/src/main/cpp/wm/wm_input.c wm_drag_far_field	External drag with no hit: the ray (in drag space) meets the far-field cylinder (radius from the environment, must be > 0); normal = radial direction outward; if the point is under 0.1 m it moves along the ray up to y = 0.1. A hit on an input route instead uses that target's transform.
+0020e424	read	-	External drag state change: plays the grab/drop sounds (drag_drop_audio_grab / drag_drop_audio_drop); asserts a draggable is set unless the state is none.
+0020e5d8	read	-	External drag frame: no animating state here; needs source telemetry (dropped in Betta) and a drag parent after positioning; updates the drop target.
+0020f044	read	-	External drop target change: exit is handled before enter (same rule as wm_drop_update).
+0020f714	read	-	Starting an external drag while one is running asserts (one external drag at a time).
+00313174	rewritten	xr-home/src/main/cpp/wm/wm_geom.c wm_empty_monitor_bounds	Empty monitor bounds: 800 x 500 dp centred (width by the pixel angle, height by metres/px at the monitor radius); when the monitor shows a control bar the bottom extends 40 dp lower.
+00312d00	read	-	Monitor frame: follows its foreground panel's size; when the size changes it rebuilds the presentation (flat or landscape cylinder only; other shapes assert), crop full.
+00312f0c	read	-	Monitor presentation getter (asserts it exists).
+00313500	read	-	Monitor dimension reset: only for a non-empty monitor that needs it (asserts otherwise).
+00302998	read	-	Resizable panel update: keeps resize handles only when the panel is resizable, the desktop type allows it and the panel has its main layer; rebuilds the handles when the corner/edge options change.
+00302de8	read	-	Starting a resize on a panel that can't resize asserts.
+00303130	read	-	Cancelling a resize when none is running asserts.
+003040b0	read	-	Last-opened panel list per monitor: skips headless panel services; logs inserts.
+003038c0	rewritten	xr-home/src/main/cpp/wm/wm_desktop.c wm_activate_choice	Panel app activation: counts running instances of the component; restores existing ones when one matches the launch target, when no new instance was requested, or when 3 or more run (logs that the limit was reached); else launches a new instance. Background activations and process kills handled separately.
+00303ec0	read	-	Creates a panel app: in some desktop states the other panels are told to step back first; the host is created with a 2.0 argument (likely the default distance in metres; not pinned) and a launch-requested size is applied to the resizable part; logs if the app will exit next frame.
+0030424c	read	-	Launches an app as a modal of a source panel (source must exist and host modals).
+00303438	read	-	Foreground activation by panel id (logs when the id is unknown).
+00304494	read	-	Marks a panel foregrounded (log).
+00304684	read	-	Backgrounds or destroys panels (logs each).
+003048c4	read	-	Removes a panel and its component-name -> ids entry (asserts both exist).
+00303758	read	-	Panel lookup by id (asserts it exists).
+002f247c	read	-	Panel list walk; one hard-coded media player package is treated specially (not carried into Betta).
+00304afc	read	-	Panel list walk (no null entries allowed).
+00304bf4	read	-	Collects panels into a list (no null entries allowed).
+002be100	read	-	Bar placement: start at the config's bar position, tilt about X by the config's bar angle (degrees), then shift by the bar attachment's rect so its horizontal centre and edge sit on that point; the attachment must be flat. All numbers come from the shell config, none are literals.
+002be244	read	-	Tablet placement: same pattern with the config's tablet angle; flat attachment only.
+002be39c	read	-	Toast placement relative to the bar origin; flat attachment only.
+002be46c	read	-	Assistant placement relative to the bar origin; flat attachment only.
+002be540	read	-	Caption placement: with no host, a default pose 0.18 m below and 1.25 m in front (0, -0.18, -1.25); with a host, placed from the host's flat attachment.
+002be664	read	-	Education placement: centred on the attachment (x shift of -width/2); flat only.
+002be788	read	-	Drag handle placement: same pattern as the bar (config angle, rect centre); flat only.
+002b6e68	read	-	Task bar start: does nothing when the shell config disables the task bar.
+002b7124	read	-	Creates the task bar panel app (passes 0.2, likely a fade time in seconds; not pinned).
+002b74bc	read	-	Task bar frame: ensures its panel app exists, sends bar visibility and notification-toast requests to it, logs delivery counts.
+002b7c74	read	-	Stops the task bar when the current user goes to the background (user switch).
+002b7da4	read	-	Bar visibility change: showtaskbar/hidetaskbar with the appear1/disappear1 sounds.
+00339ad4	read	-	Auto-launches widget components at start.
+00339d1c	read	-	One widget host per component; a second request for the same component is skipped.
+00339f18	read	-	Destroys a widget by id.
+00339fcc	read	-	Widget intent: uri, launch_at_start, close, force_refresh, refresh_interval_secs.
+0033a220	read	-	Closes a widget by component.
+0033a388	read	-	Force-refreshes a widget by component.
+0033b60c	read	-	Widget host teardown.
+0033b740	dropped	-	Widget view-time logging (package, position, duration) for telemetry. Betta sends no telemetry.
+001f0f88	read	-	Quick actions menu layout: requires the assistant, bug report, mic mute, home, passthrough, reorient and video capture buttons and wires each.
+001f1cdc	read	-	Quick actions: mic mute toggle (select1 sound).
+001f1f10	read	-	Quick actions: video capture start/end (select1 sound).
+001f21bc	read	-	Quick actions: passthrough on demand (select1 sound).
+001f23e4	read	-	Quick actions: home button (select1 sound).
+001f2590	read	-	Quick actions: assistant (select1 sound).
+001f2728	read	-	Quick actions: reorient/recenter (select1 sound).
+001f2a9c	read	-	Quick actions: bug report (select1 sound). Betta: no Meta bug reporter.
+001f2d14	read	-	Quick actions hover enter: hover1 sound, highlights the node.
+001f2ef0	read	-	Quick actions hover exit: clears the highlight.
+001f3068	read	-	Quick actions fast tap: home only (select1 sound).
+001f3474	read	-	Quick actions tooltip: attached under a given node (asserts one is given).
+001dd620	rewritten	xr-home/src/main/cpp/wm/wm_devices.c wm_haptic_envelope	Haptic clip playback per hand: bytes /255 -> amplitudes, 2 ms per sample (duration = n * 2,000,000 ns), sent as an amplitude-envelope vibration (OpenXR type 1000173001); a controller of the second kind may use its own alternative clip; an empty clip asserts; failures are logged.
+001da16c	read	-	Hand frame: locates hand joints per hand (needs a pose provider); a hand pointer pose is moved 2.5 cm along its own +Z; some points are taken as midpoints of two joints (0.5/0.5). Binding paths are data, not visible in the decompile.
+001eab3c	read	-	Boolean action state read (asserts success).
+001eabd0	read	-	Float action state read (asserts success).
+001eac60	read	-	2D vector action state read (asserts success).
+001ead00	read	-	Space location read (asserts success); returns identity on failure paths.
+001eaf74	read	-	Interaction profile names it knows: oculus/touch_controller and facebook/touch_controller_pro.
+00204210	read	-	Tracked controller one-time set-up: loads the controller model from the OS model file (must have surfaces; animation types checked), sets two look values 1.5 and 0.825 (meaning not pinned) and table defaults. Betta draws its own controller (Meta meshes never shipped).
+00201500	read	-	Tracked controller constructor: handedness must be left or right.
+001d2260	read	-	Controller pointer: loads the morph-mesh laser model (must have surfaces). Betta draws its own ray.
+0033c814	read	-	Animatable base: setting an unsupported float property is logged (no effect).
+0033c90c	read	-	Animatable base: unsupported vector3 set (no-op).
+0033c928	read	-	Animatable base: unsupported vector4 set (no-op).
+0033c944	read	-	Animatable base: unsupported quaternion set (no-op).
+0033c97c	read	-	Animatable base: unsupported vector3 get (no-op).
+0033c998	read	-	Animatable base: unsupported vector4 get (no-op).
+0033c9b4	read	-	Animatable base: unsupported quaternion get (no-op).
+0033d728	read	-	Animation controller: its helper must be set up before use.
+003172b0	read	-	Adaptability mode request JSON: key adaptabilityMode, must be a known mode string; anything else is logged and ignored.
+0031b390	read	-	Handle view shape: on a landscape-cylinder host the handle's own curve is set from the host's width and density so it bends with the panel; flat host = flat handle; other shapes assert.
+0031ff3c	read	-	Triangle view shape: same curve-matching rule as the handle (landscape cylinder or flat only).
+0031dc20	read	-	Loading view layout (units = metres per dp at the host): shifted 42 dp down when its option is on; uses 12 dp and 18 dp offsets for the icon and text; flat and landscape cylinder only. Exact roles of 12/18 not pinned.
+00278eac	read	-	Layer -> OpenXR composition layer: type 4 = projection layer (structure type 35, 2 views); 9 = quad and 10 = cylinder, each split into two layers (left eye only, right eye only) when the panel is stereo (modes 1 and 2), else one layer for both eyes; 13 = a pair of extension layers (structure type 1000109000, extension not identified); 0-2 and 6-8 assert. Relevant to Betta's stereo panels: one layer per eye.
+00279938	read	-	Creates a texture swapchain (logs size and format).
+00279ae0	read	-	Creates an Android-surface swapchain (xrCreateSwapchainAndroidSurfaceKHR) for app panels.
+00279cac	read	-	Destroys a swapchain (logs).
+00279e40	read	-	Swapchain created log.
+00279ff8	read	-	Native handle getter not available on 32-bit (64-bit handle); callers use the handle directly.
+0027a020	read	-	Texture handle lookup (asserts texture swapchain and existence).
+0027a1e0	read	-	Converts filter/wrap/swizzle modes from OpenXR values (asserts on unknown values).
+0027a41c	read	-	Converts filter/wrap/swizzle modes to OpenXR swapchain state values.
+002665e0	read	-	Display metrics log (two sizes, density, name).
+002136a8	read	-	Debug: dumps the scene graph to /sdcard/scenegraph-dump-<time>.json and logs the adb command. Betta: debug-only, not ported.
+001d4324	read	-	Controller-held hands: loads the default hand pose model (must have nodes and a fixed pose) and the per-sensor delta poses.
+001d4e90	read	-	Additive hand pose blend: for each bone, rotation = rotation * slerp(identity, delta, w), translation += delta * w; sizes must match the default pose. Weights come from the controller's touch sensors. Betta has no controller hands yet.
+001d5cd0	read	-	Writes the blended bone matrices for skinning (bone count must fit the maximum).
+002000b0	read	-	System gesture icon drawn by a small shader (a quad with a procedural icon; shader is Meta's text, not carried). Only the behaviour (an icon near the hand when system gestures are available) is relevant.
+001b9010	read	-	Hand render data fill from the attached device (asserts one is attached).
+001b935c	read	-	Hand render keyboard proximity: nearest hand-joint distance to a tracked keyboard (1000 m when none); returns 0 at or inside the box, d / 0.06 m under 6 cm, else its default. Same 6 cm edge as wm_hand_fade.
+0031c11c	rewritten	xr-home/src/main/cpp/wm/wm_geom.c wm_hit_handle	Handle hit test: flat handles are hit only from the front (segment from +Z to -Z), unlike panels (either way); cylinder handles need the start inside and end outside the unit circle; u, v must land in 0..1. A cylinder handle's u is scaled to its share of the host's arc (not ported; Betta's handles are flat).
+0020cb78	read	-	Drag start/stop: a drag must not already be running (draggable and its node unset); plays the grab and drop sounds (drag_drop_audio_grab / drag_drop_audio_drop); finds the drop target under the pointer.
+0020fce0	read	-	Hand-tracking drag events: the first event of a drag must be a grab start (others ignored); same grab/drop sounds.
+00319148	read	-	Corner resize handles: begin a drag on the named handle layer (asserts it exists).
+001c2600	rewritten	wm_android_device_active	Android input driver frame: maps Android keyboard/mouse/gamepad events onto input devices; a mouse or keyboard device counts as active for 30 s after its last state change; the tracked keyboard has exactly one pose.
+001c9dd4	read	-	Builds the Gamepad and Mouse button maps (enum checked); includes two hold-time entries of 0.4 s (double 0.4), matching the 0.4 s held-button rule.
+002ff0dc	read	-	Browser recovery helper: asserts the monitor id is valid.
+002ff168	read	-	Recovers browser instances after a restart with launch reason "system-restore", per monitor according to monitor flags (bits 0 and 2 choose which monitors); calls the per-monitor recovery.
+002ff320	read	-	Per-monitor browser recovery: skipped when that monitor already shows the browser; else relaunches it there and logs success.
+002ff5b0	read	-	Tells a recovered panel its new monitor (updatePanelMonitorId) unless persistent sessions are on.
+0030c6a8	read	-	Theater screen: reparents the media app's layer (media app must be desktop-hidden or minimised).
+0030c930	read	-	Theater screen: reattaches the media app after checking why it was hidden.
+0030cbd8	read	-	Theater screen owner change: logs mode; a new panel taking the theater screen replaces the old one; reset clears the state.
+0030ccc4	read	-	Theater screen: auto-reparents the media layer to the scene and keeps the media app out of the background.
+003365dc	rewritten	wm_layer_kind, wm_layer_quality_flags, wm_equirect_mapping	Builds a panel's frame layer. Skips it when the panel's alpha is 0 or below. Equirect shapes (12, 13) go out as equirect layers with a mapping chosen by shape and stereo layout (360: 1/3/2, 180: 4/6/5; anything else is a config error); screen shape 14 has its own layer; flat = quad, cylinders = cylinder (portrait flag for 3). A sub-rectangle is set when the shown part is under the full texture. Supersampling and sharpening settings 0/1/2 become layer flags. Every 72 frames it logs how many of them updated the texture.
+003377c0	rewritten	wm_tex_fit	Creates a panel surface layer (logs size and shape) and its draw program (colour factor, texture matrix). Texture matrix: mode 0 stretches the picture over its area; mode 1 fits it inside with bars, centred.
+00338c7c	rewritten	wm_uv_in_crop, wm_uv_clamp_crop	Ray test on a panel layer for the pointer: ray into panel space, hit gives uv and distance (model-mesh distance when the panel has a model). The hit counts as on content only when uv is in 0..1 and inside the crop rectangle. When the panel is held, uv is clamped onto the crop rectangle and the clamped point is turned back into world space.
+001d6a1c	read	-	OpenXR input setup: needs a platform instance and session, creates a hand tracker for each hand (XR_EXT_hand_tracking) and joins them with the left and right capacitive-touch hand providers. Betta Home already creates its hand trackers (home.c).
+001d7400	read	-	Looks up the extension functions it uses: hand tracker create/destroy, joint locate, hand mesh, keyboard space, device settings (bool, float, uint).
+001d9770	read	-	Container growth helper for the input state list; nothing to port.
+001da048	read	-	Small accessor; nothing to port.
+001dbf30	read	-	Reads one controller's action states into the shell's controller state: thumbstick x/y (active when either is non-zero), trigger value, grip value, the face buttons, menu and thumb rest touches, and the aim/grip poses, keeping the newest change time. Betta reads the same OpenXR actions directly.
+001dcc28	read	-	Per-hand lookup of the controller state (left or right only; anything else is an error).
+001dcec0	read	-	Per-hand lookup of the hand-tracking state, same rule.
+001dd0ac	read	-	Tracked keyboard description as JSON: trackedKeyboardId, name, size, flags.
+001dda10	read	-	Input update runs after the frame begins: it checks the frame's predicted display time matches the one the frame loop saw, then updates every device for that time.
+001ddd54	read	-	Controller device update: needs a pose provider and a controller-type device. Copies the controller state into the device's button and axis arrays (buttons as 0/1, trigger and grip values, thumbstick x/y) and sets its pose from the stored pose with a height offset added to y.
+001f77ac	read	-	Scene input bridge: when the interaction layer reports a pointer event for a selectable entity, finds that entity's hit-testable view (missing one is an error) and the device it came from, and forwards hover/select state to it. Betta Home routes pointer events to its own panels directly (wm_pick_best).
+001f8098	read	-	Same bridge for grabbables: a grab event finds the entity's transform node and grab data and moves the node with the grab. Betta's grab logic is wm_input (grabs).
+001f83ec	read	-	Builds and refreshes the scene input entities each frame: for every view that is hit-testable it makes or updates a selectable entity (with its shape and transform), adds grabbable and draggable entities with their context nodes, and removes entities whose views are gone.
+001f9ed8	read	-	Small accessor (needs the frame objects); nothing to port.
+0036da20	read	-	Layout node build: attaches its background, foreground and veil layer views (logs each one by node name) and lays their quads out over the node's bounds.
+0036e2bc	read	-	Makes a node's hit-test quads once local bounds are known: one from the bounds' corners, one centred on the node's position minus its offset with its half size each way. Building before bounds are computed is an error.
+0036e898	read	-	Moves a node's quads and child views into world space with the node's transform (one matrix-point transform per corner). Same bounds-before-build rule.
+0036b590	rewritten	wm_rounded_outline, wm_corner_segments	Panel layer geometry. Cylinder shapes: a 30-segment strip (31 points per edge) around the arc, y -1..1, texture u along the arc (v along it for portrait). Flat panels with a corner radius in pixels: border type 0 all corners, 1 left pair, 2 right pair, 3 top pair, 4 bottom pair; radius 0 = plain quad. Corner = quarter ellipse r/w by r/h, int(r*0.417) segments (at least 1), fan-triangulated. A radius past the type's limit (a 5-entry table in the binary, not read: needs libshell.so) logs and falls back to a quad; Betta uses the overlap limits instead. Its corner helper: corner 0 bottom-left, 1 bottom-right, 2 top-left, 3 top-right; writes the arc centre then n+1 arc points with matching texture coordinates.
+003712c0	read	-	Draws the shell's own surfaces (MicroUI) in GL: binds program, uniforms, textures and buffers per surface, skips state it already set; optional per-surface logging; every 600 frames logs average draw calls and binds per frame.
+00374af0	read	-	Surface pool reset at frame start: clears triangles and the surfaces in use (debug log).
+00374d40	read	-	Records which surface a MicroUI view draws into and its vertex/triangle ranges for the pass (debug log of each range).
+00374f34	read	-	Recomputes the vertex and triangle counts of every surface in use.
+00374fa0	read	-	Sets one surface's vertex and triangle counts (debug log).
+003750e0	read	-	Key lookup for the untextured surface of the current program.
+003751a0	read	-	Gets an untextured surface, reusing a pooled one or making a new one (debug log says which).
+00375370	read	-	Key lookup for a one-texture surface of the current program and texture.
+00375430	read	-	Gets a one-texture surface, pooled or new, same rule.
+00375630	read	-	Key lookup for the debug-draw surface.
+003756c8	read	-	Gets the debug-draw surface, pooled or new.
+003758b0	read	-	Per-frame render of the pooled surfaces: before/after hooks; rebuilds geometry when vertex or triangle counts changed, else only updates attributes or positions that changed. Batching detail of the shell's GL UI; Betta Home draws its own panels.
+00373734	read	-	Sets which corners of an on-panel UI quad are rounded (a 4-bit mask) and its radius; rejects bad parameters; marks the quad for rebuild.
+003738b8	rewritten	wm_curved_quad_strips	Vertex count of a UI quad on a cylinder panel: its length along the curve in panel pixels, less the corner radius at each rounded end, gives one strip per 13 px less one (at least 0); each rounded end adds its corner segments; 2*strips+4 vertices. Corners that need more length than the quad has are logged (shape, corners, radius) and drawn anyway. Flat panels use the plain quad.
+00373b08	read	-	Shape check for on-panel quads: only the panel shapes it can bend onto; logs an unsupported one.
+00373c54	read	-	Builds the bent quad's vertices: rounded corners as quarter arcs (90 degrees over the corner segments), the middle in 13 px steps, each point placed on the cylinder. Betta draws its panel content into the panel texture, so it does not bend 3D quads (wm_curved_quad_strips keeps the count rule).
+0031e168	read	-	Loading view layout once its icon is in: flat and landscape cylinder panels only (other shapes are an error). On a cylinder the icon's texture width is half the panel's pixel width over its scaled size and it is centred (offset 0.5 - width/2); on a flat panel it is placed by half its scaled size.
+0031e384	read	-	Loading view resize: recomputes the icon's share of the panel the same way for each part (flat or landscape cylinder only).
+0031e4f4	read	-	Creates the loading view (named loading_view) on the panel with the shape's geometry; same shape rule.
+0031f3a0	read	-	Takes the loaded icon (only one response expected), builds the icon quad and lays it out.
+001e6f60	read	-	Interaction SDK scene sync: for each hit-testable view keeps an interactable with its surface patch (one per view; a mismatch is an error) and passes tooltip views through.
+001e769c	read	-	Interactor event state: hover/unhover and select/unselect must alternate (a repeat is an error), then forwards the event to the view.
+001f3fe4	read	-	Scene target bookkeeping: dumps the target list (id, transform node, layer name) and warns when the generation counter runs away (possible leaked targets); hit tests need the cached frame objects.
+001f40a0	read	-	Rebuilds the hit-test targets for the frame from the scene's layers and views.
+001f4b28	read	-	Target id check: index in range and generation matches the current one.
+001f4c28	read	-	Unpins a target (it must be pinned).
+001f4cec	read	-	Caches the frame objects once per frame (twice is an error).
+001f4d44	read	-	Looks up a target by id with the same generation and range checks.
+001b4004	read	-	Loads a model file from the OS/APK; an empty buffer, null file or file with no models is an error naming the path.
+001b4290	read	-	Model override: only when the debug shell setting debug_check_sdcard_for_shell_assets is on, reads /sdcard/oculus/<model name> whole and uses it as the override (logs it); if missing, logs and falls back to the OS/APK copy. Betta's optional user-supplied controller mesh follows the same idea with its own path (controllers thread).
+001b46b0	read	-	Hand inverse bind pose lookup (all are filled when the cache is built; a missing one is an error).
+001b48f0	read	-	Hand pose lookup by pose id and hand, same rule.
+001b4e88	read	-	Loads a hand animation file from the hand_animations/ folder; failure is an error.
+001b56f4	read	-	Controller model change: on the model-changed event, asks the runtime which controller type each hand (/user/hand/left, /user/hand/right) has; type 2 uses the model name suffix profile3, any other uses the default suffix; then reloads both hands' controller models.
+001b71bc	read	-	Render-model setup (XR_FB_render_model): enumerate model paths, get properties, load; looks for /model_fb/controller/left and /right.
+001b72c4	read	-	Render-model loading over frames: starts a load per controller path, polls until the model is ready, then logs and hands the glTF bytes to the model cache.
+001b773c	read	-	Returns the loaded bytes of a controller render model (logs the size); an unknown path logs "not found".
+001beaac	read	-	Input visuals: makes the visual archetype (named, e.g. controllerHand) for each new input component and cleans it up when removed; a missing archetype or a component never cleaned up is an error.
+001c3d2c	read	-	Android key events go into a fixed queue; when full the event is dropped with a warning.
+001c43cc	read	-	Android driver frame: needs the input scene and the user's position entity; turns queued key and motion events into device updates and empties the queue.
+00372aa4	read	-	Panel unit X axis at a texture point (flat: the panel's X; cylinder: the tangent at that angle; screen shape like flat; other shapes are an error).
+00372c88	read	-	Panel unit Y axis at a texture point (flat and cylinder: the panel's Y; portrait cylinder: the tangent).
+00372e64	rewritten	wm_uv_normal	Panel normal at a texture point: flat (and screen) the panel's -Z; cylinder the outward radial direction at that angle (portrait uses 1-v); returned normalised in world space. Betta returns the user-side direction (opposite sign), like wm_panel_distance.
+003c91c4	rewritten	wm_ray_surface_distance	Ray distance to a panel's whole surface, edges ignored: flat (and screen) = its plane, hit from either side, forward only; landscape cylinder = the full cylinder; portrait = the same cylinder turned 90 degrees. Distance measured in panel space from the start to the crossing. Other shapes are an error.
+001a61ac	read	-	Per-frame cache of views of one interface kind (here panel apps): rebuilt each frame; an insertion clash is an error.
+001e7e04	read	-	Same per-frame cache for hit-testable views.
+0020dcac	read	-	Same per-frame cache for drop targets.
+002149f8	read	-	Same per-frame cache for origin attachment hosts.
+002b9178	read	-	Same per-frame cache for tooltips.
+001b1e6c	read	-	Input asset setup (once only): loads the cursor assets by name, logging each, and rejects a duplicate cursor name.
+001bc250	read	-	Cursor drawing per frame: for each device's interaction picks the cursor for the device type and places it at the hit; a missing interaction or unknown device type is logged and skipped.
+001bd660	read	-	Controller visual per frame: needs a device; fills the hand/controller render data (visible, pressed state of three inputs, a value scaled by 1/100 for the animation) and the controller pose.
+001ea4f8	read	-	Body tracking driver frame: needs the input scene and the user's position entity; updates the body device. Betta has no body tracking.
+001eb0f0	read	-	Creates the passthrough hand presence (log).
+001eb460	read	-	Passthrough hand presence per frame: makes or erases each hand's mask render (logs the erase) as that hand's state changes. The fade distances themselves are in wm_hand_fade.
+001ebd50	read	-	Creates the hand mask render component (logs start and success).
+0020767c	read	-	Hand skinning: joint transforms times inverse bind poses (counts must match).
+00209d84	read	-	Tracked keyboard became tracked (logs the id).
+00209f84	read	-	Adds a tracked keyboard input device by its tracked object id; its model name comes from the runtime, UNKNOWN if that fails.
+0020a0f8	read	-	Removes a tracked keyboard device by id (log).
+001f3dfc	read	-	Component container removal for one component kind (missing component or failed erase is an error).
+003143e0	read	-	Same removal helper, another component kind.
+0031452c	read	-	Same removal helper, another component kind.
+00314678	read	-	Same removal helper, another component kind.
+003268c0	read	-	Same removal helper, another component kind.
+0032f4c0	read	-	Same removal helper, another component kind.
+003cd3ac	read	-	Component container add: one instance of a component kind per container.
+001f7610	read	-	Compares two ray-trace results by their objects (both need a transform node); used to order hits.
+0031d040	read	-	Highlight frame around a view: centred on the view's rectangle, sized by its half extents; flat and landscape cylinder only, other shapes are logged as unsupported.
+0031ffcc	read	-	Small triangle UI piece: half-width each side of its centre; flat or landscape cylinder; other shapes unsupported.
+00376db0	read	-	Triangle on a cylinder panel: strips per 13 px along the curve, as the on-panel quad; flat and cylinder only.
+00376ea0	read	-	Builds that triangle's vertices; same shape rule.
+0036543c	read	-	Builds a cached GL program on first use (log).
+003654bc	read	-	Same for a second program kind.
+003693a8	read	-	Creates a render framebuffer, with or without multisample render-to-texture; an incomplete framebuffer is an error.
+00369694	read	-	Framebuffer over colour and depth swapchains.
+0036a81c	read	-	Layer image from a surface definition (must be given).
+0036a9b8	read	-	Layer image accessor.
+0036a9f4	read	-	Layer image accessor.
+0036aa30	read	-	Layer image accessor.
+0036aab0	read	-	Layer image over a swapchain: size and format from the swapchain.
+0036ae60	read	-	Layer image swapchain update.
+0036cbbc	read	-	Creates a layer swapchain: needs a texture format and length of at least 1; a failed create is an error.
+003723d8	read	-	Texture from an apk:///assets/ path; an invalid id is an error.
+0037249c	read	-	Texture data length check.
+003726e0	read	-	Texture loaded from a file buffer; logs a failed load.
+0037310c	read	-	On-panel view: set vertex colour, marks it changed.
+003731dc	read	-	On-panel view: set the panel (shape and size); unsupported shapes logged.
+003732bc	read	-	On-panel view: set circle scale.
+00373340	read	-	On-panel view: set panel transform.
+003733dc	read	-	On-panel view: set panel-to-world transform.
+003735c8	read	-	Tiny shared helper; nothing to port.
+00376250	read	-	Quad view: set all vertex colours.
+00376464	read	-	Quad view: set one vertex colour.
+00376528	read	-	Quad view: set one vertex position.
+003767fc	read	-	Textured on-panel quad: set texture coordinates.
+003768b0	read	-	Textured on-panel quad without a texture id: logged.
+00376944	read	-	Textured on-panel quad: texture coordinate count must match vertex count.
+00376ad4	read	-	Textured quad: set texture id.
+00376b38	read	-	Textured quad: set vertex texture coordinates.
+00376be4	read	-	Textured quad without a texture id: logged.
+0037725c	read	-	UI view creation (numbered, logged).
+00377340	read	-	Marks view geometry dirty.
+00377374	read	-	Marks view positions dirty.
+003773a4	read	-	Marks view attributes dirty.
+003773d4	read	-	Counts triangles updated in a view.
+00377428	read	-	Counts positions updated in a view.
+00377474	read	-	Counts attributes updated in a view.
+003775a8	read	-	View hover notification.
+003775f8	read	-	View visibility change marks geometry dirty.
+00377784	read	-	Removes a view from a collection.
+003777f8	read	-	Lists a collection's views.
+00377f18	read	-	Adds a view to a collection.
+00377f24	read	-	UI container render: when any view's geometry is dirty all geometry is rebuilt, else only dirty attributes are updated.
+003caa1c	read	-	Scene graph property update with the dirty-subtree rule (a property cannot be dirty only in a subtree).
+003cac64	read	-	Same rule, another property.
+003caecc	read	-	Same rule, another property.
+003cb11c	read	-	Same rule, another property.
+003cc7a0	read	-	Scene graph root accessor (must exist).
+003cc7fc	read	-	Sets a node's parent: the root has none, a node cannot parent itself.
+003ccdbc	read	-	Node-to-ancestor transform (the ancestor must be found).
+003cd0b8	read	-	Field node accessor (must exist).
+003cd134	read	-	Compares two nodes' tree positions via their ancestors at a level (non-negative levels only).
