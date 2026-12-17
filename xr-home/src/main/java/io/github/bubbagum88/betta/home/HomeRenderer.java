@@ -92,6 +92,7 @@ public final class HomeRenderer extends Thread {
     static native void nativeSetPanelCorners(long handle, int index, float top, float bottom);
     static native void nativeSetPanelHandles(long handle, int index, float zone);
     static native void nativeSetPanelPitch(long handle, int index, float pitch, float yaw);
+    static native void nativeSetPanelPassive(long handle, int index, boolean passive);
     static native void nativeSetBarGap(long handle, int index, float gap);
     static native void nativeSetRecenterRing(long handle, float hold, boolean done);
 
@@ -833,6 +834,150 @@ public final class HomeRenderer extends Thread {
         place(b);
     }
 
+    // ---- Dragging a tile off the universal bar (spec 60 section 5) ----------------------------
+
+    /** Told how a drag off the bar ended. Called on the main thread. */
+    public interface BarDragListener {
+        /**
+         * @param onDropArea the pointer let go over the drop layer (never when the drag was cancelled)
+         * @param v where on the drop layer: 0 at its top, away from the bar, to 1 at the bottom;
+         *     core {@code BarActions.dropUnpins} decides what that means
+         */
+        void onEnd(boolean onDropArea, float v);
+    }
+
+    static final String BAR_DROP = "bardrop", BAR_DRAG = "bardrag";
+    /** The dragged icon's size in panel pixels, and how far in front of the surface it floats. */
+    static final int GHOST_PX = 56;
+    static final float GHOST_LIFT_M = 0.01f;
+
+    private static final class BarDrag {
+        Panel drop, ghost;
+        BarDragListener listener;
+        boolean over;
+        volatile android.widget.TextView hint;
+        volatile android.widget.ImageView icon;
+        float pitch;
+        float widthM;
+    }
+
+    private BarDrag barDrag;   // render thread
+
+    /**
+     * Starts dragging an app off the universal bar, called while the pointer is still pressed (the bar's
+     * hold timer fired). The icon follows the pointer on a layer of its own; for an app that can be
+     * removed a drop layer opens on the bar's plane: bar width plus 140 dp wide, 286 dp high, its centre
+     * 218 dp above the bar's. When the pointer is let go the listener is told where. Any thread.
+     */
+    public void startBarDrag(android.graphics.drawable.Drawable icon, boolean removable, BarDragListener listener) {
+        glTasks.add(() -> beginBarDrag(icon, removable, listener));
+    }
+
+    /** Ends a drag without a drop (the listener is told it ended off the drop layer). Any thread. */
+    public void cancelBarDrag() {
+        glTasks.add(() -> endBarDrag(false, 0f));
+    }
+
+    private void beginBarDrag(android.graphics.drawable.Drawable icon, boolean removable, BarDragListener l) {
+        if (handle == 0 || barDrag != null) return;
+        Panel bar = null;
+        for (Panel q : panels) if (q != null && "dock".equals(q.key)) bar = q;
+        if (bar == null) return;
+        BarDrag bd = new BarDrag();
+        bd.listener = l;
+        bd.pitch = (float) Math.toRadians(BAR_PITCH_DEG);
+        float mpp = bar.widthM / bar.width;
+        if (removable) {
+            int w = bar.width + io.github.bubbagum88.questshell.core.BarActions.DROP_EXTRA_WIDTH_DP;
+            int h = io.github.bubbagum88.questshell.core.BarActions.DROP_HEIGHT_DP;
+            float d = mpp * io.github.bubbagum88.questshell.core.BarActions.DROP_OFFSET_DP;
+            float dist = bar.dist - (float) Math.sin(bd.pitch) * d;
+            Panel drop = addPanel(w, h, mpp * w, 0, bar.y + (float) Math.cos(bd.pitch) * d, -dist, 0);
+            if (drop != null) {
+                drop.key = BAR_DROP;
+                drop.dist = dist;
+                nativeSetPanelPitch(handle, drop.index, bd.pitch, 0f);
+                nativeSetPanelCorners(handle, drop.index, 20f, 20f);
+                showSimple(drop, (ui, act) -> {
+                    io.github.bubbagum88.questshell.core.Theme t = io.github.bubbagum88.questshell.core.Themes.current(ui);
+                    android.widget.FrameLayout root = new android.widget.FrameLayout(ui);
+                    root.setBackgroundColor(t.surface);
+                    android.widget.TextView hint = new android.widget.TextView(ui);
+                    hint.setText("Remove from bar");
+                    hint.setTextColor(t.text);
+                    hint.setTextSize(18);
+                    hint.setVisibility(android.view.View.INVISIBLE);   // shows while the pointer is over the layer
+                    android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(
+                            android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                            android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                            android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL);
+                    lp.topMargin = 48;
+                    root.addView(hint, lp);
+                    bd.hint = hint;
+                    return new PanelContent() { @Override public android.view.View view() { return root; } };
+                });
+                bd.drop = drop;
+            } else {
+                Log.w(TAG, "no free panel for the bar's drop layer");
+            }
+        }
+        Panel ghost = addPanel(GHOST_PX, GHOST_PX, mpp * GHOST_PX, 0, bar.y, -bar.dist, 0);
+        if (ghost != null) {
+            ghost.key = BAR_DRAG;
+            bd.widthM = mpp * GHOST_PX;
+            nativeSetPanelPitch(handle, ghost.index, bd.pitch, 0f);
+            nativeSetPanelCorners(handle, ghost.index, 12f, 12f);
+            nativeSetPanelPassive(handle, ghost.index, true);   // the ray sees through it to the drop layer
+            showSimple(ghost, (ui, act) -> {
+                android.widget.ImageView v = new android.widget.ImageView(ui);
+                v.setImageDrawable(icon);
+                v.setBackgroundColor(io.github.bubbagum88.questshell.core.Themes.current(ui).tileBg);
+                bd.icon = v;
+                return new PanelContent() { @Override public android.view.View view() { return v; } };
+            });
+            bd.ghost = ghost;
+        }
+        barDrag = bd;
+        Log.i(TAG, "bar drag started" + (bd.drop != null ? " with a drop layer" : ""));
+    }
+
+    /** Render thread, once a frame while a bar drag is on. */
+    private void stepBarDrag(float[] out, int hit) {
+        BarDrag bd = barDrag;
+        boolean over = bd.drop != null && hit == bd.drop.index;
+        if (over != bd.over) {
+            bd.over = over;
+            // Over the layer the remove hint shows and the icon takes a tint; leaving undoes both.
+            main.post(() -> {
+                if (bd.hint != null) bd.hint.setVisibility(over ? android.view.View.VISIBLE : android.view.View.INVISIBLE);
+                if (bd.icon != null) {
+                    if (over) bd.icon.setColorFilter(0x66000000, android.graphics.PorterDuff.Mode.SRC_ATOP);
+                    else bd.icon.clearColorFilter();
+                }
+            });
+        }
+        if (hit >= 0 && bd.ghost != null) {
+            // On the surface under the pointer, a little toward the user along that surface's normal.
+            float nx = 0f, ny = -(float) Math.sin(bd.pitch), nz = (float) Math.cos(bd.pitch);
+            nativeSetPanelPose(handle, bd.ghost.index, bd.widthM, out[5] + nx * GHOST_LIFT_M,
+                    out[6] + ny * GHOST_LIFT_M, out[7] + nz * GHOST_LIFT_M, 0f);
+        }
+        boolean released = out[3] <= 0.5f;
+        boolean cancelled = out[4] > 0.5f || stopping;
+        if (released || cancelled) endBarDrag(over && !cancelled, out[2]);
+    }
+
+    private void endBarDrag(boolean onDropArea, float v) {
+        BarDrag bd = barDrag;
+        if (bd == null) return;
+        barDrag = null;
+        if (bd.ghost != null) closePanel(bd.ghost);
+        if (bd.drop != null) closePanel(bd.drop);
+        BarDragListener l = bd.listener;
+        Log.i(TAG, "bar drag ended" + (onDropArea ? " on the drop layer, v " + v : ""));
+        if (l != null) main.post(() -> l.onEnd(onDropArea, v));
+    }
+
     private void place(Panel p) {
         nativeSetPanelPose(handle, p.index, p.widthM, (float) (-Math.sin(p.yaw) * p.dist), p.y,
                 (float) (-Math.cos(p.yaw) * p.dist), p.yaw);
@@ -1171,7 +1316,16 @@ public final class HomeRenderer extends Thread {
             boolean grabbing = out[16] > 0.5f;
             boolean grabStart = grabbing && !wasGrabbing;
             wasGrabbing = grabbing;
-            if (drag != null) {
+            if (barDrag != null) {
+                // A tile dragged off the universal bar owns the pointer until it lets go.
+                consumed = true;
+                if (downPanel >= 0) {   // the press that started it is cancelled on the bar
+                    Panel dp = panels[downPanel];
+                    if (dp != null) touch(dp, MotionEvent.ACTION_CANCEL, out[1] * dp.width, out[2] * dp.height, downTime);
+                    downPanel = -1;
+                }
+                stepBarDrag(out, hit);
+            } else if (drag != null) {
                 consumed = true;
                 // The native side keeps the pointer on the bar and moves the panels
                 // in the same frame; here only the release is watched.
