@@ -20,7 +20,7 @@
             android:layout_width="34dp"
             android:layout_height="34dp"
             android:layout_marginEnd="4dp"
-            android:background="@drawable/vr_circle_highlight"
+            android:background="@drawable/bar_status_bg"
             android:contentDescription="Profile"
             android:defaultFocusHighlightEnabled="false"
             android:padding="7dp"
@@ -33,7 +33,7 @@
             android:layout_width="34dp"
             android:layout_height="34dp"
             android:layout_marginEnd="4dp"
-            android:background="@drawable/vr_circle_highlight"
+            android:background="@drawable/bar_status_bg"
             android:contentDescription="Notifications"
             android:defaultFocusHighlightEnabled="false"
             android:padding="7dp"
@@ -41,31 +41,13 @@
             android:src="@drawable/ic_notifications"
             android:tint="@color/vr_btn_text" />
 
-        <ImageView
-            android:id="@+id/btn_quick"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:layout_marginEnd="4dp"
-            android:background="@drawable/vr_circle_highlight"
-            android:contentDescription="Quick settings"
-            android:defaultFocusHighlightEnabled="false"
-            android:padding="7dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_quick_settings"
-            android:tint="@color/vr_btn_text" />
+        <FrameLayout
+            android:id="@+id/status_slot"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="4dp" />
 
-        <ImageView
-            android:id="@+id/btn_settings"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:layout_marginEnd="4dp"
-            android:background="@drawable/vr_circle_highlight"
-            android:contentDescription="Settings"
-            android:defaultFocusHighlightEnabled="false"
-            android:padding="7dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_settings"
-            android:tint="@color/vr_btn_text" />
+
 
         <LinearLayout
             android:id="@+id/dock_tiles"
@@ -75,14 +57,6 @@
             android:gravity="center_vertical"
             android:orientation="horizontal" />
 
-        <View
-            android:layout_width="0dp"
-            android:layout_height="0dp"
-            android:layout_weight="1" />
 
-        <FrameLayout
-            android:id="@+id/library_slot"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content" />
     </LinearLayout>
 </HorizontalScrollView>

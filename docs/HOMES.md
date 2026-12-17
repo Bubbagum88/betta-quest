@@ -87,3 +87,30 @@ that `scene.c` accepts every file the stock loader accepts.
 
 Open: skins and animation are the next gap if a stock home needs them.
 Tested on a PC only (`sh xr-home/test/run.sh`); not on a headset.
+
+## Rules from the environment-manager read (2026-12-17)
+
+From a line-by-line read of VrShell's environment manager (v50 `libshell.so`
+455911078; quest1-DECOMP `research/meta-os/guardian-rewrite/checklist-s7-libshell-env.md`),
+written in `core/HomeEnvironmentLayers` (behaviour only, our code):
+
+- Selected, else default, else the built-in fallback; an empty selected or the
+  word `default` means the default. Stock writes the default back into an
+  empty selected.
+- An image URI (`.ktx`, `.jpg`, `.png`) is a background; anything else a scene.
+- Layers merge in a fixed order each frame: Guardian sound, Guardian, disabled,
+  app override, selected, sound slot, base. The earlier layer wins a field
+  (first-wins is inferred from the order).
+- The Guardian layer replaces the home while a Guardian environment exists,
+  passthrough is below 100% and setup is not drawing its own scene.
+- dt clamped to 1/30 s; modulate steps at speed x dt, speed <= 0 jumps;
+  DIM 0.05, visibility dim 0.2.
+- Two background slots: the old one stays until the new one loads; a failed
+  load keeps the old one.
+- glTF corrections to spec 48 (stock loader): STEP interpolation accepted,
+  joint limit 128, index types UBYTE/USHORT/UINT, byteStride <= 255, exactly
+  one `.gltf` per zip. Betta's `scene.c` draws static meshes only, so the
+  joint and animation rules do not apply yet.
+
+Not read: `libshellenv.so` (where the home's facing and use of the floor
+height live). Still open: which way a home faces.

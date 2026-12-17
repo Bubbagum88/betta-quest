@@ -18,6 +18,26 @@ final class RecentOrder {
         return out;
     }
 
+    /**
+     * The stock bar's rule for an app that came to the front (SystemUX 455910822,
+     * its recent-apps list): a pinned app never enters the list, and an app
+     * already among the first {@code slots} entries stays where it is, so the
+     * recents on the bar do not shuffle each time one is opened. Anything else
+     * moves to the front. The list is kept to {@link #KEEP}.
+     */
+    static List<String> touch(List<String> recents, String pkg, List<String> pins, int slots) {
+        if (pkg == null || pkg.isEmpty() || pins.contains(pkg)) return recents;
+        if (recents.subList(0, Math.min(recents.size(), Math.max(0, slots))).contains(pkg)) return recents;
+        return touch(recents, pkg);
+    }
+
+    /** Touches each package in order, oldest first, so the newest ends up in front (stock's rule). */
+    static List<String> touchAll(List<String> recents, List<String> oldestFirst, List<String> pins, int slots) {
+        List<String> out = recents;
+        for (String pkg : oldestFirst) out = touch(out, pkg, pins, slots);
+        return out;
+    }
+
     /** Touches each package in order, oldest first, so the newest ends up in front. */
     static List<String> touchAll(List<String> recents, List<String> oldestFirst) {
         List<String> out = recents;
