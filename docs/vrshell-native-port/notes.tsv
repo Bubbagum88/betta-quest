@@ -191,3 +191,6 @@ address	status	betta	note
 001eac60	read	-	2D vector action state read (asserts success).
 001ead00	read	-	Space location read (asserts success); returns identity on failure paths.
 001eaf74	read	-	Interaction profile names it knows: oculus/touch_controller and facebook/touch_controller_pro.
+00204210	read	-	Tracked controller one-time set-up: loads the controller model from the OS model file (must have surfaces; animation types checked), sets two look values 1.5 and 0.825 (meaning not pinned) and table defaults. Betta draws its own controller (Meta meshes never shipped).
+00201500	read	-	Tracked controller constructor: handedness must be left or right.
+001d2260	read	-	Controller pointer: loads the morph-mesh laser model (must have surfaces). Betta draws its own ray.

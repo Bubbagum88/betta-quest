@@ -11,7 +11,7 @@ panel geometry, input, drag and drop, control bar and bar host (quest1-DECOMP
 file named); **dropped** (Betta does not need it, reason given). Notes are our own
 words; no Meta code.
 
-**383 functions: 191 unread, 132 read, 54 rewritten, 6 dropped.**
+**383 functions: 188 unread, 135 read, 54 rewritten, 6 dropped.**
 
 ## Common/Layer/cpp (4/4)
 
@@ -354,14 +354,14 @@ words; no Meta code.
 | `003775a8` | `UIViewBase.cpp` | unread |  |  |
 | `003775f8` | `UIViewBase.cpp` | unread |  |  |
 
-## VrShell/Src/Input (29/54)
+## VrShell/Src/Input (32/54)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
 | `001d4324` | `CapSenseHandsComponent.cpp` | unread |  |  |
 | `001d4e90` | `CapSenseHandsComponent.cpp` | unread |  |  |
 | `001d5cd0` | `CapSenseHandsComponent.cpp` | unread |  |  |
-| `001d2260` | `ControllerPointer.cpp` | unread |  |  |
+| `001d2260` | `ControllerPointer.cpp` | read |  | Controller pointer: loads the morph-mesh laser model (must have surfaces). Betta draws its own ray. |
 | `001d3c90` | `HandFadeCoordinator.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_devices.c wm_hand_fade wm_keyboard_hand_distance` | Hand fade near a tracked keyboard: no keyboard or keyboard space not located -> hands at alpha 1; else per hand: d < 0.025 m -> passthrough hand 1, rendered hand 0; d < 0.06 -> t = (0.06-d)/0.035, passthrough t, hand 1-t; else passthrough off, hand 1. Distance helper (no source path, so not its own row): Hand-to-keyboard distance: point into keyboard space, z - 0.025, box half-extents with +0.01 in Y; inside -> 0, else the largest per-axis excess. Direction of the transform (world -> keyboard) inferred from the quaternion sandwich. |
 | `001ebd50` | `HandMaskRenderComponent.cpp` | unread |  |  |
 | `0020767c` | `HandRenderComponent.cpp` | unread |  |  |
@@ -407,8 +407,8 @@ words; no Meta code.
 | `001f3068` | `QuickActionsMenuLayoutV2.cpp` | read |  | Quick actions fast tap: home only (select1 sound). |
 | `001f3474` | `QuickActionsMenuTooltip.cpp` | read |  | Quick actions tooltip: attached under a given node (asserts one is given). |
 | `002000b0` | `SystemIcons.cpp` | unread |  |  |
-| `00201500` | `TrackedController.cpp` | unread |  |  |
-| `00204210` | `TrackedController.cpp` | unread |  |  |
+| `00201500` | `TrackedController.cpp` | read |  | Tracked controller constructor: handedness must be left or right. |
+| `00204210` | `TrackedController.cpp` | read |  | Tracked controller one-time set-up: loads the controller model from the OS model file (must have surfaces; animation types checked), sets two look values 1.5 and 0.825 (meaning not pinned) and table defaults. Betta draws its own controller (Meta meshes never shipped). |
 | `00209d84` | `TrackedKeyboardDeviceManager.cpp` | unread |  |  |
 | `00209f84` | `TrackedKeyboardDeviceManager.cpp` | unread |  |  |
 | `0020a0f8` | `TrackedKeyboardDeviceManager.cpp` | unread |  |  |
