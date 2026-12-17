@@ -1,0 +1,83 @@
+/*
+ * Betta window manager: input devices (controllers and hands), which one
+ * is the primary pointer, and fading rendered hands near a tracked
+ * keyboard.
+ *
+ * Behaviour matches VrShell's native input manager, legacy input router
+ * and hand fade logic (libshell.so; notes per function in
+ * docs/vrshell-native-port/CHECKLIST.md). Betta's own code and names.
+ * Pure C on top of wm_geom.h, tested on a PC (xr-home/test/wm_test.c).
+ */
+#ifndef BETTA_WM_DEVICES_H
+#define BETTA_WM_DEVICES_H
+
+#include "wm_geom.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define WM_MAX_DEVICES 8
+#define WM_DEVICE_NONE (-1)
+/* Pass as the secondary id to let the table pick it (VrShell's rule: the
+ * first other device). */
+#define WM_DEVICE_AUTO (-2)
+
+typedef enum { WM_DEV_CONTROLLER = 0, WM_DEV_HAND = 1 } WmDeviceKind;
+
+typedef struct {
+    int id;
+    WmDeviceKind kind;
+} WmDevice;
+
+typedef struct {
+    WmDevice dev[WM_MAX_DEVICES]; /* in the order they were added */
+    int count;
+    int primary;    /* device id or WM_DEVICE_NONE */
+    int secondary;  /* device id or WM_DEVICE_NONE */
+    int previousPrimary;
+    int switches;   /* times the primary changed (for logs) */
+} WmDevices;
+
+void wm_devices_init(WmDevices *d);
+/* False when the table is full or the id is already there. */
+bool wm_devices_add(WmDevices *d, int id, WmDeviceKind kind);
+/* Removing the primary clears both primary and secondary, as VrShell
+ * does; removing the secondary clears only it. */
+void wm_devices_remove(WmDevices *d, int id);
+/* Sets the primary device. An id not in the table clears the primary.
+ * secondary: a device id, WM_DEVICE_AUTO (first device that isn't the
+ * primary) or WM_DEVICE_NONE. An unknown secondary id clears it.
+ * Returns true when the primary changed. */
+bool wm_devices_set_primary(WmDevices *d, int primary, int secondary);
+
+/* Which of the two devices drives the single legacy pointer this frame.
+ * VrShell keeps the primary unless the primary has no select held (either
+ * select button) and the secondary does; then the secondary drives it. */
+bool wm_route_use_secondary(bool primarySelect, bool primaryAltSelect,
+                            bool secondarySelect, bool secondaryAltSelect);
+
+/* ---- hands near a tracked keyboard ---- */
+
+/* Distance (metres) from a hand point to a keyboard's box, VrShell's
+ * measure: the point is taken into the keyboard's space and moved 2.5 cm
+ * along -Z, the box is padded 1 cm in Y; 0 when inside, else the largest
+ * per-axis distance outside the box. */
+float wm_keyboard_hand_distance(WmPose keyboard, WmVec3 boxMin, WmVec3 boxMax,
+                                WmVec3 handPoint);
+
+/* Hand fade by that distance: under 2.5 cm the rendered hand is hidden
+ * and the passthrough hand fully shown; from 2.5 to 6 cm they cross-fade
+ * linearly; beyond 6 cm the rendered hand is fully shown and passthrough
+ * off. */
+typedef struct {
+    float handAlpha;        /* rendered (virtual) hand */
+    float passthroughAlpha; /* passthrough hand cut-out; 0 = off */
+} WmHandFade;
+
+WmHandFade wm_hand_fade(float distance);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

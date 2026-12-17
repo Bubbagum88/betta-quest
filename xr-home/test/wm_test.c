@@ -5,6 +5,7 @@
 #include "../src/main/cpp/wm/wm_input.h"
 #include "../src/main/cpp/wm/wm_layers.h"
 #include "../src/main/cpp/wm/wm_desktop.h"
+#include "../src/main/cpp/wm/wm_devices.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -330,7 +331,58 @@ static void desktop(void) {
     CHECK(wm_desktop_target(&d, 1, -1, WM_TARGET_OTHER, 109) == 0);    /* not cooperative */
 }
 
+static void devices(void) {
+    WmDevices d;
+    wm_devices_init(&d);
+    CHECK(wm_devices_add(&d, 5, WM_DEV_CONTROLLER));
+    CHECK(wm_devices_add(&d, 7, WM_DEV_CONTROLLER));
+    CHECK(!wm_devices_add(&d, 5, WM_DEV_HAND));                       /* duplicate */
+    CHECK(wm_devices_set_primary(&d, 7, WM_DEVICE_AUTO));
+    CHECK(d.primary == 7 && d.secondary == 5 && d.previousPrimary == WM_DEVICE_NONE);
+    CHECK(!wm_devices_set_primary(&d, 7, WM_DEVICE_AUTO));            /* same: no switch */
+    CHECK(wm_devices_set_primary(&d, 5, 9) && d.secondary == WM_DEVICE_NONE); /* unknown sec */
+    CHECK(d.previousPrimary == 7 && d.switches == 2);
+    CHECK(wm_devices_set_primary(&d, 42, WM_DEVICE_AUTO));             /* unknown: cleared */
+    CHECK(d.primary == WM_DEVICE_NONE && d.secondary == WM_DEVICE_NONE);
+    wm_devices_set_primary(&d, 5, 7);
+    wm_devices_remove(&d, 7);                                          /* secondary gone */
+    CHECK(d.primary == 5 && d.secondary == WM_DEVICE_NONE);
+    wm_devices_set_primary(&d, 5, WM_DEVICE_AUTO);
+    CHECK(d.secondary == WM_DEVICE_NONE);                              /* nobody else */
+    wm_devices_add(&d, 8, WM_DEV_HAND);
+    wm_devices_set_primary(&d, 5, WM_DEVICE_AUTO);
+    wm_devices_remove(&d, 5);                                          /* primary gone */
+    CHECK(d.primary == WM_DEVICE_NONE && d.secondary == WM_DEVICE_NONE && d.count == 1);
+
+    CHECK(!wm_route_use_secondary(true, false, true, false));
+    CHECK(!wm_route_use_secondary(false, true, true, false));
+    CHECK(wm_route_use_secondary(false, false, false, true));
+    CHECK(!wm_route_use_secondary(false, false, false, false));
+
+    /* keyboard box 40 x 2 x 14 cm at the origin, no rotation */
+    WmVec3 mn = {-0.2f, -0.01f, -0.07f}, mx = {0.2f, 0.01f, 0.07f};
+    NEAR(wm_keyboard_hand_distance(ID, mn, mx, (WmVec3){0, 0, 0}), 0, 0);
+    /* 10 cm above: y half 0.01 + pad 0.01 -> 0.08 out */
+    NEAR(wm_keyboard_hand_distance(ID, mn, mx, (WmVec3){0, 0.1f, 0}), 0.08f, 1e-5f);
+    /* x 0.3 -> 0.1 out; the -2.5 cm z shift keeps z inside */
+    NEAR(wm_keyboard_hand_distance(ID, mn, mx, (WmVec3){0.3f, 0, 0}), 0.1f, 1e-5f);
+    /* z 0.1 -> shifted 0.075 -> 0.005 out; z -0.1 -> -0.125 -> 0.055 out */
+    NEAR(wm_keyboard_hand_distance(ID, mn, mx, (WmVec3){0, 0, 0.1f}), 0.005f, 1e-5f);
+    NEAR(wm_keyboard_hand_distance(ID, mn, mx, (WmVec3){0, 0, -0.1f}), 0.055f, 1e-5f);
+    /* keyboard moved 1 m right: the same point measures from it */
+    WmPose kb = {{0, 0, 0, 1}, {1, 0, 0}};
+    NEAR(wm_keyboard_hand_distance(kb, mn, mx, (WmVec3){1, 0.1f, 0}), 0.08f, 1e-5f);
+
+    WmHandFade f = wm_hand_fade(0.01f);
+    NEAR(f.handAlpha, 0, 0); NEAR(f.passthroughAlpha, 1, 0);
+    f = wm_hand_fade(0.0425f);                                         /* half way */
+    NEAR(f.handAlpha, 0.5f, 1e-5f); NEAR(f.passthroughAlpha, 0.5f, 1e-5f);
+    f = wm_hand_fade(0.06f);
+    NEAR(f.handAlpha, 1, 0); NEAR(f.passthroughAlpha, 0, 0);
+}
+
 int main(void) {
+    devices();
     desktop();
     control_bar();
     layers();

@@ -11,7 +11,7 @@ panel geometry, input, drag and drop, control bar and bar host (quest1-DECOMP
 file named); **dropped** (Betta does not need it, reason given). Notes are our own
 words; no Meta code.
 
-**383 functions: 302 unread, 37 read, 40 rewritten, 4 dropped.**
+**383 functions: 289 unread, 45 read, 44 rewritten, 5 dropped.**
 
 ## Common/Layer/cpp (4/4)
 
@@ -354,7 +354,7 @@ words; no Meta code.
 | `003775a8` | `UIViewBase.cpp` | unread |  |  |
 | `003775f8` | `UIViewBase.cpp` | unread |  |  |
 
-## VrShell/Src/Input (0/54)
+## VrShell/Src/Input (10/54)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
@@ -362,16 +362,16 @@ words; no Meta code.
 | `001d4e90` | `CapSenseHandsComponent.cpp` | unread |  |  |
 | `001d5cd0` | `CapSenseHandsComponent.cpp` | unread |  |  |
 | `001d2260` | `ControllerPointer.cpp` | unread |  |  |
-| `001d3c90` | `HandFadeCoordinator.cpp` | unread |  |  |
+| `001d3c90` | `HandFadeCoordinator.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_devices.c wm_hand_fade wm_keyboard_hand_distance` | Hand fade near a tracked keyboard: no keyboard or keyboard space not located -> hands at alpha 1; else per hand: d < 0.025 m -> passthrough hand 1, rendered hand 0; d < 0.06 -> t = (0.06-d)/0.035, passthrough t, hand 1-t; else passthrough off, hand 1. Distance helper (no source path, so not its own row): Hand-to-keyboard distance: point into keyboard space, z - 0.025, box half-extents with +0.01 in Y; inside -> 0, else the largest per-axis excess. Direction of the transform (world -> keyboard) inferred from the quaternion sandwich. |
 | `001ebd50` | `HandMaskRenderComponent.cpp` | unread |  |  |
 | `0020767c` | `HandRenderComponent.cpp` | unread |  |  |
-| `001cb5a8` | `InputManager.cpp` | unread |  |  |
-| `001cbb98` | `InputManager.cpp` | unread |  |  |
-| `001cc224` | `InputManager.cpp` | unread |  |  |
-| `001cc304` | `InputManager.cpp` | unread |  |  |
-| `001cc444` | `InputManager.cpp` | unread |  |  |
-| `001cc918` | `InputManager.cpp` | unread |  |  |
-| `001cf0e8` | `InputManager.cpp` | unread |  |  |
+| `001cb5a8` | `InputManager.cpp` | read |  | Loads the cursor set from the APK's cursors/ folder by name; duplicate names are logged. Betta draws its own cursor. |
+| `001cbb98` | `InputManager.cpp` | dropped |  | Select-event tracking for telemetry (press/release pairs tagged with the interaction type, e.g. controllerpoke/handpoke). Betta sends no telemetry. |
+| `001cc224` | `InputManager.cpp` | read |  | Adds a controller device (builds its tracked-controller model). Telemetry event dropped. Betta: wm_devices_add. |
+| `001cc304` | `InputManager.cpp` | read |  | Adds a hand device with its hand mesh. Telemetry event dropped. Betta: wm_devices_add. |
+| `001cc444` | `InputManager.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_devices.c wm_devices_set_primary` | Primary/secondary pointer device: an unknown primary clears it; secondary "auto" = first other device in the table; unknown secondary clears it. Switch-time telemetry dropped. |
+| `001cc918` | `InputManager.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_devices.c wm_devices_remove` | Per-frame device update: a device that stops updating is removed; removing the primary clears primary and secondary, removing the secondary clears it. Removed hands/controllers are kept until their own fade-out ends (Betta: renderer's job). Calls the keyboard hand fade when a tracked keyboard is on. |
+| `001cf0e8` | `InputManager.cpp` | read |  | Stores whether hand system-gesture icons should draw (logged yes/no). |
 | `001d6a1c` | `InputOpenXr.cpp` | unread |  |  |
 | `001d7400` | `InputOpenXr.cpp` | unread |  |  |
 | `001d9770` | `InputOpenXr.cpp` | unread |  |  |
@@ -392,8 +392,8 @@ words; no Meta code.
 | `001eaf74` | `OpenXrPathHelpers.cpp` | unread |  |  |
 | `001eb0f0` | `PassthroughHandPresence.cpp` | unread |  |  |
 | `001eb460` | `PassthroughHandPresence.cpp` | unread |  |  |
-| `001eb808` | `PassthroughHandPresence.cpp` | unread |  |  |
-| `001ed488` | `QuickActionsMenu.cpp` | unread |  |  |
+| `001eb808` | `PassthroughHandPresence.cpp` | read |  | Passthrough hand overlay for the tracked keyboard: paused after 5 s with no keyboard in view, resumed when one returns. Tracked keyboards are not supported on Quest 1; not ported. |
+| `001ed488` | `QuickActionsMenu.cpp` | read |  | Quick actions (wrist) menu frame: 8-state machine showing/hiding its three parts; "home only (fast tap)" state fades a part out by 1/30 per frame. Betta has no wrist menu yet. |
 | `001f0f88` | `QuickActionsMenuLayoutV2.cpp` | unread |  |  |
 | `001f1cdc` | `QuickActionsMenuLayoutV2.cpp` | unread |  |  |
 | `001f1f10` | `QuickActionsMenuLayoutV2.cpp` | unread |  |  |
@@ -413,7 +413,7 @@ words; no Meta code.
 | `00209f84` | `TrackedKeyboardDeviceManager.cpp` | unread |  |  |
 | `0020a0f8` | `TrackedKeyboardDeviceManager.cpp` | unread |  |  |
 
-## VrShell/Src/Input/Shaka (3/24)
+## VrShell/Src/Input/Shaka (6/24)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
@@ -425,9 +425,9 @@ words; no Meta code.
 | `001ffacc` | `HitTestableAdapter.cpp` | read |  | Hit-testable adapter: wraps one hit-testable (null is an error). |
 | `001e6f60` | `IsdkSceneManager.cpp` | unread |  |  |
 | `001e769c` | `IsdkSceneManager.cpp` | unread |  |  |
-| `001e4ae0` | `LegacyInteractionRouter.cpp` | unread |  |  |
-| `001e5648` | `LegacyInteractionRouter.cpp` | unread |  |  |
-| `001e5988` | `LegacyInteractionRouter.cpp` | unread |  |  |
+| `001e4ae0` | `LegacyInteractionRouter.cpp` | read |  | Ray/cursor look per interaction: controller ray 0.35 alpha idle, 0.40 selected (width x1.25); hand ray fades with a 0..1 factor (0.41-0.25f, 0.4f, 0.2+0.8f) and 0.26/0.4/1 when selected; poke factor = distance/0.15 m clamped. Field meanings not pinned; not ported until a headset capture confirms them. |
+| `001e5648` | `LegacyInteractionRouter.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_devices.c wm_route_use_secondary` | Legacy pointer routing: finds the one primary and one secondary interaction (asserts if two); the secondary drives the legacy pointer only when the primary holds neither select button and the secondary holds one. Field meaning of the second select bit inferred (non-targeted select). |
+| `001e5988` | `LegacyInteractionRouter.cpp` | read |  | Converts an interaction's buttons to the legacy button mask (down/pressed/released words; bits per button index, left hand shifted). Mask already documented in specs 17/39; also builds the pointer matrix from the device pose. |
 | `001ea4f8` | `OculusBodyDriver.cpp` | unread |  |  |
 | `001c2600` | `ShakaButtonMaps.h` | unread |  |  |
 | `001c9dd4` | `ShakaButtonMaps.h` | unread |  |  |
