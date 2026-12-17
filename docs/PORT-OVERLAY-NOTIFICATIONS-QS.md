@@ -89,7 +89,7 @@ Source: SystemUX `panelapp/notifications` jadx Java plus the
 | `panelapp/anytimeui/tablet/notifications` (badge) | 2 (156) | later |
 | `notifications` (view, toast config, seen state, data set) | 24 (2,518) | later |
 | `vrnotifications` (builder, actions, display decision, duration) | 31 (3,610) | durations read (5/3/7/15/30 s) |
-| `vrshell/notifications/INotificationProviderV2` | 1 (220) | later |
+| `vrshell/notifications/INotificationProviderV2` | 1 (220) | read, dropped (see below) |
 
 ## Pause / destination panel — later
 
@@ -113,3 +113,24 @@ work.
 
 No SystemUX Java class for a power menu was found by name; to be located in
 VrShell or `com.oculus.systemactivities` before porting.
+
+## Notification provider binder — read, dropped
+
+Stock SystemUX does not listen to Android notifications itself. It binds
+VrShell's provider (action `com.oculus.vrshell.notifications.aidl.V2PROVIDER`,
+package `com.oculus.vrshell`, spec 46) from one process-wide data set object,
+and asks it for all keys, one notification by key, cancel by key, and
+"toast status" (key, status word, flag) so VrShell knows a toast was shown or
+hovered. On connect it tells every registered listener the data set changed;
+on disconnect it only drops the binder (no rebind, listeners not told). The
+badge, the toast controller, the notifications panel and the broadcast
+receiver are its four users.
+
+Betta has no separate shell process to ask: `NotificationHub` is fed by
+Android's `NotificationListenerService` inside Betta, and the panel, toasts
+and badge read it directly, so the binder, the data set object and the toast
+status call are dropped. Toast timing and hover that stock reported over
+`updateToastStatus` live in `NotificationHub` (per-key timers, hover hold).
+Stock's silent loss of the provider on disconnect has no counterpart: the
+listener service reconnects through Android.
+
