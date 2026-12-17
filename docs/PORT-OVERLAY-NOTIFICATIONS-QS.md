@@ -75,12 +75,26 @@ account-bound and will be dropped.
 `panelapp/profile`: 36 files, 8,292 lines. Mostly account/social (follow,
 upsell); the local parts (multi-user switch, name) are in scope.
 
-## Over-game overlay — later
+## Over-game overlay
 
-VrShell `ShellOverlayApp` and its flows (spec 42). Betta has
-`core/OverlayFlow`, `core/OverlayFlowController` and Home's overlay session;
-wiring is shared with the "Add sharing, small panels, Guardian and overlay"
-work.
+Source: VrShell v50 `libshell.so` (Ghidra C in quest1-DECOMP
+`meta-apps/com.oculus.vrshell/native/libshell/part002.c`), the overlay flow
+controller's functions at 002e8324 (reset), 002e8418 (broadcast routing),
+002e8638 (intent routing), 002e876c (frame), 002e89b8 (home button),
+002e8b0c (primary package), 002e8c44 (resume request), and the Guardian and
+keyboard flows' URI checks (002e7a68, 002e9218). Spec 42 has the overview.
+Rewritten in `core/OverlayFlowController` (9 tests). These addresses are not
+in the VrShell native port's in-scope list (docs/vrshell-native-port).
+
+| Stock piece | Status | Betta |
+| --- | --- | --- |
+| Current flow | read, rewritten | One current flow; a new one ends the old one (Betta's first version kept a set) |
+| Broadcast / intent routing | read, rewritten | Guardian, launch and similar requests go to Guardian first, then keyboard, then desktop; desktop plays an "appear" cue when it wasn't up. Dialog broadcasts aren't routed here. Notification and other broadcast kinds go to other controllers (not ported here) |
+| Home button | read, rewritten | Unless Guardian is current, resets and plays a "dismiss" cue. Stock checks one more frame-state flag that wasn't identified |
+| Primary package change | read, rewritten | A different non-system app resets the overlay (immersive vs not are separate reasons) unless the change is silent, then becomes the primary package; every reset forgets it first |
+| Reset reasons | read, partly | Numbers 1, 4, 6, 7 seen in the code; their names sit in a string table not in the decompile, so Betta names them by use |
+| Frame loop, compositor submit, keyboard draggable mode | not here | xr-home / compositor work (spec 42 sections 1, 4, 6) |
+| Assistant flow, analytics | dropped | Meta-only |
 
 ## Power / pause dialogs — later
 
