@@ -90,4 +90,36 @@ bool wm_retire_push(WmRetire *r, uintptr_t fence, const int *ids, int n);
 #ifdef __cplusplus
 }
 #endif
+
+/* ---- Layer kind and quality settings --------------------------------- */
+
+/* Which OpenXR layer a panel shape is submitted as. The equirect shapes are
+ * submitted as equirect layers (their presentation and hit test stay flat,
+ * see wm_present); `screen` has its own layer; other visible shapes are
+ * quads (flat) or cylinders. */
+typedef enum {
+    WM_LAYER_NONE = 0,
+    WM_LAYER_QUAD,
+    WM_LAYER_CYLINDER,
+    WM_LAYER_EQUIRECT,
+    WM_LAYER_SCREEN,
+} WmLayerKind;
+
+WmLayerKind wm_layer_kind(int shape);
+
+/* Supersampling and sharpening settings of a panel layer: 0 off,
+ * 1 normal, 2 quality (names are our reading of VrShell's values 1 and 2;
+ * it keeps four separate bits). Returns the XR_FB_composition_layer_settings flag
+ * bits (normal supersampling 1, quality supersampling 2, normal sharpening
+ * 4, quality sharpening 8), or -1 for a value out of range (VrShell treats
+ * that as a configuration error). */
+int wm_layer_quality_flags(int supersampling, int sharpening);
+
+/* Equirect mapping of a 360 or 180 layer for its stereo layout (0, 1 or
+ * 2, VrShell's three layout values). Returns VrShell's mapping number:
+ * 360: layout 0 -> 1, 1 -> 3, 2 -> 2; 180: layout 0 -> 4, 1 -> 6, 2 -> 5.
+ * 0 for a shape that is not equirect or a layout out of range (VrShell
+ * aborts there). */
+int wm_equirect_mapping(int shape, int layout);
+
 #endif

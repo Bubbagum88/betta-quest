@@ -106,6 +106,22 @@ bool wm_hit(const WmPresentation *pr, WmVec3 start, WmVec3 dir, float maxLen,
 bool wm_hit_handle(const WmPresentation *pr, WmVec3 start, WmVec3 dir, float maxLen,
                    float *u, float *v, WmVec3 *hit);
 
+/* Whether a hit's texture coordinates (full panel, 0..1) fall on the
+ * shown part of a cropped panel: inside 0..1 and inside the crop rectangle,
+ * edges included. VrShell marks a panel hit "on content" this way. */
+bool wm_uv_in_crop(float u, float v, WmCrop crop);
+
+/* Clamps texture coordinates onto the crop rectangle, as VrShell does for
+ * a ray that hits outside the shown part while a drag keeps the panel. */
+void wm_uv_clamp_crop(WmCrop crop, float *u, float *v);
+
+/* Where a surface's picture goes on its layer texture. `rect` is the
+ * area given to it (texture units). Mode 0 stretches it over the rect;
+ * mode 1 fits it inside, keeping `contentAspect` (w/h) against the rect's
+ * `rectAspect`, centred with bars on the long side (VrShell's two modes for
+ * a panel surface's texture matrix). Other modes leave the rect as is. */
+WmCrop wm_tex_fit(int mode, WmCrop rect, float contentAspect, float rectAspect);
+
 /* ---- Resizing --------------------------------------------------------- */
 
 #define WM_RESIZE_MIN_W   320

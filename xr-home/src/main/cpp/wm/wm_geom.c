@@ -427,3 +427,32 @@ bool wm_fade_step(WmFade *f, float target, double now) {
     f->lastTime = now;
     return f->value == target;
 }
+
+bool wm_uv_in_crop(float u, float v, WmCrop crop) {
+    if (u < 0.f || u > 1.f || v < 0.f || v > 1.f) return false;
+    if (u < crop.x || u > crop.x + crop.w) return false;
+    return v >= crop.y && v <= crop.y + crop.h;
+}
+
+void wm_uv_clamp_crop(WmCrop crop, float *u, float *v) {
+    float ur = crop.x + crop.w, vb = crop.y + crop.h;
+    if (*u > ur) *u = ur;
+    if (*u < crop.x) *u = crop.x;
+    if (*v > vb) *v = vb;
+    if (*v < crop.y) *v = crop.y;
+}
+
+WmCrop wm_tex_fit(int mode, WmCrop rect, float contentAspect, float rectAspect) {
+    if (mode != 1 || contentAspect <= 0.f || rectAspect <= 0.f) return rect;
+    WmCrop r = rect;
+    if (contentAspect <= rectAspect) {
+        float k = contentAspect / rectAspect;
+        r.x = rect.x + rect.w * (1.f - k) * 0.5f;
+        r.w = rect.w * k;
+    } else {
+        float k = rectAspect / contentAspect;
+        r.y = rect.y + rect.h * (1.f - k) * 0.5f;
+        r.h = rect.h * k;
+    }
+    return r;
+}

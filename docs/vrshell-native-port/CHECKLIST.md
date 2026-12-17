@@ -11,7 +11,7 @@ panel geometry, input, drag and drop, control bar and bar host (quest1-DECOMP
 file named); **dropped** (Betta does not need it, reason given). Notes are our own
 words; no Meta code.
 
-**383 functions: 144 unread, 178 read, 55 rewritten, 6 dropped.**
+**383 functions: 141 unread, 178 read, 58 rewritten, 6 dropped.**
 
 ## Common/Layer/cpp (4/4)
 
@@ -89,7 +89,7 @@ words; no Meta code.
 | `0033c9b4` | `AnimatableBase.cpp` | read |  | Animatable base: unsupported quaternion get (no-op). |
 | `0033d728` | `AnimationController.cpp` | read |  | Animation controller: its helper must be set up before use. |
 
-## VrShell/Src/AppModel (30/33)
+## VrShell/Src/AppModel (33/33)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
@@ -105,12 +105,12 @@ words; no Meta code.
 | `00335f44` | `PanelRenderLayer.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_geom.c wm_uv_to_world` | Same top-edge lookup for a second layer kind. |
 | `00335f94` | `PanelRenderLayer.cpp` | read |  | Surface reset: logs size, shape and stereo, recreates the swapchain for the new size. |
 | `003362d0` | `PanelRenderLayer.cpp` | read |  | Gaze-to-layer distance: transforms two points (segment) into layer space and measures against the presentation; asserts the radius is set. |
-| `003365dc` | `PanelRenderLayer.cpp` | unread |  |  |
-| `003377c0` | `PanelRenderLayer.cpp` | unread |  |  |
+| `003365dc` | `PanelRenderLayer.cpp` | rewritten | `wm_layer_kind, wm_layer_quality_flags, wm_equirect_mapping` | Builds a panel's frame layer. Skips it when the panel's alpha is 0 or below. Equirect shapes (12, 13) go out as equirect layers with a mapping chosen by shape and stereo layout (360: 1/3/2, 180: 4/6/5; anything else is a config error); screen shape 14 has its own layer; flat = quad, cylinders = cylinder (portrait flag for 3). A sub-rectangle is set when the shown part is under the full texture. Supersampling and sharpening settings 0/1/2 become layer flags. Every 72 frames it logs how many of them updated the texture. |
+| `003377c0` | `PanelRenderLayer.cpp` | rewritten | `wm_tex_fit` | Creates a panel surface layer (logs size and shape) and its draw program (colour factor, texture matrix). Texture matrix: mode 0 stretches the picture over its area; mode 1 fits it inside with bars, centred. |
 | `00338368` | `PanelRenderLayer.cpp` | read |  | Visibility factor must be 0..1; a value outside is logged and ignored (old value kept). Betta's WmFade clamps to 0..1. |
 | `003387d4` | `PanelRenderLayer.cpp` | read |  | Border (corner) radius in px: negative values are logged and clear the radius; else stored. |
 | `00338838` | `PanelRenderLayer.cpp` | read |  | Layer radius for the pixel density: asserts the model's radius is set (-1 = unset). |
-| `00338c7c` | `PanelRenderLayer.cpp` | unread |  |  |
+| `00338c7c` | `PanelRenderLayer.cpp` | rewritten | `wm_uv_in_crop, wm_uv_clamp_crop` | Ray test on a panel layer for the pointer: ray into panel space, hit gives uv and distance (model-mesh distance when the panel has a model). The hit counts as on content only when uv is in 0..1 and inside the crop rectangle. When the panel is held, uv is clamped onto the crop rectangle and the clamped point is turned back into world space. |
 | `003396d4` | `PanelRenderLayer.cpp` | read |  | layerOrigin JSON: virtualObject with an anchorName naming a known anchor; unknown names logged. |
 | `00339ad4` | `SystemWidgets.cpp` | read |  | Auto-launches widget components at start. |
 | `00339d1c` | `SystemWidgets.cpp` | read |  | One widget host per component; a second request for the same component is skipped. |

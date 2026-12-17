@@ -55,3 +55,27 @@ bool wm_retire_push(WmRetire *r, uintptr_t fence, const int *ids, int n) {
     r->end++;
     return true;
 }
+
+WmLayerKind wm_layer_kind(int shape) {
+    switch (shape) {
+    case 1: return WM_LAYER_QUAD;
+    case 2: case 3: return WM_LAYER_CYLINDER;
+    case 12: case 13: return WM_LAYER_EQUIRECT;
+    case 14: return WM_LAYER_SCREEN;
+    default: return WM_LAYER_NONE;
+    }
+}
+
+int wm_layer_quality_flags(int supersampling, int sharpening) {
+    static const int ss[3] = {0, 1, 2}, sh[3] = {0, 4, 8};
+    if (supersampling < 0 || supersampling > 2 || sharpening < 0 || sharpening > 2) return -1;
+    return ss[supersampling] | sh[sharpening];
+}
+
+int wm_equirect_mapping(int shape, int layout) {
+    static const int m360[3] = {1, 3, 2}, m180[3] = {4, 6, 5};
+    if (layout < 0 || layout > 2) return 0;
+    if (shape == 12) return m360[layout];
+    if (shape == 13) return m180[layout];
+    return 0;
+}

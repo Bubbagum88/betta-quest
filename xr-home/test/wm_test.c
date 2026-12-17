@@ -540,7 +540,54 @@ static void handle_hit(void) {
     CHECK(!wm_hit_handle(&p, (WmVec3){0, 0, -4}, (WmVec3){0, 0, 1}, 5, &u, &v, NULL));
 }
 
+
+static void crop_and_layer_kind(void) {
+    /* a panel showing its middle half */
+    WmCrop c = {0.25f, 0.25f, 0.5f, 0.5f};
+    CHECK(wm_uv_in_crop(0.5f, 0.5f, c));
+    CHECK(wm_uv_in_crop(0.25f, 0.75f, c));          /* edges count */
+    CHECK(!wm_uv_in_crop(0.2f, 0.5f, c));
+    CHECK(!wm_uv_in_crop(0.5f, 0.8f, c));
+    CHECK(!wm_uv_in_crop(1.1f, 0.5f, (WmCrop){0, 0, 2, 1}));  /* outside 0..1 */
+    float u = 0.9f, v = -0.1f;
+    wm_uv_clamp_crop(c, &u, &v);
+    NEAR(u, 0.75f, 1e-6f); NEAR(v, 0.25f, 1e-6f);
+    u = 0.4f; v = 0.6f;
+    wm_uv_clamp_crop(c, &u, &v);                     /* inside: unchanged */
+    NEAR(u, 0.4f, 1e-6f); NEAR(v, 0.6f, 1e-6f);
+
+    CHECK(wm_layer_kind(WM_SHAPE_FLAT) == WM_LAYER_QUAD);
+    CHECK(wm_layer_kind(WM_SHAPE_CYL_PORTRAIT) == WM_LAYER_CYLINDER);
+    CHECK(wm_layer_kind(WM_SHAPE_EQUIRECT_180) == WM_LAYER_EQUIRECT);
+    CHECK(wm_layer_kind(WM_SHAPE_SCREEN) == WM_LAYER_SCREEN);
+    CHECK(wm_layer_kind(WM_SHAPE_HIDDEN) == WM_LAYER_NONE);
+
+    CHECK(wm_layer_quality_flags(0, 0) == 0);
+    CHECK(wm_layer_quality_flags(2, 1) == (2 | 4));
+    CHECK(wm_layer_quality_flags(1, 2) == (1 | 8));
+    CHECK(wm_layer_quality_flags(3, 0) == -1);
+
+    CHECK(wm_equirect_mapping(12, 0) == 1);
+    CHECK(wm_equirect_mapping(12, 1) == 3);
+    CHECK(wm_equirect_mapping(13, 2) == 5);
+    CHECK(wm_equirect_mapping(1, 0) == 0);
+    CHECK(wm_equirect_mapping(13, 3) == 0);
+
+    /* a 4:3 picture in a 16:9 area gets bars left and right */
+    WmCrop full = {0, 0, 1, 1};
+    WmCrop f = wm_tex_fit(1, full, 4.f / 3.f, 16.f / 9.f);
+    NEAR(f.w, 0.75f, 1e-5f); NEAR(f.x, 0.125f, 1e-5f);
+    NEAR(f.y, 0.f, 1e-6f); NEAR(f.h, 1.f, 1e-6f);
+    /* a 2:1 picture in a 1:1 area gets bars top and bottom */
+    f = wm_tex_fit(1, full, 2.f, 1.f);
+    NEAR(f.h, 0.5f, 1e-5f); NEAR(f.y, 0.25f, 1e-5f);
+    /* stretch keeps the area */
+    f = wm_tex_fit(0, (WmCrop){0.1f, 0.2f, 0.5f, 0.5f}, 2.f, 1.f);
+    NEAR(f.x, 0.1f, 1e-6f); NEAR(f.w, 0.5f, 1e-6f);
+}
+
 int main(void) {
+    crop_and_layer_kind();
     handle_hit();
     haptics();
     activate();
