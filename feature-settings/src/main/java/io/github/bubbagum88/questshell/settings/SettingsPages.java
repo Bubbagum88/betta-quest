@@ -165,18 +165,26 @@ final class SettingsPages<S> {
     }
 
     /**
-     * Sections matching {@code query} anywhere, ignoring case: title matches,
-     * then keyword matches, each in home order. Empty for an empty query.
+     * Sections matching {@code query} anywhere, ignoring case: title matches
+     * (those starting with the query first), then matches in the category's
+     * title, then keyword matches, each in home order. Empty for an empty query.
      */
     List<Entry<S>> search(String query) {
         String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
         if (q.isEmpty()) return Collections.emptyList();
         List<Entry<S>> byTitle = new ArrayList<>();
+        List<Entry<S>> byPrefix = new ArrayList<>();
+        List<Entry<S>> byPage = new ArrayList<>();
         List<Entry<S>> byKeyword = new ArrayList<>();
         for (Page<S> page : pages) {
             for (Entry<S> entry : page.entries) {
-                if (entry.title.toLowerCase(Locale.ROOT).contains(q)) {
+                String title = entry.title.toLowerCase(Locale.ROOT);
+                if (title.startsWith(q)) {
+                    byPrefix.add(entry);
+                } else if (title.contains(q)) {
                     byTitle.add(entry);
+                } else if (page.title.toLowerCase(Locale.ROOT).contains(q)) {
+                    byPage.add(entry);
                 } else {
                     for (String keyword : entry.keywords) {
                         if (keyword.toLowerCase(Locale.ROOT).contains(q)) {
@@ -187,8 +195,10 @@ final class SettingsPages<S> {
                 }
             }
         }
-        byTitle.addAll(byKeyword);
-        return byTitle;
+        byPrefix.addAll(byTitle);
+        byPrefix.addAll(byPage);
+        byPrefix.addAll(byKeyword);
+        return byPrefix;
     }
 
     /**

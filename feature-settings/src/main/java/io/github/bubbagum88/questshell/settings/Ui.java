@@ -170,6 +170,48 @@ final class Ui {
     }
 
     /**
+     * An info box (stock's info-box block, spec 59): a 12-corner card with 24
+     * side margin holding explanatory text and, when {@code learnMore} is
+     * non-null, a "Learn more" link that runs it. Hidden (GONE) when
+     * {@code visible} is false, as stock's visibility supplier does.
+     */
+    static View infoBox(Context context, String info, Runnable learnMore, boolean visible) {
+        Theme theme = Themes.current(context);
+        LinearLayout box = new LinearLayout(context);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(context, ROW_PADDING_H), dp(context, ROW_PADDING_V),
+                dp(context, ROW_PADDING_H), dp(context, ROW_PADDING_V));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(context, SettingsStyle.INFO_CORNER));
+        bg.setColor(SettingsStyle.FILL_WHITE_10);
+        box.setBackground(bg);
+        TextView body = new TextView(context);
+        body.setText(info);
+        body.setTextSize(TypedValue.COMPLEX_UNIT_SP, SettingsStyle.BODY2);
+        body.setTextColor(theme.text);
+        box.addView(body);
+        if (learnMore != null) {
+            TextView link = new TextView(context);
+            link.setText("Learn more");
+            link.setTextSize(TypedValue.COMPLEX_UNIT_SP, SettingsStyle.BODY2);
+            link.setTextColor(theme.text);
+            link.setPaintFlags(link.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
+            link.setPadding(0, dp(context, 8), 0, 0);
+            link.setClickable(true);
+            link.setFocusable(true);
+            link.setOnClickListener(v -> learnMore.run());
+            box.addView(link);
+        }
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        int side = dp(context, SettingsStyle.INFO_SIDE_MARGIN);
+        lp.setMargins(side, dp(context, 8), side, dp(context, 8));
+        box.setLayoutParams(lp);
+        box.setVisibility(visible ? View.VISIBLE : View.GONE);
+        return box;
+    }
+
+    /**
      * A slider row (stock's slider action): title and the current value on
      * top, the bar below in the row's bottom area. {@code describe} turns a
      * value into the text shown beside the title. {@code onDrag} hears each
