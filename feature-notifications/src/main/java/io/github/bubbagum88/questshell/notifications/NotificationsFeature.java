@@ -59,7 +59,8 @@ import java.util.TimeZone;
  *     notification's own buttons, then Remove).</li>
  * <li>A group shows two 10-tall slivers under it, inset 10 and 20; tapping
  *     the group opens its children below it, with "Show less" above.</li>
- * <li>A row opened once is drawn as seen.</li>
+ * <li>Seen states as stock ({@link SeenStates}): opening the feed reads the
+ *     top five rows; a clicked row is drawn selected (dimmer).</li>
  * </ul>
  *
  * Dropped: the headset/phone filter pill (phone notifications come through
@@ -83,7 +84,6 @@ public final class NotificationsFeature implements ShellFeature {
     private String filter;
     private boolean watching;
     private final Set<String> expanded = new HashSet<>();
-    private final Set<String> seen = new HashSet<>();
     private String moreOpen;
     private final Runnable redraw = this::draw;
 
@@ -164,11 +164,21 @@ public final class NotificationsFeature implements ShellFeature {
         if (watching) return;
         watching = true;
         NotificationHub.watch(redraw);
+        if (!compact) markOpened();
         draw();
         if (!NotificationHub.connected() && !autoGrantTried) {
             autoGrantTried = true;
             grantWithRoot();
         }
+    }
+
+    /** Stock: opening the feed reads the top five rows and sees the rest. */
+    private void markOpened() {
+        List<String> keys = new ArrayList<>();
+        for (FeedRules.Entry e : FeedRules.feed(NotificationHub.notes(), filter, TimeZone.getDefault())) {
+            keys.add(e.parent.key);
+        }
+        NotificationHub.seen().feedOpened(keys);
     }
 
     /** One silent root grant per process; the buttons stay for a retry. */
@@ -308,9 +318,10 @@ public final class NotificationsFeature implements ShellFeature {
 
         LinearLayout row = new LinearLayout(context);
         row.setMinimumHeight(dp(64));
-        GradientDrawable bg = rounded(seen.contains(n.key) ? 0x0CFFFFFF : CARD, 16);
+        boolean clicked = NotificationHub.seen().get(n.key) == SeenStates.State.CLICKED;
+        GradientDrawable bg = rounded(clicked ? 0x0CFFFFFF : CARD, 16);
         row.setBackground(bg);
-        hover(row, bg, seen.contains(n.key) ? 0x0CFFFFFF : CARD);
+        hover(row, bg, clicked ? 0x0CFFFFFF : CARD);
 
         ImageView icon = new ImageView(context);
         Drawable d = appIcon(n.packageName);
@@ -358,7 +369,7 @@ public final class NotificationsFeature implements ShellFeature {
         row.setClickable(true);
         row.setOnClickListener(v -> {
             if (openGroup != null) { openGroup.run(); return; }
-            seen.add(n.key);
+            NotificationHub.seen().set(n.key, SeenStates.State.CLICKED);
             if (!NotificationHub.open(n)) say("Nothing to open for this one.");
             draw();
         });

@@ -41,6 +41,7 @@ public final class NotificationHub {
     private static final Set<String> toasted = new HashSet<>();
     private static final ToastQueue toasts = new ToastQueue();
     private static final List<Runnable> watchers = new ArrayList<>();
+    private static final SeenStates seen = new SeenStates();
     private static final Handler main = new Handler(Looper.getMainLooper());
     /** Each shown toast's removal timer and when it was shown (ToastRules.remainingMs). */
     private static final Map<String, Runnable> toastTimers = new HashMap<>();
@@ -78,6 +79,12 @@ public final class NotificationHub {
         main.removeCallbacks(timer);
         main.postDelayed(timer, Math.max(0, ToastRules.remainingMs(note, shownAt, System.currentTimeMillis())));
     }
+
+    /** How far the user got with each notification (stock seen states). */
+    public static SeenStates seen() { return seen; }
+
+    /** The bar badge: listed notifications not yet seen. */
+    public static int unseenCount() { return seen.unseen(notes()); }
 
     public static void watch(Runnable watcher) {
         if (!watchers.contains(watcher)) watchers.add(watcher);
@@ -143,6 +150,7 @@ public final class NotificationHub {
     }
 
     static void removed(String key) {
+        seen.remove(key);
         raw.remove(key);
         notes.remove(key);
         toasted.remove(key);

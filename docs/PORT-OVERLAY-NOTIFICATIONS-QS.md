@@ -69,6 +69,8 @@ Source: SystemUX `panelapp/notifications` jadx Java plus the
 | `NotificationFeedView` | read, rewritten | 800x500, 90 top padding, gear button to notification settings, app filter pill with an inline menu |
 | `NotificationsFeedListAdapter`, item layout | read, rewritten | Rows min 64 tall, corner 16, seen rows dimmer, 40 icon, title + time, 2-line body or progress bar, "more" menu = the note's actions + Remove; group rows show two slivers and expand with "Show less" |
 | `PresetNotificationContextMenuItem` | read, rewritten | Remove is always the last menu item |
+| `NotificationSeenState`, `NotificationSeenStateTracker`, feed view / scroll listener seen marking | read, rewritten | `SeenStates` (3 tests): states only move forward (unseen, seen-unread, seen-read, clicked, dismissed); opening the feed reads the top 5 rows and sees the rest; clicked rows are drawn selected; removed ones are forgotten |
+| `NotificationsBadgeLiveData` | read, rule rewritten | `NotificationHub.unseenCount()`: listed notifications still unseen. Drawing the badge is the bar's (bar port thread). Stock's count loop itself was not decompiled by jadx; Messenger counts dropped |
 | Inspect, phone notifications filter, Messenger/social rows | dropped | Meta-only (internal tools, phone bridge, accounts) |
 | Clear all, compact 3-row mode, listener-grant fallback | Betta, kept | Not in stock; kept from Betta's earlier panel |
 
