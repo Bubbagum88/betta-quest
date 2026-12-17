@@ -113,4 +113,17 @@ WmHandFade wm_hand_fade(float distance);
 #ifdef __cplusplus
 }
 #endif
+/* ---- Android input devices -------------------------------------------- */
+
+#define WM_ANDROID_ACTIVE_SECONDS 30.0
+#define WM_ANDROID_KEY_HOLD_SECONDS 0.4
+
+/* An Android mouse or keyboard counts as the active input device for 30 s
+ * after its last state change. */
+bool wm_android_device_active(double lastChange, double now);
+
+/* An Android key press is reported as held while the key is still down, or
+ * for 0.4 s after its down event (so a quick tap still registers). */
+bool wm_android_key_held(bool down, double downTime, double now);
+
 #endif

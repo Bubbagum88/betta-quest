@@ -132,3 +132,11 @@ long long wm_haptic_envelope(const unsigned char *samples, int n, float *amplitu
     for (int i = 0; i < n; i++) amplitudes[i] = (float)samples[i] / 255.0f;
     return (long long)n * 2000000LL;
 }
+
+bool wm_android_device_active(double lastChange, double now) {
+    return now - lastChange <= WM_ANDROID_ACTIVE_SECONDS;
+}
+
+bool wm_android_key_held(bool down, double downTime, double now) {
+    return down || (now - downTime >= 0.0 && now - downTime <= WM_ANDROID_KEY_HOLD_SECONDS);
+}

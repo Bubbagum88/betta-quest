@@ -691,7 +691,18 @@ static void uv_normal(void) {
     CHECK(!wm_ray_surface_distance(&p, (WmVec3){0, 0, 0}, (WmVec3){0, 1, 0}, &dist));
 }
 
+
+static void android_input(void) {
+    CHECK(wm_android_device_active(100.0, 129.9));
+    CHECK(wm_android_device_active(100.0, 130.0));
+    CHECK(!wm_android_device_active(100.0, 130.1));
+    CHECK(wm_android_key_held(true, 5.0, 50.0));      /* still down */
+    CHECK(wm_android_key_held(false, 5.0, 5.3));      /* tap, within 0.4 s */
+    CHECK(!wm_android_key_held(false, 5.0, 5.5));
+}
+
 int main(void) {
+    android_input();
     uv_normal();
     rounded_outline();
     crop_and_layer_kind();

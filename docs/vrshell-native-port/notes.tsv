@@ -32,7 +32,7 @@ address	status	betta	note
 0021dd20	rewritten	xr-home/src/main/cpp/wm/wm_input.h WM_RAY_MAX_DIST	Hand ray preprocessor: 100 m collider.
 0021e820	read	xr-home/src/main/cpp/wm/wm_input.h WM_RAY_MAX_DIST	Headset (gaze) ray: exactly one headset device; 100 m collider. Betta has no gaze pointer yet.
 00229110	read	xr-home/src/main/cpp/wm/wm_input.h WM_RAY_MAX_DIST	Mouse ray: 100 m collider. Betta has no mouse pointer yet.
-00218720	read	-	Android key buttons (1 and 2): a key press is reported as held only within 0.4 s of its down event unless still down; for Android key devices, not OpenXR controllers.
+00218720	rewritten	wm_android_key_held	Android key buttons (1 and 2): a key press is reported as held only within 0.4 s of its down event unless still down; for Android key devices, not OpenXR controllers.
 001ffef0	read	xr-home/src/main/cpp/wm/wm_input.h WM_SURF_CLICK_GRAB	Click-grab adapter needs a draggable context (the thing that moves).
 001fff40	read	xr-home/src/main/cpp/wm/wm_input.h WM_SURF_CLICK_GRAB	Click-grab adapter hit test forwards to the wrapped hit-testable.
 001ffacc	read	-	Hit-testable adapter: wraps one hit-testable (null is an error).
@@ -227,7 +227,7 @@ address	status	betta	note
 0020cb78	read	-	Drag start/stop: a drag must not already be running (draggable and its node unset); plays the grab and drop sounds (drag_drop_audio_grab / drag_drop_audio_drop); finds the drop target under the pointer.
 0020fce0	read	-	Hand-tracking drag events: the first event of a drag must be a grab start (others ignored); same grab/drop sounds.
 00319148	read	-	Corner resize handles: begin a drag on the named handle layer (asserts it exists).
-001c2600	read	-	Android input driver frame: maps Android keyboard/mouse/gamepad events onto input devices; a mouse or keyboard device counts as active for 30 s after its last state change; the tracked keyboard has exactly one pose.
+001c2600	rewritten	wm_android_device_active	Android input driver frame: maps Android keyboard/mouse/gamepad events onto input devices; a mouse or keyboard device counts as active for 30 s after its last state change; the tracked keyboard has exactly one pose.
 001c9dd4	read	-	Builds the Gamepad and Mouse button maps (enum checked); includes two hold-time entries of 0.4 s (double 0.4), matching the 0.4 s held-button rule.
 002ff0dc	read	-	Browser recovery helper: asserts the monitor id is valid.
 002ff168	read	-	Recovers browser instances after a restart with launch reason "system-restore", per monitor according to monitor flags (bits 0 and 2 choose which monitors); calls the per-monitor recovery.

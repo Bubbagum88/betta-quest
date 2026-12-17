@@ -11,7 +11,7 @@ panel geometry, input, drag and drop, control bar and bar host (quest1-DECOMP
 file named); **dropped** (Betta does not need it, reason given). Notes are our own
 words; no Meta code.
 
-**383 functions: 0 unread, 315 read, 62 rewritten, 6 dropped.**
+**383 functions: 0 unread, 312 read, 65 rewritten, 6 dropped.**
 
 ## Common/Layer/cpp (4/4)
 
@@ -63,7 +63,7 @@ words; no Meta code.
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
 | `00218238` | `AggregatePreprocessor.cpp` | read |  | Aggregate preprocessor: the headset device must be attached to the user-position entity. |
-| `00218720` | `AndroidButtonsPreprocessor.cpp` | read |  | Android key buttons (1 and 2): a key press is reported as held only within 0.4 s of its down event unless still down; for Android key devices, not OpenXR controllers. |
+| `00218720` | `AndroidButtonsPreprocessor.cpp` | rewritten | `wm_android_key_held` | Android key buttons (1 and 2): a key press is reported as held only within 0.4 s of its down event unless still down; for Android key devices, not OpenXR controllers. |
 | `00219440` | `ControllerGripGrabRayPreprocessor.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_input.c wm_grab_start` | Controller grip-grab ray: 100 m collider of kind 2 that only hits grip-grabbable surfaces (window bodies), so grip grabs a window anywhere. |
 | `0021a194` | `ControllerRayPreprocessor.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_input.h WM_RAY_MAX_DIST` | Controller ray preprocessor: one ray collider per controller, max 100 m. |
 | `0021aa70` | `ControllerScrollPreprocessor.cpp` | read |  | Controller scroll preprocessor: keeps one scroll entity per controller with a thumbstick, creates new ones and drops those whose device is gone (entity plumbing; scroll amounts come from the stick axis as given). |
@@ -417,7 +417,7 @@ words; no Meta code.
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
-| `001c2600` | `AndroidDriver.cpp` | read |  | Android input driver frame: maps Android keyboard/mouse/gamepad events onto input devices; a mouse or keyboard device counts as active for 30 s after its last state change; the tracked keyboard has exactly one pose. |
+| `001c2600` | `AndroidDriver.cpp` | rewritten | `wm_android_device_active` | Android input driver frame: maps Android keyboard/mouse/gamepad events onto input devices; a mouse or keyboard device counts as active for 30 s after its last state change; the tracked keyboard has exactly one pose. |
 | `001c3d2c` | `AndroidDriver.cpp` | read |  | Android key events go into a fixed queue; when full the event is dropped with a warning. |
 | `001c43cc` | `AndroidDriver.cpp` | read |  | Android driver frame: needs the input scene and the user's position entity; turns queued key and motion events into device updates and empties the queue. |
 | `001ffef0` | `ClickGrabHitTestableAdapter.cpp` | read | `xr-home/src/main/cpp/wm/wm_input.h WM_SURF_CLICK_GRAB` | Click-grab adapter needs a draggable context (the thing that moves). |
@@ -429,7 +429,7 @@ words; no Meta code.
 | `001e5648` | `LegacyInteractionRouter.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_devices.c wm_route_use_secondary` | Legacy pointer routing: finds the one primary and one secondary interaction (asserts if two); the secondary drives the legacy pointer only when the primary holds neither select button and the secondary holds one. Field meaning of the second select bit inferred (non-targeted select). |
 | `001e5988` | `LegacyInteractionRouter.cpp` | read |  | Converts an interaction's buttons to the legacy button mask (down/pressed/released words; bits per button index, left hand shifted). Mask already documented in specs 17/39; also builds the pointer matrix from the device pose. |
 | `001ea4f8` | `OculusBodyDriver.cpp` | read |  | Body tracking driver frame: needs the input scene and the user's position entity; updates the body device. Betta has no body tracking. |
-| `001c2600` | `ShakaButtonMaps.h` | read |  | Android input driver frame: maps Android keyboard/mouse/gamepad events onto input devices; a mouse or keyboard device counts as active for 30 s after its last state change; the tracked keyboard has exactly one pose. |
+| `001c2600` | `ShakaButtonMaps.h` | rewritten | `wm_android_device_active` | Android input driver frame: maps Android keyboard/mouse/gamepad events onto input devices; a mouse or keyboard device counts as active for 30 s after its last state change; the tracked keyboard has exactly one pose. |
 | `001c9dd4` | `ShakaButtonMaps.h` | read |  | Builds the Gamepad and Mouse button maps (enum checked); includes two hold-time entries of 0.4 s (double 0.4), matching the 0.4 s held-button rule. |
 | `001f3fe4` | `ShellSceneProvider.cpp` | read |  | Scene target bookkeeping: dumps the target list (id, transform node, layer name) and warns when the generation counter runs away (possible leaked targets); hit tests need the cached frame objects. |
 | `001f40a0` | `ShellSceneProvider.cpp` | read |  | Rebuilds the hit-test targets for the frame from the scene's layers and views. |
