@@ -831,7 +831,7 @@ static int ray_panels(Home *h, XrPosef aim, float *u, float *v, XrVector3f *hitP
     int index[MAX_PANELS], n = 0;               // the panels that were hit
     for (int i = 0; i < MAX_PANELS; i++) {
         Panel *p = &h->panels[i];
-        if (!p->used || p->hidden || p->passive) continue;   // a dragged icon is never hit
+        if (!p->used || p->hidden || p->passive) continue;
         WmPresentation pr = {WM_SHAPE_FLAT,
                              {{p->pose.orientation.x, p->pose.orientation.y,
                                p->pose.orientation.z, p->pose.orientation.w},
