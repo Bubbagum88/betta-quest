@@ -39,4 +39,25 @@ public class RecentOrderTest {
     @Test public void removeTakesOnlyThatApp() {
         assertEquals(Arrays.asList("a", "c"), RecentOrder.remove(Arrays.asList("a", "b", "c"), "b"));
     }
+
+    @Test public void anAppAlreadyInTheVisibleSlotsStaysPut() {
+        List<String> none = Arrays.asList();
+        // slots 3: "b" is second, so opening it changes nothing; "d" is fourth and moves up.
+        List<String> list = Arrays.asList("a", "b", "c", "d");
+        assertEquals(list, RecentOrder.touch(list, "b", none, 3));
+        assertEquals(Arrays.asList("d", "a", "b", "c"), RecentOrder.touch(list, "d", none, 3));
+        assertEquals(Arrays.asList("e", "a", "b", "c", "d"), RecentOrder.touch(list, "e", none, 3));
+    }
+
+    @Test public void aPinnedAppNeverEntersTheList() {
+        List<String> list = Arrays.asList("a");
+        assertEquals(list, RecentOrder.touch(list, "p", Arrays.asList("p"), 4));
+        assertEquals(list, RecentOrder.touch(list, "", Arrays.asList(), 4));
+    }
+
+    @Test public void usageSyncFollowsTheSameRule() {
+        // y is already in the first two, z is new: only z moves.
+        assertEquals(Arrays.asList("z", "a", "y"),
+                RecentOrder.touchAll(Arrays.asList("a", "y"), Arrays.asList("y", "z"), Arrays.asList(), 2));
+    }
 }
