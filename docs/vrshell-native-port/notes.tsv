@@ -206,3 +206,14 @@ address	status	betta	note
 0031b390	read	-	Handle view shape: on a landscape-cylinder host the handle's own curve is set from the host's width and density so it bends with the panel; flat host = flat handle; other shapes assert.
 0031ff3c	read	-	Triangle view shape: same curve-matching rule as the handle (landscape cylinder or flat only).
 0031dc20	read	-	Loading view layout (units = metres per dp at the host): shifted 42 dp down when its option is on; uses 12 dp and 18 dp offsets for the icon and text; flat and landscape cylinder only. Exact roles of 12/18 not pinned.
+00278eac	read	-	Layer -> OpenXR composition layer: type 4 = projection layer (structure type 35, 2 views); 9 = quad and 10 = cylinder, each split into two layers (left eye only, right eye only) when the panel is stereo (modes 1 and 2), else one layer for both eyes; 13 = a pair of extension layers (structure type 1000109000, extension not identified); 0-2 and 6-8 assert. Relevant to Betta's stereo panels: one layer per eye.
+00279938	read	-	Creates a texture swapchain (logs size and format).
+00279ae0	read	-	Creates an Android-surface swapchain (xrCreateSwapchainAndroidSurfaceKHR) for app panels.
+00279cac	read	-	Destroys a swapchain (logs).
+00279e40	read	-	Swapchain created log.
+00279ff8	read	-	Native handle getter not available on 32-bit (64-bit handle); callers use the handle directly.
+0027a020	read	-	Texture handle lookup (asserts texture swapchain and existence).
+0027a1e0	read	-	Converts filter/wrap/swizzle modes from OpenXR values (asserts on unknown values).
+0027a41c	read	-	Converts filter/wrap/swizzle modes to OpenXR swapchain state values.
+002665e0	read	-	Display metrics log (two sizes, density, name).
+002136a8	read	-	Debug: dumps the scene graph to /sdcard/scenegraph-dump-<time>.json and logs the adb command. Betta: debug-only, not ported.

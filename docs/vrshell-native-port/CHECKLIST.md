@@ -11,7 +11,7 @@ panel geometry, input, drag and drop, control bar and bar host (quest1-DECOMP
 file named); **dropped** (Betta does not need it, reason given). Notes are our own
 words; no Meta code.
 
-**383 functions: 176 unread, 147 read, 54 rewritten, 6 dropped.**
+**383 functions: 165 unread, 158 read, 54 rewritten, 6 dropped.**
 
 ## Common/Layer/cpp (4/4)
 
@@ -127,11 +127,11 @@ words; no Meta code.
 | `0033b740` | `WidgetHost.cpp` | dropped |  | Widget view-time logging (package, position, duration) for telemetry. Betta sends no telemetry. |
 | `0033c728` | `WidgetPositioningParams.cpp` | read |  | Widget position names: 0 top, 1 bottom, 2 left, 3 right. |
 
-## VrShell/Src/AppShared (0/1)
+## VrShell/Src/AppShared (1/1)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
-| `002136a8` | `ShellFrameHelpers.cpp` | unread |  |  |
+| `002136a8` | `ShellFrameHelpers.cpp` | read |  | Debug: dumps the scene graph to /sdcard/scenegraph-dump-<time>.json and logs the adb command. Betta: debug-only, not ported. |
 
 ## VrShell/Src/ComponentUI (5/13)
 
@@ -165,20 +165,20 @@ words; no Meta code.
 | `00315a50` | `ControlBarManager.cpp` | read |  | Host lookup for a strip layer. |
 | `00315ab8` | `OverflowMenu.cpp` | read |  | overflowMenuShow: layer, controlBarLayer, sourceAction to the ControlBar panel (spec 20). |
 
-## VrShell/Src/Core (0/10)
+## VrShell/Src/Core (10/10)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
-| `002665e0` | `DisplayMetrics.cpp` | unread |  |  |
-| `00278eac` | `LayerApiOpenXr.cpp` | unread |  |  |
-| `00279938` | `SwapChainApiOpenXr.cpp` | unread |  |  |
-| `00279ae0` | `SwapChainApiOpenXr.cpp` | unread |  |  |
-| `00279cac` | `SwapChainApiOpenXr.cpp` | unread |  |  |
-| `00279e40` | `SwapChainApiOpenXr.cpp` | unread |  |  |
-| `00279ff8` | `SwapChainApiOpenXr.cpp` | unread |  |  |
-| `0027a020` | `SwapChainApiOpenXr.cpp` | unread |  |  |
-| `0027a1e0` | `SwapChainApiOpenXr.cpp` | unread |  |  |
-| `0027a41c` | `SwapChainApiOpenXr.cpp` | unread |  |  |
+| `002665e0` | `DisplayMetrics.cpp` | read |  | Display metrics log (two sizes, density, name). |
+| `00278eac` | `LayerApiOpenXr.cpp` | read |  | Layer -> OpenXR composition layer: type 4 = projection layer (structure type 35, 2 views); 9 = quad and 10 = cylinder, each split into two layers (left eye only, right eye only) when the panel is stereo (modes 1 and 2), else one layer for both eyes; 13 = a pair of extension layers (structure type 1000109000, extension not identified); 0-2 and 6-8 assert. Relevant to Betta's stereo panels: one layer per eye. |
+| `00279938` | `SwapChainApiOpenXr.cpp` | read |  | Creates a texture swapchain (logs size and format). |
+| `00279ae0` | `SwapChainApiOpenXr.cpp` | read |  | Creates an Android-surface swapchain (xrCreateSwapchainAndroidSurfaceKHR) for app panels. |
+| `00279cac` | `SwapChainApiOpenXr.cpp` | read |  | Destroys a swapchain (logs). |
+| `00279e40` | `SwapChainApiOpenXr.cpp` | read |  | Swapchain created log. |
+| `00279ff8` | `SwapChainApiOpenXr.cpp` | read |  | Native handle getter not available on 32-bit (64-bit handle); callers use the handle directly. |
+| `0027a020` | `SwapChainApiOpenXr.cpp` | read |  | Texture handle lookup (asserts texture swapchain and existence). |
+| `0027a1e0` | `SwapChainApiOpenXr.cpp` | read |  | Converts filter/wrap/swizzle modes from OpenXR values (asserts on unknown values). |
+| `0027a41c` | `SwapChainApiOpenXr.cpp` | read |  | Converts filter/wrap/swizzle modes to OpenXR swapchain state values. |
 
 ## VrShell/Src/Desktop (45/53)
 
