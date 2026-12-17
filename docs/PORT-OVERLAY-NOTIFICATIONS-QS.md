@@ -96,7 +96,16 @@ in the VrShell native port's in-scope list (docs/vrshell-native-port).
 | Frame loop, compositor submit, keyboard draggable mode | not here | xr-home / compositor work (spec 42 sections 1, 4, 6) |
 | Assistant flow, analytics | dropped | Meta-only |
 
-## Power / pause dialogs — later
+## Power dialog — found, not SystemUX
 
-No SystemUX Java class for a power menu was found by name; to be located in
-VrShell or `com.oculus.systemactivities` before porting.
+The power-off / restart dialog is not in SystemUX or VrShell. It comes from
+`system_server`: `ShutdownThread` asks Meta's `SystemUIRenderService` for a
+renderer of type RESTART_SHUTDOWN (answers RESTART, SHUTDOWN, CANCEL) and
+falls back to Meta's native-drawn `VrAlertDialog` (Shut down / Restart / No)
+when no renderer is registered; on v50 no decompiled app registers one
+(quest1-DECOMP `research/meta-os/specs/interfaces/framework-services-jar.md`
+and `framework-system-services.md` section 31). On Lineage the long-press
+goes to AOSP's own power menu instead. Drawing it in VR is framework /
+system-dialog work (stream 6, feature-dialogs), so it is out of this
+checklist.
+
