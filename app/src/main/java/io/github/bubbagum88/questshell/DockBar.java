@@ -25,6 +25,8 @@ import io.github.bubbagum88.questshell.core.ShellFeature;
 import io.github.bubbagum88.questshell.core.ShellHost;
 import io.github.bubbagum88.questshell.core.VrDepth;
 import io.github.bubbagum88.questshell.core.VrTooltips;
+import io.github.bubbagum88.questshell.notifications.Note;
+import io.github.bubbagum88.questshell.notifications.NotificationHub;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -118,6 +120,11 @@ final class DockBar implements ShellFeature {
         return lt;
     }
     private View profileButton, bellButton;
+    /** Notifications the user has already seen: the badge counts only those not in here (spec 60 section 7). */
+    private static final Set<String> SEEN_NOTES = new HashSet<>();
+    private android.graphics.drawable.GradientDrawable bellBadge;
+    private boolean bellBadgeShown;
+    private final Runnable notesChanged = this::updateBellBadge;
 
     /**
      * What the host offers for dragging a pinned tile off the bar (spec 60
@@ -165,7 +172,8 @@ final class DockBar implements ShellFeature {
         bindStatusButton(profileButton, "Profile", "systemux://profile",
                 PANELAPP + "profile.ProfilePanelService");
         bindStatusButton(bellButton, "Notifications", "systemux://notifications",
-                PANELAPP + "notifications.NotificationsPanelService");
+                PANELAPP + "notifications.NotificationsPanelService", this::markNotesSeen);
+        bellButton.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> placeBellBadge());
         statusPill = new BarStatusPill(parent.getContext());
         statusPill.view().setBackgroundResource(R.drawable.bar_status_bg);
         ((FrameLayout) root.findViewById(R.id.status_slot)).addView(statusPill.view());
@@ -201,6 +209,51 @@ final class DockBar implements ShellFeature {
         return frame;
     }
 
+    /** Opening the bell clears its badge: every notification there now counts as seen. */
+    private void markNotesSeen() {
+        for (Note n : NotificationHub.notes()) SEEN_NOTES.add(n.key);
+        updateBellBadge();
+    }
+
+    /**
+     * The bell's badge: a 10 dp dot at its top right while there is a
+     * notification not seen yet (spec 60 section 7), drawn on the button's overlay.
+     */
+    private void updateBellBadge() {
+        if (bellButton == null) return;
+        Set<String> live = new HashSet<>();
+        boolean unread = false;
+        for (Note n : NotificationHub.notes()) {
+            live.add(n.key);
+            if (!SEEN_NOTES.contains(n.key)) unread = true;
+        }
+        SEEN_NOTES.retainAll(live);   // a gone notification need not be remembered
+        if (bellBadge == null) {
+            Context c = bellButton.getContext();
+            bellBadge = new android.graphics.drawable.GradientDrawable();
+            bellBadge.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            bellBadge.setColor(c.getColor(io.github.bubbagum88.questshell.core.R.color.vr_btn_primary));
+            bellBadge.setStroke(Math.max(1, Math.round(c.getResources().getDisplayMetrics().density)),
+                    c.getColor(io.github.bubbagum88.questshell.core.R.color.vr_panel_bg));
+        }
+        if (unread && !bellBadgeShown) {
+            placeBellBadge();
+            bellButton.getOverlay().add(bellBadge);
+            bellBadgeShown = true;
+        } else if (!unread && bellBadgeShown) {
+            bellButton.getOverlay().remove(bellBadge);
+            bellBadgeShown = false;
+        }
+    }
+
+    private void placeBellBadge() {
+        if (bellBadge == null || bellButton == null) return;
+        float d = bellButton.getResources().getDisplayMetrics().density;
+        int size = Math.round(10 * d), right = bellButton.getWidth() - Math.round(6 * d);
+        int top = Math.round(5 * d);
+        bellBadge.setBounds(right - size, top, right, top + size);
+    }
+
     /** A status button shows "selected" while its panel is in front (spec 60 section 3). */
     private void updateSelected() {
         if (profileButton == null) return;
@@ -224,7 +277,13 @@ final class DockBar implements ShellFeature {
      * (Home hosts these screens itself) it simply opens the route.
      */
     private void bindStatusButton(View view, String label, String link, String serviceClass) {
+        bindStatusButton(view, label, link, serviceClass, null);
+    }
+
+    private void bindStatusButton(View view, String label, String link, String serviceClass,
+                                  Runnable onPress) {
         view.setOnClickListener(v -> {
+            if (onPress != null) onPress.run();
             RunningApp panel = panelServices.get(host.context().getPackageName() + "/" + serviceClass);
             boolean has = panel != null && !panel.panelIds.isEmpty();
             switch (BarActions.statusButton(has && panel.isBackground(), has && !panel.isBackground())) {
@@ -246,12 +305,15 @@ final class DockBar implements ShellFeature {
         rebuildTiles();
         if (debugTab != null) debugTab.resume();
         if (statusPill != null) statusPill.resume();
+        NotificationHub.watch(notesChanged);
+        updateBellBadge();
     }
 
     @Override
     public void onHide() {
         if (debugTab != null) debugTab.stop();
         if (statusPill != null) statusPill.stop();
+        NotificationHub.unwatch(notesChanged);
         if (activityWatch != null) {
             activityWatch.run();
             activityWatch = null;
