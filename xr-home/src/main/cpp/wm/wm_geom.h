@@ -234,6 +234,12 @@ void wm_control_bar_crop(float left, float right, float visLeft, float visRight,
  * False for a hidden panel. */
 bool wm_uv_to_world(const WmPresentation *pr, float u, float v, WmVec3 *world);
 
+/* Surface normal of a panel at texture coordinates (u, v), in world space,
+ * pointing to the user's side (flat: the front; cylinder: toward the axis).
+ * VrShell's own helper returns the opposite direction; Betta keeps the
+ * user-side convention of wm_panel_distance. False for a hidden panel. */
+bool wm_uv_normal(const WmPresentation *pr, float u, float v, WmVec3 *normal);
+
 /* ---- Proximity (poke) ------------------------------------------------- */
 
 /* Signed distance (metres) from a point to a panel's surface and the

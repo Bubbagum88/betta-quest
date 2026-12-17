@@ -11,7 +11,7 @@ panel geometry, input, drag and drop, control bar and bar host (quest1-DECOMP
 file named); **dropped** (Betta does not need it, reason given). Notes are our own
 words; no Meta code.
 
-**383 functions: 95 unread, 222 read, 60 rewritten, 6 dropped.**
+**383 functions: 80 unread, 236 read, 61 rewritten, 6 dropped.**
 
 ## Common/Layer/cpp (4/4)
 
@@ -260,7 +260,7 @@ words; no Meta code.
 | `00210cf4` | `ISDKDragDropController.cpp` | read |  | Interaction-SDK drag controller on background: clears drag state. |
 | `00210d48` | `ISDKDragDropController.cpp` | read |  | Same, second entry point. |
 
-## VrShell/Src/Graphics (14/29)
+## VrShell/Src/Graphics (17/29)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
@@ -290,9 +290,9 @@ words; no Meta code.
 | `0036cbbc` | `LayerSwapChainResource.cpp` | unread |  |  |
 | `003712c0` | `ShellSurfaceRender.cpp` | read |  | Draws the shell's own surfaces (MicroUI) in GL: binds program, uniforms, textures and buffers per surface, skips state it already set; optional per-surface logging; every 600 frames logs average draw calls and binds per frame. |
 | `003726e0` | `TextureFromBuffer.cpp` | unread |  |  |
-| `00372aa4` | `TransformHelpers.cpp` | unread |  |  |
-| `00372c88` | `TransformHelpers.cpp` | unread |  |  |
-| `00372e64` | `TransformHelpers.cpp` | unread |  |  |
+| `00372aa4` | `TransformHelpers.cpp` | read |  | Panel unit X axis at a texture point (flat: the panel's X; cylinder: the tangent at that angle; screen shape like flat; other shapes are an error). |
+| `00372c88` | `TransformHelpers.cpp` | read |  | Panel unit Y axis at a texture point (flat and cylinder: the panel's Y; portrait cylinder: the tangent). |
+| `00372e64` | `TransformHelpers.cpp` | rewritten | `wm_uv_normal` | Panel normal at a texture point: flat (and screen) the panel's -Z; cylinder the outward radial direction at that angle (portrait uses 1-v); returned normalised in world space. Betta returns the user-side direction (opposite sign), like wm_panel_distance. |
 
 ## VrShell/Src/Graphics/MicroUI (11/16)
 
@@ -413,13 +413,13 @@ words; no Meta code.
 | `00209f84` | `TrackedKeyboardDeviceManager.cpp` | unread |  |  |
 | `0020a0f8` | `TrackedKeyboardDeviceManager.cpp` | unread |  |  |
 
-## VrShell/Src/Input/Shaka (21/24)
+## VrShell/Src/Input/Shaka (23/24)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
 | `001c2600` | `AndroidDriver.cpp` | read |  | Android input driver frame: maps Android keyboard/mouse/gamepad events onto input devices; a mouse or keyboard device counts as active for 30 s after its last state change; the tracked keyboard has exactly one pose. |
-| `001c3d2c` | `AndroidDriver.cpp` | unread |  |  |
-| `001c43cc` | `AndroidDriver.cpp` | unread |  |  |
+| `001c3d2c` | `AndroidDriver.cpp` | read |  | Android key events go into a fixed queue; when full the event is dropped with a warning. |
+| `001c43cc` | `AndroidDriver.cpp` | read |  | Android driver frame: needs the input scene and the user's position entity; turns queued key and motion events into device updates and empties the queue. |
 | `001ffef0` | `ClickGrabHitTestableAdapter.cpp` | read | `xr-home/src/main/cpp/wm/wm_input.h WM_SURF_CLICK_GRAB` | Click-grab adapter needs a draggable context (the thing that moves). |
 | `001fff40` | `ClickGrabHitTestableAdapter.cpp` | read | `xr-home/src/main/cpp/wm/wm_input.h WM_SURF_CLICK_GRAB` | Click-grab adapter hit test forwards to the wrapped hit-testable. |
 | `001ffacc` | `HitTestableAdapter.cpp` | read |  | Hit-testable adapter: wraps one hit-testable (null is an error). |
@@ -442,7 +442,7 @@ words; no Meta code.
 | `001f83ec` | `ShellSceneSystem.cpp` | read |  | Builds and refreshes the scene input entities each frame: for every view that is hit-testable it makes or updates a selectable entity (with its shape and transform), adds grabbable and draggable entities with their context nodes, and removes entities whose views are gone. |
 | `001f9ed8` | `ShellSceneSystem.cpp` | read |  | Small accessor (needs the frame objects); nothing to port. |
 
-## VrShell/Src/InputVisuals (2/15)
+## VrShell/Src/InputVisuals (12/15)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
@@ -451,16 +451,16 @@ words; no Meta code.
 | `001b9010` | `CoHandRenderBehavior.cpp` | read |  | Hand render data fill from the attached device (asserts one is attached). |
 | `001b935c` | `CoHandRenderBehavior.cpp` | read |  | Hand render keyboard proximity: nearest hand-joint distance to a tracked keyboard (1000 m when none); returns 0 at or inside the box, d / 0.06 m under 6 cm, else its default. Same 6 cm edge as wm_hand_fade. |
 | `001b1e6c` | `InputAssetSystem.cpp` | unread |  |  |
-| `001b4004` | `ModelCache.cpp` | unread |  |  |
-| `001b4290` | `ModelCache.cpp` | unread |  |  |
-| `001b46b0` | `ModelCache.cpp` | unread |  |  |
-| `001b48f0` | `ModelCache.cpp` | unread |  |  |
-| `001b4e88` | `ModelCache.cpp` | unread |  |  |
-| `001b56f4` | `ModelCache.cpp` | unread |  |  |
-| `001b71bc` | `OpenXrAssetLoader.cpp` | unread |  |  |
-| `001b72c4` | `OpenXrAssetLoader.cpp` | unread |  |  |
-| `001b773c` | `OpenXrAssetLoader.cpp` | unread |  |  |
-| `001beaac` | `VisualizationSystem.cpp` | unread |  |  |
+| `001b4004` | `ModelCache.cpp` | read |  | Loads a model file from the OS/APK; an empty buffer, null file or file with no models is an error naming the path. |
+| `001b4290` | `ModelCache.cpp` | read |  | Model override: only when the debug shell setting debug_check_sdcard_for_shell_assets is on, reads /sdcard/oculus/<model name> whole and uses it as the override (logs it); if missing, logs and falls back to the OS/APK copy. Betta's optional user-supplied controller mesh follows the same idea with its own path (controllers thread). |
+| `001b46b0` | `ModelCache.cpp` | read |  | Hand inverse bind pose lookup (all are filled when the cache is built; a missing one is an error). |
+| `001b48f0` | `ModelCache.cpp` | read |  | Hand pose lookup by pose id and hand, same rule. |
+| `001b4e88` | `ModelCache.cpp` | read |  | Loads a hand animation file from the hand_animations/ folder; failure is an error. |
+| `001b56f4` | `ModelCache.cpp` | read |  | Controller model change: on the runtime's model-changed event for /user/hand/left or right, reloads that hand's controller model and picks the controller profile (a profile3 entry is checked). |
+| `001b71bc` | `OpenXrAssetLoader.cpp` | read |  | Render-model setup (XR_FB_render_model): enumerate model paths, get properties, load; looks for /model_fb/controller/left and /right. |
+| `001b72c4` | `OpenXrAssetLoader.cpp` | read |  | Render-model loading over frames: starts a load per controller path, polls until the model is ready, then logs and hands the glTF bytes to the model cache. |
+| `001b773c` | `OpenXrAssetLoader.cpp` | read |  | Returns the loaded bytes of a controller render model (logs the size); an unknown path logs "not found". |
+| `001beaac` | `VisualizationSystem.cpp` | read |  | Input visuals: makes the visual archetype (named, e.g. controllerHand) for each new input component and cleans it up when removed; a missing archetype or a component never cleaned up is an error. |
 
 ## VrShell/Src/SceneGraphV2 (0/22)
 

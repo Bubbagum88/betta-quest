@@ -514,3 +514,24 @@ int wm_curved_quad_strips(float lengthPx, float radiusPx, int cornerSegs, bool r
     if (roundedEnd) n += cornerSegs;
     return n;
 }
+
+bool wm_uv_normal(const WmPresentation *pr, float u, float v, WmVec3 *normal) {
+    WmVec3 n;
+    switch (pr->shape) {
+    case WM_SHAPE_FLAT:
+    case WM_SHAPE_SCREEN:
+        n = v3(0.f, 0.f, 1.f);
+        break;
+    case WM_SHAPE_CYL_LANDSCAPE:
+    case WM_SHAPE_CYL_PORTRAIT: {
+        float lu = pr->shape == WM_SHAPE_CYL_PORTRAIT ? 1.f - v : u;
+        float theta = (lu - 0.5f) * pr->centralAngle;
+        n = v3(-sinf(theta), 0.f, cosf(theta));
+        break;
+    }
+    default:
+        return false;
+    }
+    if (normal) *normal = qrot(pr->pose.q, n);
+    return true;
+}

@@ -286,3 +286,18 @@ address	status	betta	note
 001f4c28	read	-	Unpins a target (it must be pinned).
 001f4cec	read	-	Caches the frame objects once per frame (twice is an error).
 001f4d44	read	-	Looks up a target by id with the same generation and range checks.
+001b4004	read	-	Loads a model file from the OS/APK; an empty buffer, null file or file with no models is an error naming the path.
+001b4290	read	-	Model override: only when the debug shell setting debug_check_sdcard_for_shell_assets is on, reads /sdcard/oculus/<model name> whole and uses it as the override (logs it); if missing, logs and falls back to the OS/APK copy. Betta's optional user-supplied controller mesh follows the same idea with its own path (controllers thread).
+001b46b0	read	-	Hand inverse bind pose lookup (all are filled when the cache is built; a missing one is an error).
+001b48f0	read	-	Hand pose lookup by pose id and hand, same rule.
+001b4e88	read	-	Loads a hand animation file from the hand_animations/ folder; failure is an error.
+001b56f4	read	-	Controller model change: on the runtime's model-changed event for /user/hand/left or right, reloads that hand's controller model and picks the controller profile (a profile3 entry is checked).
+001b71bc	read	-	Render-model setup (XR_FB_render_model): enumerate model paths, get properties, load; looks for /model_fb/controller/left and /right.
+001b72c4	read	-	Render-model loading over frames: starts a load per controller path, polls until the model is ready, then logs and hands the glTF bytes to the model cache.
+001b773c	read	-	Returns the loaded bytes of a controller render model (logs the size); an unknown path logs "not found".
+001beaac	read	-	Input visuals: makes the visual archetype (named, e.g. controllerHand) for each new input component and cleans it up when removed; a missing archetype or a component never cleaned up is an error.
+001c3d2c	read	-	Android key events go into a fixed queue; when full the event is dropped with a warning.
+001c43cc	read	-	Android driver frame: needs the input scene and the user's position entity; turns queued key and motion events into device updates and empties the queue.
+00372aa4	read	-	Panel unit X axis at a texture point (flat: the panel's X; cylinder: the tangent at that angle; screen shape like flat; other shapes are an error).
+00372c88	read	-	Panel unit Y axis at a texture point (flat and cylinder: the panel's Y; portrait cylinder: the tangent).
+00372e64	rewritten	wm_uv_normal	Panel normal at a texture point: flat (and screen) the panel's -Z; cylinder the outward radial direction at that angle (portrait uses 1-v); returned normalised in world space. Betta returns the user-side direction (opposite sign), like wm_panel_distance.

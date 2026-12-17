@@ -643,7 +643,35 @@ static void rounded_outline(void) {
     CHECK(wm_curved_quad_strips(30, 20, 4, true, true, &bad) == 8 && bad);
 }
 
+
+static void uv_normal(void) {
+    WmDensity d = wm_density(NULL, NULL, false, 0, 0);
+    WmPresentation p;
+    WmPose at = {{0, 0, 0, 1}, {0, 0, 0}};
+    CHECK(wm_present(&d, WM_SHAPE_CYL_LANDSCAPE, 1600, 800, 2.f, 1.f, FULL, at, &p));
+    /* at any u the normal points from the surface back to the axis */
+    for (int i = 0; i <= 4; i++) {
+        float u = i / 4.f;
+        WmVec3 w, n;
+        CHECK(wm_uv_to_world(&p, u, 0.5f, &w));
+        CHECK(wm_uv_normal(&p, u, 0.5f, &n));
+        WmVec3 back = {w.x + n.x * 2.f, w.y, w.z + n.z * 2.f};   /* radius 2 */
+        NEAR(back.x, 0.f, 1e-4f); NEAR(back.z, 0.f, 1e-4f);
+        NEAR(n.y, 0.f, 1e-6f);
+    }
+    /* flat, turned to face +X: normal is +X */
+    float s = sinf(0.785398f);
+    WmPose turned = {{0, s, 0, s}, {0, 0, 0}};
+    CHECK(wm_present(&d, WM_SHAPE_FLAT, 400, 300, 2.f, 1.f, FULL, turned, &p));
+    WmVec3 n;
+    CHECK(wm_uv_normal(&p, 0.2f, 0.7f, &n));
+    NEAR(n.x, 1.f, 1e-5f); NEAR(n.z, 0.f, 1e-5f);
+    p.shape = WM_SHAPE_HIDDEN;
+    CHECK(!wm_uv_normal(&p, 0.5f, 0.5f, &n));
+}
+
 int main(void) {
+    uv_normal();
     rounded_outline();
     crop_and_layer_kind();
     handle_hit();
