@@ -81,14 +81,40 @@ Source: SystemUX `panelapp/notifications` jadx Java plus the
 2. A note with a progress bar stays on its own row with a bar.
 3. The "more" button shows Remove last; Remove takes the row away.
 
-## Toasts — next
+## Toasts
+
+Source: SystemUX `panelapp/anytimeui/toast/ToastController` (1,297 lines),
+`vrnotifications` toast lanes and named lengths, and the attribute checks
+those use. Rewritten in `feature-notifications`: `ToastRules` (lanes,
+lengths; 3 tests), `ToastQueue` (two slots, three lines; 8 tests),
+`NotificationHub` (one timer per shown toast, hover hold) and `ToastFeature`
+(cards).
+
+| Stock class | Status | Betta |
+| --- | --- | --- |
+| `ToastController` slots and lines | read, rewritten | Primary + overflow slot; safety, critical and normal lines; a toast already shown is updated in place; a line keeps its order behind better lines; normal shows only with both slots empty; safety/critical close a normal primary or a worse overflow, else wait; calls and progress always show (rules in `ToastQueue`'s class comment); one waiting toast drains each time a slot empties; a closed toast is dropped |
+| `ToastController` hover | read, rewritten | Hover removes the removal timer; leaving restarts it with the length minus the time since it was shown (stock does not give hover time back) |
+| `ToastDisplayPriority` | read, rewritten | Same lanes and numbers. Stock sorts by Meta packages and ids; Betta sorts by Android category: `call` = calling, `err`/`alarm` = safety (Betta's own system alerts post as `err`), `sys` or max importance = critical, a running progress bar = progress |
+| `NotificationsDisplayDuration`, display-length lookup | read, rewritten | DEFAULT 5 s, SHORT 3, LONG 7, EXTENDED 15, CALLING 30 from the `aui_notif_duration` extra; INDEFINITE only under stock's test automation, so Betta uses DEFAULT; a call with no name gets 30 s. Stock bug fixed: with no extras it returned 5 (ms) instead of 5000 |
+| `ToastLayerView` / toast item look | rewritten from spec 59 | 420-wide layer, cards 368 wide, corner 16, 1C2B33, 40 icon with 12 margin, 20-tall title line, 2-line second line, up to two 40-tall pill buttons on the right, hover/pressed overlays |
+| `NotificationSoundManager` | Betta's own, kept | Sound on a new toast only (not on in-place updates); custom loop counts dropped |
+| Policies (Messenger locked, already toasted) | partly | "Already toasted" was already in `NotificationRules`; Messenger lock dropped (Meta account) |
+| Assistant toasts, telemetry events, queue-malfunction logging | dropped | Meta-only |
+
+### Headset check (toasts)
+
+1. Post three normal notifications quickly: one card at a time, each for 5 s.
+2. Post one with category `err` while a normal toast is up: it replaces the
+   normal one at once.
+3. Hover a toast past 5 s, then move off: it closes at once (stock).
+4. `--es aui_notif_duration LONG` on a test notification keeps it for 7 s.
+
+## Still to read (notifications)
 
 | Package | Files | Status |
 | --- | --- | --- |
-| `panelapp/anytimeui/toast` (ToastController, sound, policies, ToastLayerView) | 9 (2,385) | reading |
 | `panelapp/anytimeui/tablet/notifications` (badge) | 2 (156) | later |
 | `notifications` (view, toast config, seen state, data set) | 24 (2,518) | later |
-| `vrnotifications` (builder, actions, display decision, duration) | 31 (3,610) | durations read (5/3/7/15/30 s) |
 | `vrshell/notifications/INotificationProviderV2` | 1 (220) | read, dropped (see below) |
 
 ## Pause / destination panel — later
@@ -133,4 +159,44 @@ status call are dropped. Toast timing and hover that stock reported over
 `updateToastStatus` live in `NotificationHub` (per-key timers, hover hold).
 Stock's silent loss of the provider on disconnect has no counterpart: the
 listener service reconnects through Android.
+
+## Toast click and menu-button focus — rewritten
+
+Read: the toast layer's click handler, the toast controller's focus calls and
+CTA route, the attribute checker's persist test, the VR extras reader and the
+"persist by default" helper.
+
+- A toast click fires the content intent, else the first action's intent,
+  else nothing (`ToastRules.clickTarget`, used by `NotificationHub.open`).
+  Betta fired only the content intent before.
+- When the shell takes focus over an app while toasts show (stock: the menu
+  button), every shown toast's time starts again from then; when focus goes
+  back each runs out from there. The primary toast then opens the
+  notifications panel when it stays in the feed and has something to click
+  (`ToastRules.staysInFeed`, `focusOpensFeed`,
+  `NotificationHub.shellFocusChanged`). Stays in feed: extra
+  `vrshell_aui_persist` if set, else the VR extras' feed request, else the
+  "persist by default" setting (on for Lineage: Android keeps notifications
+  until cancelled). Dropped: the Messenger, chats, people and communicator
+  routes (account features).
+- Not wired yet: nothing in Lineage Home reports "shell focused over an app";
+  the overlay work calls `shellFocusChanged` once it has that signal.
+
+## Toast action countdown — rewritten
+
+Read: the notification view's action button builder and countdown button
+(the method that picks which actions get buttons was not decompiled by jadx,
+so Betta keeps its own: up to two actions without a typed reply).
+
+An action whose extras carry `count_down_duration` (a toast length name; any
+case; unknown or INDEFINITE = DEFAULT) gets a countdown: the button fills with
+the accent as its time runs, then clicks itself. Clicking the toast stops its
+countdowns (`ToastRules.countdownMs`, `countdownPercent`, `ToastFeature`).
+Stock draws action buttons as round icon buttons with the title as a tooltip;
+Betta keeps text pills until icons can be loaded from the sender's package.
+
+Dropped from the package: the phone app icon download (phone notification
+mirroring, an account feature), the user agent and HTTP client helpers, feed
+logging, and the shell's own notification sender (Betta posts through
+Android's NotificationManager).
 

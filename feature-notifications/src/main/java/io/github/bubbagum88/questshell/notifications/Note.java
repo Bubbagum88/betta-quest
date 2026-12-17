@@ -21,6 +21,8 @@ public final class Note {
     public final boolean groupSummary;
     /** Progress 0..1 while a progress bar runs; negative when there is none. */
     public final float progress;
+    /** The toast length the app named (extra key {@link ToastRules#EXTRA_DURATION}); null when none. */
+    public final String durationName;
 
     public Note(String key, String packageName, String appLabel, String title, String text,
                 String category, String channelId, int importance, long postTime, boolean clearable) {
@@ -31,6 +33,14 @@ public final class Note {
     public Note(String key, String packageName, String appLabel, String title, String text,
                 String category, String channelId, int importance, long postTime, boolean clearable,
                 String groupKey, boolean inAppGroup, boolean groupSummary, float progress) {
+        this(key, packageName, appLabel, title, text, category, channelId, importance, postTime, clearable,
+                groupKey, inAppGroup, groupSummary, progress, null);
+    }
+
+    public Note(String key, String packageName, String appLabel, String title, String text,
+                String category, String channelId, int importance, long postTime, boolean clearable,
+                String groupKey, boolean inAppGroup, boolean groupSummary, float progress,
+                String durationName) {
         this.key = key;
         this.packageName = packageName;
         this.appLabel = appLabel == null ? packageName : appLabel;
@@ -45,5 +55,6 @@ public final class Note {
         this.inAppGroup = inAppGroup;
         this.groupSummary = groupSummary;
         this.progress = progress;
+        this.durationName = durationName;
     }
 }
