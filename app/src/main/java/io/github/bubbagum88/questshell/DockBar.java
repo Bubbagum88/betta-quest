@@ -442,7 +442,8 @@ final class DockBar implements ShellFeature {
                     context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_btn_text)));
             iconView.setContentDescription(label);
             iconView.setBackgroundResource(io.github.bubbagum88.questshell.core.R.drawable.vr_icon_tile_bg);
-            VrTooltips.attach(iconView, label, PanelInput.MAIN_LAYER, "top", cmd -> host.sendCommand(cmd));
+            // stock shows the Library tile's tooltip at once; status buttons wait 300 ms
+            VrTooltips.attach(iconView, label, PanelInput.MAIN_LAYER, "top", 0, cmd -> host.sendCommand(cmd));
         }, v -> {
             RunningApp current = panelServices.get(fullName);
             if (current == null || current.panelIds.isEmpty()) {
