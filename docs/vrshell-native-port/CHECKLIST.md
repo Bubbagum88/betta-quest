@@ -11,7 +11,7 @@ panel geometry, input, drag and drop, control bar and bar host (quest1-DECOMP
 file named); **dropped** (Betta does not need it, reason given). Notes are our own
 words; no Meta code.
 
-**383 functions: 289 unread, 45 read, 44 rewritten, 5 dropped.**
+**383 functions: 283 unread, 49 read, 46 rewritten, 5 dropped.**
 
 ## Common/Layer/cpp (4/4)
 
@@ -89,16 +89,16 @@ words; no Meta code.
 | `0033c9b4` | `AnimatableBase.cpp` | unread |  |  |
 | `0033d728` | `AnimationController.cpp` | unread |  |  |
 
-## VrShell/Src/AppModel (7/33)
+## VrShell/Src/AppModel (13/33)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
-| `0037b120` | `AnchorLayerUtils.cpp` | unread |  |  |
-| `00332840` | `PanelPresentation.cpp` | unread |  |  |
+| `0037b120` | `AnchorLayerUtils.cpp` | read |  | Bounds of a panel's anchor layers: union of the rects of its flat attachments (all, or only those tied to one layer id); empty rects skipped; non-flat anchors assert. Betta has no anchor layers yet. |
+| `00332840` | `PanelPresentation.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_geom.c wm_panel_distance` | Point-to-panel distance and normal for poking: flat/screen = local depth (signed, + in front), normal = front normal; cylinder = radius - distance from axis (+ inside, the user's side), normal toward the axis, +X on the axis; hidden -> none; other shapes assert. |
 | `00332f10` | `PanelPresentation.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_geom.c wm_hit` | Ray hit: segment in panel space; flat = plane crossing either way, u = x/2+0.5, v = 0.5-y/2; cylinder = start inside, end outside unit circle, u from atan2 over the arc; portrait swaps (u=v, v=1-u). Betta adds the 0..1 bounds check VrShell leaves to its caller. |
 | `00333310` | `PanelPresentation.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_geom.c wm_present` | Portrait-cylinder presentation: metres/px = r*2pi/(ppd*360) times layer scale; crop recentres; arc and height swap; texture rotated 90 degrees. |
 | `003336e0` | `PanelPresentation.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_geom.c wm_present` | Landscape-cylinder presentation: same pixel model; central angle = arc px / circle px * 2pi; crop shifts by a yaw. |
-| `00333a50` | `PanelPresentation.cpp` | unread |  |  |
+| `00333a50` | `PanelPresentation.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_geom.c wm_present` | Presentation by configure shape: 1, 12 (equirect 360), 13 (equirect 180) -> flat presentation, which records shape 1; 14 -> flat then shape kept 14; 2 landscape and 3 portrait cylinder; anything else asserts (Betta: returns false). |
 | `00333b34` | `PanelPresentation.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_geom.c wm_present` | Flat presentation: width/height = px * metres/px * crop; crop centre offset, y flipped. |
 | `00335870` | `PanelRenderLayer.cpp` | unread |  |  |
 | `00335dc8` | `PanelRenderLayer.cpp` | unread |  |  |
@@ -118,14 +118,14 @@ words; no Meta code.
 | `00339fcc` | `SystemWidgets.cpp` | unread |  |  |
 | `0033a220` | `SystemWidgets.cpp` | unread |  |  |
 | `0033a388` | `SystemWidgets.cpp` | unread |  |  |
-| `0033a9e0` | `TheaterScreenMode.cpp` | unread |  |  |
-| `0033abac` | `TheaterScreenMode.cpp` | unread |  |  |
+| `0033a9e0` | `TheaterScreenMode.cpp` | read |  | Old theaterScreen command: reads "theaterscreen action" and "media type" words, needs a layer name when the media type is 1, checks the layer exists, logs and applies. Word table values not resolved (built at start-up; binary not in this container). |
+| `0033abac` | `TheaterScreenMode.cpp` | read |  | theaterScreen JSON form: keys action, mediaType (both required), layerName (required when mediaType is 1, must name an existing layer), hideOcclusion (optional bool). Same apply call as the old form. |
 | `0030ddfc` | `TransitioningFactor.cpp` | read | `xr-home/src/main/cpp/wm/wm_geom.c wm_fade_step` | TransitioningFactor (map variant): same step rule per key. |
 | `00325ab2` | `TransitioningFactor.cpp` | read | `xr-home/src/main/cpp/wm/wm_geom.c wm_fade_step` | TransitioningFactor: same step rule. |
 | `0033b244` | `TransitioningFactor.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_geom.c wm_fade_step` | TransitioningFactor step: linear by dt/duration, dt clamped 10..33.3 ms, value clamped 0..1, duration <= 0 snaps. |
 | `0033b60c` | `WidgetHost.cpp` | unread |  |  |
 | `0033b740` | `WidgetHost.cpp` | unread |  |  |
-| `0033c728` | `WidgetPositioningParams.cpp` | unread |  |  |
+| `0033c728` | `WidgetPositioningParams.cpp` | read |  | Widget position names: 0 top, 1 bottom, 2 left, 3 right. |
 
 ## VrShell/Src/AppShared (0/1)
 

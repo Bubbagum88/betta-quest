@@ -381,7 +381,44 @@ static void devices(void) {
     NEAR(f.handAlpha, 1, 0); NEAR(f.passthroughAlpha, 0, 0);
 }
 
+static void proximity(void) {
+    WmDensity d = wm_density(NULL, NULL, false, 0, 0);
+    WmPresentation p;
+    float dist;
+    WmVec3 n;
+    /* flat panel 2 m ahead, facing the user (pose at z -2, no rotation) */
+    WmPose at = {{0, 0, 0, 1}, {0, 0, -2}};
+    CHECK(wm_present(&d, WM_SHAPE_FLAT, 1000, 500, 2.f, 1.f, FULL, at, &p));
+    CHECK(wm_panel_distance(&p, (WmVec3){0.1f, 0, -1.95f}, &dist, &n));
+    NEAR(dist, 0.05f, 1e-5f); NEAR(n.z, 1, 1e-6f);                    /* 5 cm in front */
+    CHECK(wm_panel_distance(&p, (WmVec3){0, 0, -2.03f}, &dist, &n));
+    NEAR(dist, -0.03f, 1e-5f); NEAR(n.z, 1, 1e-6f);                   /* 3 cm behind */
+    /* same panel turned 90 degrees left (yaw +90): its front faces +X */
+    float s = sqrtf(0.5f);
+    WmPose turned = {{0, s, 0, s}, {0, 0, -2}};
+    CHECK(wm_present(&d, WM_SHAPE_FLAT, 1000, 500, 2.f, 1.f, FULL, turned, &p));
+    CHECK(wm_panel_distance(&p, (WmVec3){0.1f, 0, -2}, &dist, &n));
+    NEAR(dist, 0.1f, 1e-5f); NEAR(n.x, 1, 1e-5f);
+    /* cylinder r 1.5 around the user: 1.4 m out = 0.1 inside, normal to the axis */
+    CHECK(wm_present(&d, WM_SHAPE_CYL_LANDSCAPE, 1024, 512, 1.5f, 1.f, FULL, ID, &p));
+    CHECK(wm_panel_distance(&p, (WmVec3){0, 0.2f, -1.4f}, &dist, &n));
+    NEAR(dist, 0.1f, 1e-5f); NEAR(n.z, 1, 1e-5f); NEAR(n.y, 0, 0);
+    CHECK(wm_panel_distance(&p, (WmVec3){1.6f, 0, 0}, &dist, &n));
+    NEAR(dist, -0.1f, 1e-5f); NEAR(n.x, -1, 1e-5f);                   /* outside */
+    CHECK(wm_panel_distance(&p, (WmVec3){0, 0, 0}, &dist, &n));
+    NEAR(dist, 1.5f, 1e-5f); NEAR(n.x, 1, 0);                         /* on the axis */
+    /* equirect 360/180 panels present as flat (same size as a flat one) */
+    WmPresentation f;
+    CHECK(wm_present(&d, WM_SHAPE_FLAT, 1000, 500, 2.f, 1.f, FULL, at, &f));
+    CHECK(wm_present(&d, WM_SHAPE_EQUIRECT_360, 1000, 500, 2.f, 1.f, FULL, at, &p));
+    CHECK(p.shape == WM_SHAPE_FLAT); NEAR(p.widthM, f.widthM, 0); NEAR(p.heightM, f.heightM, 0);
+    CHECK(wm_present(&d, WM_SHAPE_EQUIRECT_180, 1000, 500, 2.f, 1.f, FULL, at, &p));
+    CHECK(p.shape == WM_SHAPE_FLAT);
+    CHECK(!wm_present(&d, (WmShape)5, 1000, 500, 2.f, 1.f, FULL, at, &p)); /* unknown */
+}
+
 int main(void) {
+    proximity();
     devices();
     desktop();
     control_bar();

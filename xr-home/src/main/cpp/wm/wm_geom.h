@@ -56,6 +56,11 @@ typedef enum {
     WM_SHAPE_FLAT = 1,
     WM_SHAPE_CYL_LANDSCAPE = 2,
     WM_SHAPE_CYL_PORTRAIT = 3,
+    /* Equirect panels (spec 46 configure shapes): drawn as equirect
+     * layers, but sized, hit-tested and poked as flat panels, so their
+     * presentation reports WM_SHAPE_FLAT, as VrShell's does. */
+    WM_SHAPE_EQUIRECT_360 = 12,
+    WM_SHAPE_EQUIRECT_180 = 13,
     WM_SHAPE_SCREEN = 14,
 } WmShape;
 
@@ -155,6 +160,17 @@ int wm_control_bar_width(const WmDensity *d, WmShape hostShape, float hostWidth,
  * by the same fractions. Writes the crop (x, w) for the strip. */
 void wm_control_bar_crop(float left, float right, float visLeft, float visRight,
                          float *cropX, float *cropW);
+
+/* ---- Proximity (poke) ------------------------------------------------- */
+
+/* Signed distance (metres) from a point to a panel's surface and the
+ * surface normal there, VrShell's measure for poking. Positive on the
+ * user's side: in front of a flat panel (+Z), inside a cylinder (toward
+ * its axis). The normal always points to the user's side (flat: the front
+ * normal; cylinder: toward the axis, or +X when the point is on the axis).
+ * False for a hidden panel. */
+bool wm_panel_distance(const WmPresentation *pr, WmVec3 point, float *distance,
+                       WmVec3 *normal);
 
 /* ---- Adaptability (desktop vs tablet distance) ------------------------ */
 

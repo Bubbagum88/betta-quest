@@ -119,6 +119,7 @@ bool wm_present(const WmDensity *d, WmShape shape, int wPx, int hPx, float radiu
     float arcPx = portrait ? crop.h * hPx : crop.w * wPx;
     float tallPx = portrait ? crop.w * wPx : crop.h * hPx;
 
+    if (shape == WM_SHAPE_EQUIRECT_360 || shape == WM_SHAPE_EQUIRECT_180) shape = WM_SHAPE_FLAT;
     out->shape = shape;
     out->radius = radius;
     out->widthM = arcPx * m;
@@ -199,6 +200,32 @@ bool wm_hit(const WmPresentation *pr, WmVec3 start, WmVec3 dir, float maxLen,
     if (u) *u = hu;
     if (v) *v = hv;
     if (hit) *hit = to_world(&pr->pose, lp);
+    return true;
+}
+
+bool wm_panel_distance(const WmPresentation *pr, WmVec3 point, float *distance,
+                       WmVec3 *normal) {
+    WmVec3 lp = to_local(&pr->pose, point);
+    WmVec3 n;
+    float d;
+    switch (pr->shape) {
+    case WM_SHAPE_FLAT:
+    case WM_SHAPE_SCREEN:
+        d = lp.z;
+        n = (WmVec3){0.f, 0.f, 1.f};
+        break;
+    case WM_SHAPE_CYL_LANDSCAPE:
+    case WM_SHAPE_CYL_PORTRAIT: {
+        float r = sqrtf(lp.x * lp.x + lp.z * lp.z);
+        d = pr->radius - r;
+        n = r > 0.f ? (WmVec3){-lp.x / r, 0.f, -lp.z / r} : (WmVec3){1.f, 0.f, 0.f};
+        break;
+    }
+    default:
+        return false;
+    }
+    if (distance) *distance = d;
+    if (normal) *normal = wm_qrot(pr->pose.q, n);
     return true;
 }
 
