@@ -68,6 +68,26 @@ open Home. Read `adb logcat -s BettaHome`:
 
 Mark the answers in this file when known.
 
+## Scene loader versus the stock loader (libshell full read)
+
+From quest1-DECOMP `research/meta-os/guardian-rewrite/` slice s7 rows 208-210
+(libshell.so 455911078, firmware v50 `user-49845030443200410`). The aim is
+that `scene.c` accepts every file the stock loader accepts.
+
+| Stock rule (read) | scene.c |
+|---|---|
+| glTF 2.0 only | same |
+| Triangles only (mode 4) | skips other modes |
+| Index types UNSIGNED_BYTE, SHORT, INT | all three read; fixture now covers BYTE |
+| byteStride up to 255 | honoured; fixture now covers stride 16 |
+| A mesh used by two nodes is an error | we draw it twice (stock never produces it) |
+| Exactly one `.gltf` per `.gltf.ovrscene` | we take the first |
+| Skins up to 128 joints, animations (STEP, LINEAR, cubic), morph targets | not drawn: the dome-style scene has no skins yet |
+| Material extensions (KHR_texture_transform, basisu, FB_materials_modmap, oculus_*) | ignored; base colour and texture only |
+
+Open: skins and animation are the next gap if a stock home needs them.
+Tested on a PC only (`sh xr-home/test/run.sh`); not on a headset.
+
 ## Rules from the environment-manager read (2026-12-17)
 
 From a line-by-line read of VrShell's environment manager (v50 `libshell.so`
