@@ -20,6 +20,7 @@ import android.util.Log;
 import io.github.bubbagum88.questshell.core.NotificationPrefs;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -33,8 +34,6 @@ import java.util.Set;
  */
 public final class NotificationHub {
     private static final String TAG = "Betta/Notif";
-    /** How long a toast stays (stock: the notification's named length; not traced). */
-    static final long TOAST_MS = 5000;
 
     private static BettaNotificationListener listener;
     private static final Map<String, StatusBarNotification> raw = new LinkedHashMap<>();
@@ -43,7 +42,9 @@ public final class NotificationHub {
     private static final ToastQueue toasts = new ToastQueue();
     private static final List<Runnable> watchers = new ArrayList<>();
     private static final Handler main = new Handler(Looper.getMainLooper());
-    private static final Runnable toastTimeUp = NotificationHub::nextToast;
+    /** Each shown toast's removal timer and when it was shown (ToastRules.remainingMs). */
+    private static final Map<String, Runnable> toastTimers = new HashMap<>();
+    private static final Map<String, Long> toastShownAt = new HashMap<>();
 
     private NotificationHub() {}
 
@@ -57,7 +58,26 @@ public final class NotificationHub {
 
     public static List<Note> notes() { return new ArrayList<>(notes.values()); }
 
-    public static Note toast() { return toasts.current(); }
+    /** The primary toast, or null. */
+    public static Note toast() { return toasts.primary(); }
+
+    /** The overflow toast (shown under the primary), or null. */
+    public static Note overflowToast() { return toasts.overflow(); }
+
+    /** The pointer is on a toast: hold its timer (stock pauses removal on hover). */
+    public static void hoverEnter(Note note) {
+        Runnable timer = toastTimers.get(note.key);
+        if (timer != null) main.removeCallbacks(timer);
+    }
+
+    /** The pointer left: the timer runs again from when it was shown (stock). */
+    public static void hoverExit(Note note) {
+        Runnable timer = toastTimers.get(note.key);
+        Long shownAt = toastShownAt.get(note.key);
+        if (timer == null || shownAt == null) return;
+        main.removeCallbacks(timer);
+        main.postDelayed(timer, Math.max(0, ToastRules.remainingMs(note, shownAt, System.currentTimeMillis())));
+    }
 
     public static void watch(Runnable watcher) {
         if (!watchers.contains(watcher)) watchers.add(watcher);
@@ -96,7 +116,7 @@ public final class NotificationHub {
         raw.clear();
         notes.clear();
         toasts.clear();
-        main.removeCallbacks(toastTimeUp);
+        stopAllTimers();
         Log.i(TAG, "listener disconnected");
         changed();
     }
@@ -107,15 +127,15 @@ public final class NotificationHub {
         raw.put(sbn.getKey(), sbn);
         notes.put(sbn.getKey(), note);
         // An update to a notification already toasted (progress, a new
-        // message): refresh its toast if it is shown or queued. offer() only
-        // replaces an existing key; it never adds a new toast here.
-        if (toasted.contains(note.key) && toasts.contains(note.key)) toasts.offer(note);
+        // message): refresh its toast where it is shown or waiting. offer()
+        // finds the existing key first; it never adds a new toast here.
+        if (toasted.contains(note.key) && toasts.contains(note.key)) applied(service, toasts.offer(note), sbn);
         NotificationPrefs prefs = new NotificationPrefs(service);
         String blocked = NotificationRules.toastBlocked(note, doNotDisturb(service), prefs.toasts(),
                 prefs.muted(note.packageName), toasted.contains(note.key));
         if (blocked == null) {
             toasted.add(note.key);
-            if (toasts.offer(note)) startToast(service, sbn);
+            applied(service, toasts.offer(note), sbn);
         } else if (NotificationRules.wantsToast(note)) {
             Log.i(TAG, "no toast for " + note.packageName + ": " + blocked);
         }
@@ -126,7 +146,8 @@ public final class NotificationHub {
         raw.remove(key);
         notes.remove(key);
         toasted.remove(key);
-        if (toasts.remove(key)) nextToast();
+        stopTimer(key);
+        if (toasts.remove(key)) drainToasts();
         changed();
     }
 
@@ -180,17 +201,47 @@ public final class NotificationHub {
         }
     }
 
-    private static void nextToast() {
-        main.removeCallbacks(toastTimeUp);
-        Note next = toasts.advance();
-        if (next != null && listener != null) startToast(listener, raw.get(next.key));
+    /** A toast's time is up: free its slot and let the next one in. */
+    private static void toastTimeUp(String key) {
+        stopTimer(key);
+        if (toasts.remove(key)) drainToasts();
         changed();
     }
 
-    private static void startToast(Context context, StatusBarNotification sbn) {
-        main.removeCallbacks(toastTimeUp);
-        main.postDelayed(toastTimeUp, TOAST_MS);
-        if (sbn != null && new NotificationPrefs(context).sound()) playSound(context, sbn.getNotification());
+    private static void drainToasts() {
+        ToastQueue.Result next = toasts.drain();
+        if (next != null && listener != null) applied(listener, next, raw.get(next.shown.key));
+    }
+
+    /** Starts timers and sound for what the queue just did. */
+    private static void applied(Context context, ToastQueue.Result result, StatusBarNotification sbn) {
+        if (result.queued()) return;
+        if (result.closed != null) stopTimer(result.closed.key);
+        startTimer(result.shown);
+        if (!result.updated && sbn != null && new NotificationPrefs(context).sound()) {
+            playSound(context, sbn.getNotification());
+        }
+    }
+
+    private static void startTimer(Note note) {
+        stopTimer(note.key);
+        final String key = note.key;
+        Runnable timer = () -> toastTimeUp(key);
+        toastTimers.put(key, timer);
+        toastShownAt.put(key, System.currentTimeMillis());
+        main.postDelayed(timer, ToastRules.durationMs(note));
+    }
+
+    private static void stopTimer(String key) {
+        Runnable timer = toastTimers.remove(key);
+        if (timer != null) main.removeCallbacks(timer);
+        toastShownAt.remove(key);
+    }
+
+    private static void stopAllTimers() {
+        for (Runnable timer : toastTimers.values()) main.removeCallbacks(timer);
+        toastTimers.clear();
+        toastShownAt.clear();
     }
 
     /** The notification's own sound, else the default notification sound. */
@@ -237,7 +288,8 @@ public final class NotificationHub {
         return new Note(sbn.getKey(), sbn.getPackageName(), label(context, sbn.getPackageName()),
                 title == null ? null : title.toString(), text == null ? null : text.toString(),
                 n.category, n.getChannelId(), importance, sbn.getPostTime(), sbn.isClearable(),
-                sbn.getGroupKey(), n.getGroup() != null, (n.flags & Notification.FLAG_GROUP_SUMMARY) != 0, progress);
+                sbn.getGroupKey(), n.getGroup() != null, (n.flags & Notification.FLAG_GROUP_SUMMARY) != 0, progress,
+                extras == null ? null : extras.getString(ToastRules.EXTRA_DURATION));
     }
 
     private static String label(Context context, String pkg) {

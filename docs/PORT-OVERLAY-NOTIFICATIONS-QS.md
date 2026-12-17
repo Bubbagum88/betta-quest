@@ -79,14 +79,40 @@ Source: SystemUX `panelapp/notifications` jadx Java plus the
 2. A note with a progress bar stays on its own row with a bar.
 3. The "more" button shows Remove last; Remove takes the row away.
 
-## Toasts — next
+## Toasts
+
+Source: SystemUX `panelapp/anytimeui/toast/ToastController` (1,297 lines),
+`vrnotifications` toast lanes and named lengths, and the attribute checks
+those use. Rewritten in `feature-notifications`: `ToastRules` (lanes,
+lengths; 3 tests), `ToastQueue` (two slots, three lines; 8 tests),
+`NotificationHub` (one timer per shown toast, hover hold) and `ToastFeature`
+(cards).
+
+| Stock class | Status | Betta |
+| --- | --- | --- |
+| `ToastController` slots and lines | read, rewritten | Primary + overflow slot; safety, critical and normal lines; a toast already shown is updated in place; a line keeps its order behind better lines; normal shows only with both slots empty; safety/critical close a normal primary or a worse overflow, else wait; calls and progress always show (rules in `ToastQueue`'s class comment); one waiting toast drains each time a slot empties; a closed toast is dropped |
+| `ToastController` hover | read, rewritten | Hover removes the removal timer; leaving restarts it with the length minus the time since it was shown (stock does not give hover time back) |
+| `ToastDisplayPriority` | read, rewritten | Same lanes and numbers. Stock sorts by Meta packages and ids; Betta sorts by Android category: `call` = calling, `err`/`alarm` = safety (Betta's own system alerts post as `err`), `sys` or max importance = critical, a running progress bar = progress |
+| `NotificationsDisplayDuration`, display-length lookup | read, rewritten | DEFAULT 5 s, SHORT 3, LONG 7, EXTENDED 15, CALLING 30 from the `aui_notif_duration` extra; INDEFINITE only under stock's test automation, so Betta uses DEFAULT; a call with no name gets 30 s. Stock bug fixed: with no extras it returned 5 (ms) instead of 5000 |
+| `ToastLayerView` / toast item look | rewritten from spec 59 | 420-wide layer, cards 368 wide, corner 16, 1C2B33, 40 icon with 12 margin, 20-tall title line, 2-line second line, up to two 40-tall pill buttons on the right, hover/pressed overlays |
+| `NotificationSoundManager` | Betta's own, kept | Sound on a new toast only (not on in-place updates); custom loop counts dropped |
+| Policies (Messenger locked, already toasted) | partly | "Already toasted" was already in `NotificationRules`; Messenger lock dropped (Meta account) |
+| Assistant toasts, telemetry events, queue-malfunction logging | dropped | Meta-only |
+
+### Headset check (toasts)
+
+1. Post three normal notifications quickly: one card at a time, each for 5 s.
+2. Post one with category `err` while a normal toast is up: it replaces the
+   normal one at once.
+3. Hover a toast past 5 s, then move off: it closes at once (stock).
+4. `--es aui_notif_duration LONG` on a test notification keeps it for 7 s.
+
+## Still to read (notifications)
 
 | Package | Files | Status |
 | --- | --- | --- |
-| `panelapp/anytimeui/toast` (ToastController, sound, policies, ToastLayerView) | 9 (2,385) | reading |
 | `panelapp/anytimeui/tablet/notifications` (badge) | 2 (156) | later |
 | `notifications` (view, toast config, seen state, data set) | 24 (2,518) | later |
-| `vrnotifications` (builder, actions, display decision, duration) | 31 (3,610) | durations read (5/3/7/15/30 s) |
 | `vrshell/notifications/INotificationProviderV2` | 1 (220) | later |
 
 ## Pause / destination panel — later
