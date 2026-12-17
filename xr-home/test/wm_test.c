@@ -466,7 +466,40 @@ static void uv_world(void) {
     NEAR(u, 0.3f, 1e-4f); NEAR(v, 0.7f, 1e-4f);
 }
 
+static void drag_item(void) {
+    WmVec3 up = {0, 1, 0};
+    /* looking straight ahead at a wall 2 m away: item 0.1 m in front, no turn */
+    WmPose p = wm_drag_item_pose((WmVec3){0, 1, -2}, (WmVec3){0, 0, -1}, up, 0.1f);
+    NEAR(p.p.z, -1.9f, 1e-6f); NEAR(p.p.y, 1, 0);
+    NEAR(p.q.w, 1, 1e-6f); NEAR(p.q.y, 0, 1e-6f);
+    /* pointing right (+X): item turned -90 degrees about Y so +Z faces back (-X) */
+    p = wm_drag_item_pose((WmVec3){2, 1, 0}, (WmVec3){1, 0, 0}, up, 0.1f);
+    NEAR(p.p.x, 1.9f, 1e-6f);
+    NEAR(p.q.y, -sqrtf(0.5f), 1e-5f); NEAR(p.q.w, sqrtf(0.5f), 1e-5f);
+    WmVec3 z = wm_qrot(p.q, (WmVec3){0, 0, 1});
+    NEAR(z.x, -1, 1e-5f);
+    /* straight down along up: rotation left alone */
+    p = wm_drag_item_pose((WmVec3){0, 0, 0}, (WmVec3){0, -1, 0}, up, 0.25f);
+    NEAR(p.q.w, 1, 0); NEAR(p.p.y, 0.25f, 1e-6f);
+}
+
+static void far_field(void) {
+    WmVec3 pos, n;
+    /* straight ahead from eye height to a 10 m far field */
+    CHECK(wm_drag_far_field((WmVec3){0, 1.5f, 0}, (WmVec3){0, 0, -1}, 10, &pos, &n));
+    NEAR(pos.z, -10, 1e-5f); NEAR(pos.y, 1.5f, 0); NEAR(n.z, -1, 1e-6f);
+    /* pointing down 45 degrees: the cylinder point would be under the floor
+     * (1.5 - 10 = -8.5), so it slides back along the ray to 0.1 m high */
+    float s = sqrtf(0.5f);
+    CHECK(wm_drag_far_field((WmVec3){0, 1.5f, 0}, (WmVec3){0, -s, -s}, 10, &pos, &n));
+    NEAR(pos.y, 0.1f, 1e-6f); NEAR(pos.z, -1.4f, 1e-4f); NEAR(n.z, -1, 1e-6f);
+    CHECK(!wm_drag_far_field((WmVec3){0, 1, 0}, (WmVec3){0, 1, 0}, 10, &pos, &n)); /* straight up */
+    CHECK(!wm_drag_far_field((WmVec3){20, 1, 0}, (WmVec3){-1, 0, 0}, 10, &pos, &n)); /* outside */
+}
+
 int main(void) {
+    far_field();
+    drag_item();
     uv_world();
     button_map();
     proximity();

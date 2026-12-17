@@ -11,7 +11,7 @@ panel geometry, input, drag and drop, control bar and bar host (quest1-DECOMP
 file named); **dropped** (Betta does not need it, reason given). Notes are our own
 words; no Meta code.
 
-**383 functions: 255 unread, 74 read, 49 rewritten, 5 dropped.**
+**383 functions: 249 unread, 78 read, 51 rewritten, 5 dropped.**
 
 ## Common/Layer/cpp (4/4)
 
@@ -238,7 +238,7 @@ words; no Meta code.
 | `00313174` | `VrShellMonitor.cpp` | unread |  |  |
 | `00313500` | `VrShellMonitor.cpp` | unread |  |  |
 
-## VrShell/Src/DragDrop (9/17)
+## VrShell/Src/DragDrop (15/17)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
@@ -248,12 +248,12 @@ words; no Meta code.
 | `0020d20c` | `DragDropController.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_input.c wm_drop_update` | Drop target tracking: first hit carrying a drop target wins; on change the old target gets exit, then the new one enter. |
 | `0020db38` | `DragDropController.cpp` | read |  | Drag controller on background: clears drag state. |
 | `0020db78` | `DragDropController.cpp` | read |  | On headset mount the drag state must be empty (invariant). |
-| `0020e424` | `ExternalDragController.cpp` | unread |  |  |
-| `0020e5d8` | `ExternalDragController.cpp` | unread |  |  |
-| `0020ecc4` | `ExternalDragController.cpp` | unread |  |  |
-| `0020f044` | `ExternalDragController.cpp` | unread |  |  |
-| `0020f148` | `ExternalDragController.cpp` | unread |  |  |
-| `0020f714` | `ExternalDragController.cpp` | unread |  |  |
+| `0020e424` | `ExternalDragController.cpp` | read |  | External drag state change: plays the grab/drop sounds (drag_drop_audio_grab / drag_drop_audio_drop); asserts a draggable is set unless the state is none. |
+| `0020e5d8` | `ExternalDragController.cpp` | read |  | External drag frame: no animating state here; needs source telemetry (dropped in Betta) and a drag parent after positioning; updates the drop target. |
+| `0020ecc4` | `ExternalDragController.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_input.c wm_drag_item_pose` | External drag item placement: position = hit - normal * pull-back distance; orientation built from forward = -normal and the frame's up (x = n cross up, y = x cross n); identity when |n.up| > 0.9999. First frame snaps; later frames ease toward the target with the frame time (easing helper not read; not ported). |
+| `0020f044` | `ExternalDragController.cpp` | read |  | External drop target change: exit is handled before enter (same rule as wm_drop_update). |
+| `0020f148` | `ExternalDragController.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_input.c wm_drag_far_field` | External drag with no hit: the ray (in drag space) meets the far-field cylinder (radius from the environment, must be > 0); normal = radial direction outward; if the point is under 0.1 m it moves along the ray up to y = 0.1. A hit on an input route instead uses that target's transform. |
+| `0020f714` | `ExternalDragController.cpp` | read |  | Starting an external drag while one is running asserts (one external drag at a time). |
 | `0020fce0` | `ISDKDragDropController.cpp` | unread |  |  |
 | `00210364` | `ISDKDragDropController.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_input.c wm_drag_update` | Interaction-SDK drag controller's update: same rule as 0020c208. |
 | `00210bf4` | `ISDKDragDropController.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_input.c coords` | Interaction-SDK copy of the per-shape offset coordinates. |

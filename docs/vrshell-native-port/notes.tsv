@@ -127,3 +127,9 @@ address	status	betta	note
 003362d0	read	-	Gaze-to-layer distance: transforms two points (segment) into layer space and measures against the presentation; asserts the radius is set.
 00335f94	read	-	Surface reset: logs size, shape and stereo, recreates the swapchain for the new size.
 003396d4	read	-	layerOrigin JSON: virtualObject with an anchorName naming a known anchor; unknown names logged.
+0020ecc4	rewritten	xr-home/src/main/cpp/wm/wm_input.c wm_drag_item_pose	External drag item placement: position = hit - normal * pull-back distance; orientation built from forward = -normal and the frame's up (x = n cross up, y = x cross n); identity when |n.up| > 0.9999. First frame snaps; later frames ease toward the target with the frame time (easing helper not read; not ported).
+0020f148	rewritten	xr-home/src/main/cpp/wm/wm_input.c wm_drag_far_field	External drag with no hit: the ray (in drag space) meets the far-field cylinder (radius from the environment, must be > 0); normal = radial direction outward; if the point is under 0.1 m it moves along the ray up to y = 0.1. A hit on an input route instead uses that target's transform.
+0020e424	read	-	External drag state change: plays the grab/drop sounds (drag_drop_audio_grab / drag_drop_audio_drop); asserts a draggable is set unless the state is none.
+0020e5d8	read	-	External drag frame: no animating state here; needs source telemetry (dropped in Betta) and a drag parent after positioning; updates the drop target.
+0020f044	read	-	External drop target change: exit is handled before enter (same rule as wm_drop_update).
+0020f714	read	-	Starting an external drag while one is running asserts (one external drag at a time).
