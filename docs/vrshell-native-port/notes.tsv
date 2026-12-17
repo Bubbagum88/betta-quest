@@ -184,3 +184,10 @@ address	status	betta	note
 001f2ef0	read	-	Quick actions hover exit: clears the highlight.
 001f3068	read	-	Quick actions fast tap: home only (select1 sound).
 001f3474	read	-	Quick actions tooltip: attached under a given node (asserts one is given).
+001dd620	rewritten	xr-home/src/main/cpp/wm/wm_devices.c wm_haptic_envelope	Haptic clip playback per hand: bytes /255 -> amplitudes, 2 ms per sample (duration = n * 2,000,000 ns), sent as an amplitude-envelope vibration (OpenXR type 1000173001); a controller of the second kind may use its own alternative clip; an empty clip asserts; failures are logged.
+001da16c	read	-	Hand frame: locates hand joints per hand (needs a pose provider); a hand pointer pose is moved 2.5 cm along its own +Z; some points are taken as midpoints of two joints (0.5/0.5). Binding paths are data, not visible in the decompile.
+001eab3c	read	-	Boolean action state read (asserts success).
+001eabd0	read	-	Float action state read (asserts success).
+001eac60	read	-	2D vector action state read (asserts success).
+001ead00	read	-	Space location read (asserts success); returns identity on failure paths.
+001eaf74	read	-	Interaction profile names it knows: oculus/touch_controller and facebook/touch_controller_pro.

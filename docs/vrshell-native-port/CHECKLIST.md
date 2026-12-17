@@ -11,7 +11,7 @@ panel geometry, input, drag and drop, control bar and bar host (quest1-DECOMP
 file named); **dropped** (Betta does not need it, reason given). Notes are our own
 words; no Meta code.
 
-**383 functions: 198 unread, 126 read, 53 rewritten, 6 dropped.**
+**383 functions: 191 unread, 132 read, 54 rewritten, 6 dropped.**
 
 ## Common/Layer/cpp (4/4)
 
@@ -354,7 +354,7 @@ words; no Meta code.
 | `003775a8` | `UIViewBase.cpp` | unread |  |  |
 | `003775f8` | `UIViewBase.cpp` | unread |  |  |
 
-## VrShell/Src/Input (22/54)
+## VrShell/Src/Input (29/54)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
@@ -376,20 +376,20 @@ words; no Meta code.
 | `001d7400` | `InputOpenXr.cpp` | unread |  |  |
 | `001d9770` | `InputOpenXr.cpp` | unread |  |  |
 | `001da048` | `InputOpenXr.cpp` | unread |  |  |
-| `001da16c` | `InputOpenXr.cpp` | unread |  |  |
+| `001da16c` | `InputOpenXr.cpp` | read |  | Hand frame: locates hand joints per hand (needs a pose provider); a hand pointer pose is moved 2.5 cm along its own +Z; some points are taken as midpoints of two joints (0.5/0.5). Binding paths are data, not visible in the decompile. |
 | `001dbf30` | `InputOpenXr.cpp` | unread |  |  |
 | `001dcc28` | `InputOpenXr.cpp` | unread |  |  |
 | `001dcec0` | `InputOpenXr.cpp` | unread |  |  |
 | `001dd0ac` | `InputOpenXr.cpp` | unread |  |  |
-| `001dd620` | `InputOpenXr.cpp` | unread |  |  |
+| `001dd620` | `InputOpenXr.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_devices.c wm_haptic_envelope` | Haptic clip playback per hand: bytes /255 -> amplitudes, 2 ms per sample (duration = n * 2,000,000 ns), sent as an amplitude-envelope vibration (OpenXR type 1000173001); a controller of the second kind may use its own alternative clip; an empty clip asserts; failures are logged. |
 | `001dda10` | `InputOpenXr.cpp` | unread |  |  |
 | `001ddd54` | `InputOpenXr.cpp` | unread |  |  |
 | `001f7610` | `ObjectTraceComparator.cpp` | unread |  |  |
-| `001eab3c` | `OpenXrActionStateHelpers.cpp` | unread |  |  |
-| `001eabd0` | `OpenXrActionStateHelpers.cpp` | unread |  |  |
-| `001eac60` | `OpenXrActionStateHelpers.cpp` | unread |  |  |
-| `001ead00` | `OpenXrActionStateHelpers.cpp` | unread |  |  |
-| `001eaf74` | `OpenXrPathHelpers.cpp` | unread |  |  |
+| `001eab3c` | `OpenXrActionStateHelpers.cpp` | read |  | Boolean action state read (asserts success). |
+| `001eabd0` | `OpenXrActionStateHelpers.cpp` | read |  | Float action state read (asserts success). |
+| `001eac60` | `OpenXrActionStateHelpers.cpp` | read |  | 2D vector action state read (asserts success). |
+| `001ead00` | `OpenXrActionStateHelpers.cpp` | read |  | Space location read (asserts success); returns identity on failure paths. |
+| `001eaf74` | `OpenXrPathHelpers.cpp` | read |  | Interaction profile names it knows: oculus/touch_controller and facebook/touch_controller_pro. |
 | `001eb0f0` | `PassthroughHandPresence.cpp` | unread |  |  |
 | `001eb460` | `PassthroughHandPresence.cpp` | unread |  |  |
 | `001eb808` | `PassthroughHandPresence.cpp` | read |  | Passthrough hand overlay for the tracked keyboard: paused after 5 s with no keyboard in view, resumed when one returns. Tracked keyboards are not supported on Quest 1; not ported. |

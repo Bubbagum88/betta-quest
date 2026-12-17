@@ -517,7 +517,16 @@ static void activate(void) {
     CHECK(wm_activate_choice(3, false, true, &lim) == WM_ACTIVATE_RESTORE && lim);
 }
 
+static void haptics(void) {
+    unsigned char clip[3] = {0, 51, 255};
+    float a[3];
+    CHECK(wm_haptic_envelope(clip, 3, a) == 6000000LL);   /* 3 samples x 2 ms */
+    NEAR(a[0], 0, 0); NEAR(a[1], 0.2f, 1e-6f); NEAR(a[2], 1, 0);
+    CHECK(wm_haptic_envelope(clip, 0, a) == 0);
+}
+
 int main(void) {
+    haptics();
     activate();
     empty_monitor();
     far_field();

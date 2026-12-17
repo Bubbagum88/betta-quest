@@ -81,6 +81,15 @@ typedef enum {
 WmMapError wm_button_map_check(const WmButtonOverride *ov, int nOv,
                                const WmButtonCombo *co, int nCo);
 
+/* ---- haptics ---- */
+
+/* VrShell plays haptic clips as amplitude envelopes (OpenXR
+ * XR_FB_haptic_amplitude_envelope): one byte per sample, 0..255 ->
+ * 0..1, each sample 2 ms long. Writes n amplitudes and returns the
+ * clip's duration in nanoseconds (0 for an empty clip, which VrShell
+ * treats as a caller error). */
+long long wm_haptic_envelope(const unsigned char *samples, int n, float *amplitudes);
+
 /* ---- hands near a tracked keyboard ---- */
 
 /* Distance (metres) from a hand point to a keyboard's box, VrShell's

@@ -126,3 +126,9 @@ WmMapError wm_button_map_check(const WmButtonOverride *ov, int nOv,
     }
     return WM_MAP_OK;
 }
+
+long long wm_haptic_envelope(const unsigned char *samples, int n, float *amplitudes) {
+    if (n <= 0) return 0;
+    for (int i = 0; i < n; i++) amplitudes[i] = (float)samples[i] / 255.0f;
+    return (long long)n * 2000000LL;
+}
