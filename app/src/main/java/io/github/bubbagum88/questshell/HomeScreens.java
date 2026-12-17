@@ -279,8 +279,8 @@ final class HomeScreens {
             switch (destination) {
                 case SETTINGS: feature = new SettingsFeature(); title = "Settings"; w = 1100; h = 700; break;
                 case QUICK_SETTINGS: feature = new QuickSettingsFeature(); title = "Quick settings"; w = 800; h = 500; break;   // stock 800 x 500 (spec 59)
-                case NOTIFICATIONS: feature = new NotificationsFeature(true); title = "Notifications"; w = 640; h = 640; break;
-                case PROFILE: feature = new ProfileFeature(); title = "Profile"; w = 640; h = 560; break;
+                case NOTIFICATIONS: feature = new NotificationsFeature(true); title = "Notifications"; w = 800; h = 500; break;   // stock 800 x 500 (spec 59)
+                case PROFILE: feature = new ProfileFeature(); title = "Profile"; w = 800; h = 500; break;   // stock 800 x 500 (spec 59)
                 // Four 176 dp thumbnails with 16 dp gaps plus 24 dp padding (stock sharing panel).
                 case SHARING: feature = new SharingFeature(); title = "Sharing"; w = 800; h = 560; break;
                 default:

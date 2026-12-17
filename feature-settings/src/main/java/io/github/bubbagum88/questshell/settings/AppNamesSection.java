@@ -57,6 +57,7 @@ final class AppNamesSection implements SettingsSection {
         name.setText(own == null ? "" : own);
         row.addView(name, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         Button save = new Button(context);
+        Ui.styleButton(save, false);
         save.setText("Rename");
         save.setAllCaps(false);
         save.setOnClickListener(v -> {

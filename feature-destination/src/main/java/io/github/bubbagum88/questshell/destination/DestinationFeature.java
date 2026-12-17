@@ -2,15 +2,12 @@ package io.github.bubbagum88.questshell.destination;
 
 import android.content.Context;
 import android.content.pm.PackageManager;
-import android.graphics.Typeface;
 import android.net.Uri;
 import android.util.Log;
-import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import io.github.bubbagum88.questshell.core.AppEntry;
@@ -19,7 +16,6 @@ import io.github.bubbagum88.questshell.core.Route;
 import io.github.bubbagum88.questshell.core.ShellFeature;
 import io.github.bubbagum88.questshell.core.ShellHost;
 import io.github.bubbagum88.questshell.core.Usage;
-import io.github.bubbagum88.questshell.core.VrButtons;
 
 import java.util.List;
 
@@ -30,6 +26,7 @@ final public class DestinationFeature implements ShellFeature {
     private TextView heading;
     private Button primary;
     private Button secondary;
+    private View back, contextual;
     private String prelaunchApp;
     /** The app the pause view is about (null when unknown). */
     private String pausedApp;
@@ -49,25 +46,36 @@ final public class DestinationFeature implements ShellFeature {
         heading = root.findViewById(R.id.dest_heading);
 
         primary = root.findViewById(R.id.dest_primary);
-        VrButtons.apply(primary, VrButtons.Style.PRIMARY);
-        primary.setOnClickListener(v -> {
-            if (prelaunchApp != null) host.sendCommand("systemux resumeDeferredLaunch");
-            // v50 VrShell refuses `systemux pauseStateResult` and closes the
-            // panel that sent it (spec 46 sec 5.4). Closing this panel hands
-            // focus back to the paused app.
-            else host.sendCommand("quitAndHide");
-        });
+        PauseButtons.pill(primary, true);
+        // Pause only (prelaunch hides it). v50 VrShell refuses `systemux
+        // pauseStateResult` and closes the panel that sent it (spec 46 sec
+        // 5.4). Closing this panel hands focus back to the paused app.
+        primary.setOnClickListener(v -> host.sendCommand("quitAndHide"));
 
         secondary = root.findViewById(R.id.dest_secondary);
-        VrButtons.apply(secondary, VrButtons.Style.DANGER);
+        PauseButtons.pill(secondary, false);
         secondary.setOnClickListener(v -> {
-            if (prelaunchApp != null) host.sendCommand("quitAndHide");
-            else quitPausedApp();
+            if (prelaunchApp != null) {
+                // Stock prelaunch "Open": let the deferred launch go, then close.
+                host.sendCommand("systemux resumeDeferredLaunch");
+                host.sendCommand("quitAndHide");
+            } else {
+                quitPausedApp();
+            }
         });
 
-        Button sharing = root.findViewById(R.id.dest_sharing);
-        VrButtons.apply(sharing, VrButtons.Style.SECONDARY);
-        sharing.setOnClickListener(v -> host.open("systemux://sharing"));
+        // Stock prelaunch back button: to the Library.
+        back = root.findViewById(R.id.dest_back);
+        back.setBackground(PauseButtons.roundButton(context));
+        back.setOnClickListener(v -> host.open("systemux://library"));
+
+        // Stock's pause row has screenshot, record and cast buttons (plus
+        // Meta's report and invite). Betta's captures live in its sharing
+        // panel, so the row holds stock's rectangular Sharing button that
+        // opens it.
+        ViewGroup row = root.findViewById(R.id.dest_contextual);
+        contextual = row;
+        row.addView(PauseButtons.rectangle(context, "Sharing", v -> host.open("systemux://sharing")));
 
         refreshLabel();
         return root;
@@ -80,7 +88,8 @@ final public class DestinationFeature implements ShellFeature {
             refreshLabel();
             return;
         }
-        prelaunchApp = Uri.parse(route.raw()).getQueryParameter("app");
+        String app = Uri.parse(route.raw()).getQueryParameter("app");
+        prelaunchApp = app == null || app.isEmpty() ? null : app;
         refreshLabel();
     }
 
@@ -89,16 +98,20 @@ final public class DestinationFeature implements ShellFeature {
 
     private void refreshLabel() {
         if (heading == null || context == null) return;
-        if (prelaunchApp != null && !prelaunchApp.isEmpty()) {
+        boolean prelaunch = prelaunchApp != null;
+        back.setVisibility(prelaunch ? View.VISIBLE : View.GONE);
+        contextual.setVisibility(prelaunch ? View.GONE : View.VISIBLE);
+        primary.setVisibility(prelaunch ? View.GONE : View.VISIBLE);
+        if (prelaunch) {
+            // Stock prelaunch for an app that is ready: only "Open", in the
+            // secondary slot (install, purchase and join states are store/account).
             heading.setText(labelFor(prelaunchApp));
-            primary.setText("Open");
-            secondary.setText("Cancel");
-            VrButtons.apply(secondary, VrButtons.Style.SECONDARY);
+            secondary.setText("Open");
             return;
         }
+        // Stock: Resume is the primary (accent) button, Quit the secondary one.
         primary.setText("Resume");
         secondary.setText("Quit");
-        VrButtons.apply(secondary, VrButtons.Style.DANGER);
 
         String pkg = null;
         List<String> recent = Usage.foregroundSince(context, System.currentTimeMillis() - 3600_000L);
@@ -111,7 +124,7 @@ final public class DestinationFeature implements ShellFeature {
             }
         }
         pausedApp = pkg;
-        heading.setText(pkg != null ? labelFor(pkg) : "App paused");
+        heading.setText(pkg != null ? labelFor(pkg) : "Unknown app");
     }
 
     /**

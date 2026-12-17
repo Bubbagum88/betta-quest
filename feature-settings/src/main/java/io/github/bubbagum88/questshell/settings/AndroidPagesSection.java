@@ -44,6 +44,7 @@ final class AndroidPagesSection implements SettingsSection {
         box.addView(Ui.text(context, "Android's own pages, not Meta's."));
         for (String[] page : PAGES) {
             Button button = new Button(context);
+            Ui.styleButton(button, false);
             button.setText(page[0]);
             button.setAllCaps(false);
             button.setOnClickListener(v -> open(context, host, page[0], page[1]));

@@ -57,6 +57,7 @@ final class AppsSection implements SettingsSection {
                 if (apps.isEmpty()) box.addView(Ui.text(context, "No apps found."));
                 for (AppEntry entry : apps) {
                     Button b = new Button(context);
+                    Ui.styleButton(b, false);
                     b.setAllCaps(false);
                     b.setText(entry.label + (entry.system ? "  (system)" : ""));
                     b.setOnClickListener(v -> showApp(context, host, box, entry));
@@ -158,6 +159,7 @@ final class AppsSection implements SettingsSection {
 
     private static Button button(Context context, String label, View.OnClickListener click) {
         Button b = new Button(context);
+        Ui.styleButton(b, false);
         b.setAllCaps(false);
         b.setText(label);
         b.setOnClickListener(click);

@@ -19,4 +19,11 @@ public class AppLockTest {
         assertEquals(Arrays.asList("a", "c"), AppLock.with(Arrays.asList("a", "b", "c"), "b", false));
         assertEquals(Arrays.asList("a"), AppLock.with(Arrays.asList("a"), "zzz", false));
     }
+
+    @Test public void bulkEditLocksEachOnceAndUnlocksOnlyThose() {
+        assertEquals(Arrays.asList("a", "b", "c"),
+                AppLock.withAll(Arrays.asList("a"), Arrays.asList("b", "a", "c"), true));
+        assertEquals(Arrays.asList("b"),
+                AppLock.withAll(Arrays.asList("a", "b", "c"), Arrays.asList("a", "c", "x"), false));
+    }
 }

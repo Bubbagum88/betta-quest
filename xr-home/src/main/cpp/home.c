@@ -142,6 +142,9 @@ typedef struct {
     EGLContext context;
     EGLSurface pbuffer;
     GLuint lineProgram, panelProgram, vbo;
+    // Uniform locations, looked up once: glGetUniformLocation is a string search in the
+    // driver and was called about ten times per frame.
+    GLint lineMvpLoc, panelTexLoc, panelStLoc, panelSizeLoc, panelRadiiLoc, panelZoneLoc, panelCursorLoc;
     Env *env;                // the room behind the panels; null draws a plain grid
     // Pointer
     int activeHand;
@@ -323,6 +326,13 @@ static bool gl_setup(Home *h) {
     }
     h->lineProgram = program(kLineVs, kLineFs);
     h->panelProgram = program(kPanelVs, kPanelFs);
+    h->lineMvpLoc = glGetUniformLocation(h->lineProgram, "mvp");
+    h->panelTexLoc = glGetUniformLocation(h->panelProgram, "tex");
+    h->panelStLoc = glGetUniformLocation(h->panelProgram, "stMatrix");
+    h->panelSizeLoc = glGetUniformLocation(h->panelProgram, "size");
+    h->panelRadiiLoc = glGetUniformLocation(h->panelProgram, "radii");
+    h->panelZoneLoc = glGetUniformLocation(h->panelProgram, "zone");
+    h->panelCursorLoc = glGetUniformLocation(h->panelProgram, "cursor");
     glGenBuffers(1, &h->vbo);
     return true;
 }
@@ -1472,7 +1482,7 @@ static void frame(Home *h, const float *stMatrices) {
                 glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void *)(3 * sizeof(float)));
             }
             glUseProgram(h->lineProgram);
-            glUniformMatrix4fv(glGetUniformLocation(h->lineProgram, "mvp"), 1, GL_FALSE, mvp);
+            glUniformMatrix4fv(h->lineMvpLoc, 1, GL_FALSE, mvp);
             if (!h->overlaySession) glDrawArrays(GL_LINES, 0, useOverlay ? roomCount : lineCount);
             pv[i] = (XrCompositionLayerProjectionView){XR_TYPE_COMPOSITION_LAYER_PROJECTION_VIEW};
             pv[i].pose = views[i].pose;
@@ -1497,7 +1507,7 @@ static void frame(Home *h, const float *stMatrices) {
         // draw the cursor on the one the pointer is on.
         glUseProgram(h->panelProgram);
         glActiveTexture(GL_TEXTURE0);
-        glUniform1i(glGetUniformLocation(h->panelProgram, "tex"), 0);
+        glUniform1i(h->panelTexLoc, 0);
         // Two passes: a quad layer is drawn in submission order, so passive panels (a dragged icon)
         // go last and always end up on top.
         for (int k = 0; k < 2 * MAX_PANELS; k++) {
@@ -1520,19 +1530,19 @@ static void frame(Home *h, const float *stMatrices) {
             gq.mpx += (double)p->chain.width * p->chain.height / 1e6;
             acquire(&p->chain);
             glBindTexture(GL_TEXTURE_EXTERNAL_OES, p->texture);
-            glUniformMatrix4fv(glGetUniformLocation(h->panelProgram, "stMatrix"), 1, GL_FALSE,
+            glUniformMatrix4fv(h->panelStLoc, 1, GL_FALSE,
                                stMatrices + 16 * i);
-            glUniform2f(glGetUniformLocation(h->panelProgram, "size"), (float)p->chain.width,
+            glUniform2f(h->panelSizeLoc, (float)p->chain.width,
                         (float)p->chain.height);
             {
                 // Per-edge corners as stock sends them (spec 17 capture: window top 20, its bar
                 // bottom 20, others all 20), at most half the height.
                 float lim = 0.5f * (float)p->chain.height;
-                glUniform2f(glGetUniformLocation(h->panelProgram, "radii"),
+                glUniform2f(h->panelRadiiLoc,
                             p->rTop < lim ? p->rTop : lim, p->rBottom < lim ? p->rBottom : lim);
             }
-            glUniform1f(glGetUniformLocation(h->panelProgram, "zone"), p->handleZone);
-            glUniform3f(glGetUniformLocation(h->panelProgram, "cursor"), h->u, h->v,
+            glUniform1f(h->panelZoneLoc, p->handleZone);
+            glUniform3f(h->panelCursorLoc, h->u, h->v,
                         h->hitPanel == i ? 1.0f : 0.0f);
             glDrawArrays(GL_TRIANGLES, 0, 3);
             release(&p->chain);
@@ -1576,7 +1586,7 @@ static void frame(Home *h, const float *stMatrices) {
                 mat_projection(p, views[i].fov, 0.05f, 100);
                 mat_view(v, views[i].pose);
                 mat_mul(mvp, p, v);
-                glUniformMatrix4fv(glGetUniformLocation(h->lineProgram, "mvp"), 1, GL_FALSE, mvp);
+                glUniformMatrix4fv(h->lineMvpLoc, 1, GL_FALSE, mvp);
                 glDrawArrays(GL_LINES, roomCount, lineCount - roomCount);
                 opv[i] = pv[i];
                 opv[i].subImage.swapchain = h->overlay[0].handle;

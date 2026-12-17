@@ -5,8 +5,6 @@ import android.content.Context;
 import android.provider.Settings;
 import android.view.View;
 import android.widget.LinearLayout;
-import android.widget.SeekBar;
-import android.widget.TextView;
 
 /**
  * A test (spec 05): does Android's own brightness setting change the Quest 1
@@ -32,24 +30,13 @@ final class BrightnessSection implements SettingsSection {
             box.addView(Ui.text(context, "Brightness is set to automatic; the slider may be overridden."));
         }
         int value = Settings.System.getInt(resolver, Settings.System.SCREEN_BRIGHTNESS, SettingsText.BRIGHTNESS_MAX);
-        TextView label = Ui.text(context, "");
-        SeekBar slider = new SeekBar(context);
-        slider.setMax(100);
-        slider.setProgress(SettingsText.brightnessPercent(value));
-        label.setText(SettingsText.brightnessPercent(value) + "%  (Android value " + value + ")");
-        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
-                if (!fromUser) return;
-                int v = SettingsText.brightnessValue(progress);
-                Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS, v);
-                label.setText(progress + "%  (Android value " + v + ")");
-            }
-            @Override public void onStartTrackingTouch(SeekBar bar) {}
-            @Override public void onStopTrackingTouch(SeekBar bar) {}
-        });
-        box.addView(label);
-        box.addView(slider);
+        // Applied while dragging, as stock's brightness slider does (its drag handler sets the value).
+        SliderRule rule = new SliderRule(0, 100, SettingsText.brightnessPercent(value), null, 0);
+        box.addView(Ui.slider(context, "Brightness", rule,
+                p -> p + "%  (Android value " + SettingsText.brightnessValue(p) + ")",
+                p -> Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS,
+                        SettingsText.brightnessValue(p)),
+                null));
         box.addView(Ui.text(context,
                 "If the panel doesn't change, Android's setting doesn't reach the Quest 1 display."));
         return box;
