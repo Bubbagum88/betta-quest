@@ -53,6 +53,7 @@ final class HomesSection extends RootSection {
             String removal = HomeEnvironments.safeUninstallCommand(pkg, selected, defaultValue);
             if (removal != null) {
                 Button remove = new Button(context);
+                Ui.styleButton(remove, false);
                 remove.setText("Uninstall");
                 remove.setOnClickListener(v -> new AlertDialog.Builder(context)
                         .setMessage("Uninstall " + label(pm, pkg) + "?")
@@ -75,6 +76,7 @@ final class HomesSection extends RootSection {
         line.addView(Ui.text(context, name + (active ? "  (in use)" : "") + "  "));
         if (!active) {
             Button use = new Button(context);
+            Ui.styleButton(use, false);
             use.setText(action);
             use.setOnClickListener(v -> apply.run());
             line.addView(use);

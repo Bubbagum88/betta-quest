@@ -707,6 +707,15 @@ public final class HomeRenderer extends Thread {
      */
     public void setDock(PanelContent.Factory dock) { this.dock = dock; }
 
+    private volatile int dockExtraW;
+
+    /**
+     * Extra width for the bar panel, split evenly on both sides (the debug
+     * tab's room, spec 60 section 6); the bar keeps its pixels per degree
+     * and stays centred. Set before {@link #start}.
+     */
+    public void setDockExtraWidth(int px) { this.dockExtraW = Math.max(0, px); }
+
     /** Stock's bar (decomp-vs-lineage section 1): 68 px tall (spec 17 capture), about 799 px (50 degrees) wide. */
     static final int DOCK_W = 799, DOCK_H = 68;
 
@@ -756,8 +765,9 @@ public final class HomeRenderer extends Thread {
 
     /** Render thread: the dock panel, the universal bar in front of the user (see BAR_DIST). */
     private void addDock(Panel mainPanel, PanelContent.Factory factory) {
-        float wM = widthM(DOCK_W, BAR_DIST);   // same pixels per degree as the main panel, at its own distance
-        Panel d = addPanel(DOCK_W, DOCK_H, wM, 0, EYE_Y - BAR_BELOW_EYES, -BAR_DIST, 0);
+        int w = DOCK_W + dockExtraW;
+        float wM = widthM(w, BAR_DIST);   // same pixels per degree as the main panel, at its own distance
+        Panel d = addPanel(w, DOCK_H, wM, 0, EYE_Y - BAR_BELOW_EYES, -BAR_DIST, 0);
         if (d == null) { Log.w(TAG, "no free panel for the dock"); return; }
         d.key = "dock";
         d.dist = BAR_DIST;

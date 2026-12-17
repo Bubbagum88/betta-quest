@@ -23,10 +23,12 @@ public final class Recents {
     private static final String KEY_SYNCED = "synced_until";
     public static final int DEFAULT_SLOTS = 4;
     private final SharedPreferences prefs;
+    private final Pins pins;
     private static final CopyOnWriteArrayList<Runnable> LISTENERS = new CopyOnWriteArrayList<>();
 
     public Recents(Context context) {
         prefs = Storage.prefs(context, FILE);
+        pins = new Pins(context);
     }
 
     public List<String> list() {
@@ -44,8 +46,12 @@ public final class Recents {
         return list().contains(pkg);
     }
 
+    /**
+     * An app came to the front. As on the stock bar: a pinned app is not added,
+     * and one already among the visible slots keeps its place.
+     */
     public void touch(String pkg) {
-        save(RecentOrder.touch(list(), pkg));
+        save(RecentOrder.touch(list(), pkg, pins.list(), slots()));
     }
 
     public void remove(String pkg) {
@@ -75,7 +81,7 @@ public final class Recents {
         List<String> opened = Usage.foregroundSince(context, since);
         while (opened.remove(selfPackage)) { /* drop every entry of the shell itself */ }
         prefs.edit().putLong(KEY_SYNCED, now).apply();
-        if (!opened.isEmpty()) save(RecentOrder.touchAll(list(), opened));
+        if (!opened.isEmpty()) save(RecentOrder.touchAll(list(), opened, pins.list(), slots()));
     }
 
     private void save(List<String> recents) {

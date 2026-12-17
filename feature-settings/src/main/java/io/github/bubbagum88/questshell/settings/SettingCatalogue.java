@@ -96,7 +96,8 @@ final class SettingCatalogue {
                 SettingItem.androidChoice("", "Schedule", "Automatic uses sunset to sunrise (needs a location).",
                         "secure", "night_display_auto_mode", "0",
                         new Option("Never", "0"), new Option("Custom hours", "1"), new Option("Sunset to sunrise", "2"))));
-        groups.add(new Group("display", "colour", "Colour correction",
+        // Stock lists these under Accessibility > Vision (TabletNavUtil order read from the decomp).
+        groups.add(new Group("accessibility", "colour", "Vision",
                 new String[] {"colour", "color", "filter", "accessibility", "colorblind", "invert", "contrast"},
                 SettingItem.androidToggle("color_correction", "Colour correction", "", "secure",
                         "accessibility_display_daltonizer_enabled", false),
@@ -104,14 +105,18 @@ final class SettingCatalogue {
                         "secure", "accessibility_display_daltonizer", "12", FILTERS),
                 SettingItem.androidToggle("", "Invert colours", "", "secure",
                         "accessibility_display_inversion_enabled", false)));
-        groups.add(new Group("sound", "audio", "Audio",
-                new String[] {"mono", "balance", "hearing", "accessibility", "click", "sound effects"},
+        // Stock lists mono and balance under Accessibility > Hearing; touch sounds stay in Sound.
+        groups.add(new Group("accessibility", "hearing", "Hearing",
+                new String[] {"mono", "balance", "hearing", "accessibility", "audio"},
                 SettingItem.androidToggle("accessibility_mono_audio", "Mono audio", "Plays both ears the same.", "system",
                         "master_mono", false),
                 SettingItem.androidChoice("accessibility_audio_balance", "Audio balance", "", "system",
-                        "master_balance", "0", BALANCE),
+                        "master_balance", "0", BALANCE)));
+        groups.add(new Group("sound", "audio", "Sound",
+                new String[] {"click", "sound effects", "touch", "audio"},
                 SettingItem.androidToggle("", "Touch sounds", "", "system", "sound_effects_enabled", true)));
-        groups.add(new Group("sound", "dnd", "Do not disturb",
+        // Stock lists Do not disturb under Notifications.
+        groups.add(new Group("notifications", "dnd", "Do not disturb",
                 new String[] {"dnd", "silence", "quiet", "interrupt", "mute"},
                 SettingItem.androidChoice("do_not_disturb", "Do not disturb", "Sets Android's interruption filter.",
                         "global", "zen_mode", "0",
