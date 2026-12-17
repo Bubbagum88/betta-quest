@@ -141,3 +141,14 @@ address	status	betta	note
 00302de8	read	-	Starting a resize on a panel that can't resize asserts.
 00303130	read	-	Cancelling a resize when none is running asserts.
 003040b0	read	-	Last-opened panel list per monitor: skips headless panel services; logs inserts.
+003038c0	rewritten	xr-home/src/main/cpp/wm/wm_desktop.c wm_activate_choice	Panel app activation: counts running instances of the component; restores existing ones when one matches the launch target, when no new instance was requested, or when 3 or more run (logs that the limit was reached); else launches a new instance. Background activations and process kills handled separately.
+00303ec0	read	-	Creates a panel app: in some desktop states the other panels are told to step back first; the host is created with a 2.0 argument (likely the default distance in metres; not pinned) and a launch-requested size is applied to the resizable part; logs if the app will exit next frame.
+0030424c	read	-	Launches an app as a modal of a source panel (source must exist and host modals).
+00303438	read	-	Foreground activation by panel id (logs when the id is unknown).
+00304494	read	-	Marks a panel foregrounded (log).
+00304684	read	-	Backgrounds or destroys panels (logs each).
+003048c4	read	-	Removes a panel and its component-name -> ids entry (asserts both exist).
+00303758	read	-	Panel lookup by id (asserts it exists).
+002f247c	read	-	Panel list walk; one hard-coded media player package is treated specially (not carried into Betta).
+00304afc	read	-	Panel list walk (no null entries allowed).
+00304bf4	read	-	Collects panels into a list (no null entries allowed).

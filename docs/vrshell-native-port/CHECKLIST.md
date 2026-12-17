@@ -11,7 +11,7 @@ panel geometry, input, drag and drop, control bar and bar host (quest1-DECOMP
 file named); **dropped** (Betta does not need it, reason given). Notes are our own
 words; no Meta code.
 
-**383 functions: 241 unread, 85 read, 52 rewritten, 5 dropped.**
+**383 functions: 230 unread, 95 read, 53 rewritten, 5 dropped.**
 
 ## Common/Layer/cpp (4/4)
 
@@ -180,7 +180,7 @@ words; no Meta code.
 | `0027a1e0` | `SwapChainApiOpenXr.cpp` | unread |  |  |
 | `0027a41c` | `SwapChainApiOpenXr.cpp` | unread |  |  |
 
-## VrShell/Src/Desktop (34/53)
+## VrShell/Src/Desktop (45/53)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
@@ -203,18 +203,18 @@ words; no Meta code.
 | `00302b7c` | `PanelAppResizable.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_geom.c wm_on_resize_edge` | On-resize-edge: fraction = layoutScale*24/widthPx; u below it or above 1-it. |
 | `00302de8` | `PanelAppResizable.cpp` | read |  | Starting a resize on a panel that can't resize asserts. |
 | `00303130` | `PanelAppResizable.cpp` | read |  | Cancelling a resize when none is running asserts. |
-| `002f247c` | `PanelAppsManager.cpp` | unread |  |  |
-| `00303438` | `PanelAppsManager.cpp` | unread |  |  |
-| `00303758` | `PanelAppsManager.cpp` | unread |  |  |
-| `003038c0` | `PanelAppsManager.cpp` | unread |  |  |
-| `00303ec0` | `PanelAppsManager.cpp` | unread |  |  |
+| `002f247c` | `PanelAppsManager.cpp` | read |  | Panel list walk; one hard-coded media player package is treated specially (not carried into Betta). |
+| `00303438` | `PanelAppsManager.cpp` | read |  | Foreground activation by panel id (logs when the id is unknown). |
+| `00303758` | `PanelAppsManager.cpp` | read |  | Panel lookup by id (asserts it exists). |
+| `003038c0` | `PanelAppsManager.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_desktop.c wm_activate_choice` | Panel app activation: counts running instances of the component; restores existing ones when one matches the launch target, when no new instance was requested, or when 3 or more run (logs that the limit was reached); else launches a new instance. Background activations and process kills handled separately. |
+| `00303ec0` | `PanelAppsManager.cpp` | read |  | Creates a panel app: in some desktop states the other panels are told to step back first; the host is created with a 2.0 argument (likely the default distance in metres; not pinned) and a launch-requested size is applied to the resizable part; logs if the app will exit next frame. |
 | `003040b0` | `PanelAppsManager.cpp` | read |  | Last-opened panel list per monitor: skips headless panel services; logs inserts. |
-| `0030424c` | `PanelAppsManager.cpp` | unread |  |  |
-| `00304494` | `PanelAppsManager.cpp` | unread |  |  |
-| `00304684` | `PanelAppsManager.cpp` | unread |  |  |
-| `003048c4` | `PanelAppsManager.cpp` | unread |  |  |
-| `00304afc` | `PanelAppsManager.cpp` | unread |  |  |
-| `00304bf4` | `PanelAppsManager.cpp` | unread |  |  |
+| `0030424c` | `PanelAppsManager.cpp` | read |  | Launches an app as a modal of a source panel (source must exist and host modals). |
+| `00304494` | `PanelAppsManager.cpp` | read |  | Marks a panel foregrounded (log). |
+| `00304684` | `PanelAppsManager.cpp` | read |  | Backgrounds or destroys panels (logs each). |
+| `003048c4` | `PanelAppsManager.cpp` | read |  | Removes a panel and its component-name -> ids entry (asserts both exist). |
+| `00304afc` | `PanelAppsManager.cpp` | read |  | Panel list walk (no null entries allowed). |
+| `00304bf4` | `PanelAppsManager.cpp` | read |  | Collects panels into a list (no null entries allowed). |
 | `0030b104` | `SideBySideLayout.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_geom.c wm_side_by_side` | Side-by-side relayout: only one resizing window; anchor = resizing one (keeps offset) else middle (n/2, offset 0); neighbours packed at half widths + gap (layoutScale * gap dp); yaw = px * 2pi/(ppd*360). |
 | `0030b4cc` | `SideBySideLayout.cpp` | read |  | Side-by-side constructor: collects the desktop's monitors in order; must be exactly 3 (static three-monitor cooperative desktop). |
 | `0030c6a8` | `TheaterScreenController.cpp` | unread |  |  |

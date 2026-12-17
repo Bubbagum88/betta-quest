@@ -122,3 +122,15 @@ bool wm_desktop_move(WmDesktop *d, int panel, int to) {
     if (d->m[from].fg == panel && d->m[to].fg != WM_NO_PANEL) return wm_desktop_swap(d, from, to);
     return wm_desktop_foreground(d, to, panel, NULL);
 }
+
+WmActivate wm_activate_choice(int runningInstances, bool oneMatches, bool newInstanceRequested,
+                              bool *limitReached) {
+    if (limitReached) *limitReached = false;
+    if (runningInstances <= 0) return WM_ACTIVATE_LAUNCH_NEW;
+    if (oneMatches || !newInstanceRequested) return WM_ACTIVATE_RESTORE;
+    if (runningInstances >= WM_MAX_APP_INSTANCES) {
+        if (limitReached) *limitReached = true;
+        return WM_ACTIVATE_RESTORE;
+    }
+    return WM_ACTIVATE_LAUNCH_NEW;
+}

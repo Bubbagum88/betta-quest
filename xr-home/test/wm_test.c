@@ -508,7 +508,17 @@ static void empty_monitor(void) {
     NEAR(c.yMin, b.yMin - 40.f * 2.f * 3.14159265f / (16.f * 360.f), 1e-5f); /* bar strip */
 }
 
+static void activate(void) {
+    bool lim;
+    CHECK(wm_activate_choice(0, false, false, &lim) == WM_ACTIVATE_LAUNCH_NEW && !lim);
+    CHECK(wm_activate_choice(1, false, false, &lim) == WM_ACTIVATE_RESTORE && !lim);
+    CHECK(wm_activate_choice(1, true, true, &lim) == WM_ACTIVATE_RESTORE && !lim);
+    CHECK(wm_activate_choice(2, false, true, &lim) == WM_ACTIVATE_LAUNCH_NEW && !lim);
+    CHECK(wm_activate_choice(3, false, true, &lim) == WM_ACTIVATE_RESTORE && lim);
+}
+
 int main(void) {
+    activate();
     empty_monitor();
     far_field();
     drag_item();

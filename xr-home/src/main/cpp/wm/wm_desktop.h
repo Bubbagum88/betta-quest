@@ -79,6 +79,22 @@ bool wm_desktop_swap(WmDesktop *d, int a, int b);
  * from. */
 bool wm_desktop_move(WmDesktop *d, int panel, int toMonitor);
 
+/* ---- launching a panel app ---- */
+
+/* Most instances of one app VrShell keeps; a new-instance launch past
+ * this restores an existing one instead. */
+#define WM_MAX_APP_INSTANCES 3
+
+typedef enum { WM_ACTIVATE_LAUNCH_NEW, WM_ACTIVATE_RESTORE } WmActivate;
+
+/* VrShell's choice when an app is launched: with no instance running,
+ * launch one. Otherwise restore the existing one(s) when one of them
+ * already matches the launch (same target), when no new instance was
+ * asked for, or when WM_MAX_APP_INSTANCES are running (sets
+ * *limitReached when that is the only reason). Else launch a new one. */
+WmActivate wm_activate_choice(int runningInstances, bool oneMatches, bool newInstanceRequested,
+                              bool *limitReached);
+
 #ifdef __cplusplus
 }
 #endif
