@@ -110,3 +110,20 @@ address	status	betta	note
 00222fac	read	-	Interaction groups: left, right and achiral entities must exist; devices are attached by handedness.
 00218238	read	-	Aggregate preprocessor: the headset device must be attached to the user-position entity.
 0022bc64	read	-	Input core start: refuses an invalid config (see 0022ebf4).
+0022be10	read	-	Input core frame: driver device ids must be valid, have no reserved bits and be unique per type; display time must never go backwards; then runs preprocessors and interactors. Betta: wm_devices_add refuses duplicate ids.
+0022ddd4	read	-	Input core: a device must keep the same number of buttons from frame to frame (asserts otherwise); computes pressed/released from the last frame's state.
+0021fa44	read	-	Input system event dispatch: every non-terminating interaction event needs its interactor entity.
+002281e4	read	-	Surface patch set-up for the interaction toolkit: needs a surface.
+002285d8	read	-	Surface patch bounds: unbounded (+-max float) extents.
+0021aa70	read	-	Controller scroll preprocessor: keeps one scroll entity per controller with a thumbstick, creates new ones and drops those whose device is gone (entity plumbing; scroll amounts come from the stick axis as given).
+00229a2c	read	-	Mouse scroll preprocessor: same plumbing as the controller one, for a mouse wheel.
+0021d4c8	read	-	Hand poke preprocessor: keeps one poke entity per tracked hand at its index fingertip (entity plumbing).
+00335dc8	rewritten	xr-home/src/main/cpp/wm/wm_geom.c wm_uv_to_world	A panel layer's top-edge point: world position of texture coords (0.5, 0) (asserts it exists). Betta: general uv -> world, the inverse of the hit test.
+00335f44	rewritten	xr-home/src/main/cpp/wm/wm_geom.c wm_uv_to_world	Same top-edge lookup for a second layer kind.
+00335870	read	-	Places a panel's sub-layer at a pixel offset inside it: metres/px from radius, density and layer scale (2pi*r/(ppd*360)); flat shapes (1, 12, 13, 14) translate (-x*m, y*m); landscape cylinder yaws by the x offset's angle; portrait turns about the other axis. Offset signs not pinned against a capture; not ported yet.
+00338368	read	-	Visibility factor must be 0..1; a value outside is logged and ignored (old value kept). Betta's WmFade clamps to 0..1.
+003387d4	read	-	Border (corner) radius in px: negative values are logged and clear the radius; else stored.
+00338838	read	-	Layer radius for the pixel density: asserts the model's radius is set (-1 = unset).
+003362d0	read	-	Gaze-to-layer distance: transforms two points (segment) into layer space and measures against the presentation; asserts the radius is set.
+00335f94	read	-	Surface reset: logs size, shape and stereo, recreates the swapchain for the new size.
+003396d4	read	-	layerOrigin JSON: virtualObject with an anchorName naming a known anchor; unknown names logged.

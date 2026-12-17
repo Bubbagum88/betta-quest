@@ -11,7 +11,7 @@ panel geometry, input, drag and drop, control bar and bar host (quest1-DECOMP
 file named); **dropped** (Betta does not need it, reason given). Notes are our own
 words; no Meta code.
 
-**383 functions: 272 unread, 59 read, 47 rewritten, 5 dropped.**
+**383 functions: 255 unread, 74 read, 49 rewritten, 5 dropped.**
 
 ## Common/Layer/cpp (4/4)
 
@@ -28,24 +28,24 @@ words; no Meta code.
 | --- | --- | --- | --- | --- |
 | `0022ebf4` | `Config.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_devices.c wm_button_map_check` | Input config validation: at least one interaction mode; mode names non-empty and unique; each mode needs a required device type; per device, overrides must not repeat an original button, must not map onto any override's original (set intersection, so a->a fails too) nor onto a combination source; combinations need two or more sources, unique source sets, and must not map onto an override's original. Betta ports the button rules (modes are Shaka's own structure). |
 
-## Common/Shaka/cpp (4/7)
+## Common/Shaka/cpp (7/7)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
-| `0021fa44` | `InputSystem.cpp` | unread |  |  |
+| `0021fa44` | `InputSystem.cpp` | read |  | Input system event dispatch: every non-terminating interaction event needs its interactor entity. |
 | `0022aecc` | `RayCollider.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_input.c wm_ray_from_pose` | Ray collider: max distance must be positive; segment = pose origin to origin + rotation * (0,0,-max). |
 | `0022b0fc` | `RayCollider.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_input.c wm_pick_best` | Best hit: highest score; while best is 0 a later hit replaces it; empty list is an error. |
 | `0022bc64` | `ShakaCore.cpp` | read |  | Input core start: refuses an invalid config (see 0022ebf4). |
-| `0022be10` | `ShakaCore.cpp` | unread |  |  |
-| `0022ddd4` | `ShakaCore.cpp` | unread |  |  |
+| `0022be10` | `ShakaCore.cpp` | read |  | Input core frame: driver device ids must be valid, have no reserved bits and be unique per type; display time must never go backwards; then runs preprocessors and interactors. Betta: wm_devices_add refuses duplicate ids. |
+| `0022ddd4` | `ShakaCore.cpp` | read |  | Input core: a device must keep the same number of buttons from frame to frame (asserts otherwise); computes pressed/released from the last frame's state. |
 | `0022fd98` | `TouchCollider.cpp` | read |  | Touch collider: a segment along the collider's -Z; asserts the hit point lies on that line in collider space (x, y within 1e-5). |
 
-## Common/Shaka/cpp/InteractableComponents (0/2)
+## Common/Shaka/cpp/InteractableComponents (2/2)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
-| `002281e4` | `IsdkSurfacePatch.cpp` | unread |  |  |
-| `002285d8` | `IsdkSurfacePatch.cpp` | unread |  |  |
+| `002281e4` | `IsdkSurfacePatch.cpp` | read |  | Surface patch set-up for the interaction toolkit: needs a surface. |
+| `002285d8` | `IsdkSurfacePatch.cpp` | read |  | Surface patch bounds: unbounded (+-max float) extents. |
 
 ## Common/Shaka/cpp/Interactors (6/6)
 
@@ -58,7 +58,7 @@ words; no Meta code.
 | `0022a548` | `PokeUpdater.cpp` | read |  | Poke updater set-up: needs a hand device. |
 | `0022a838` | `PokeUpdater.cpp` | read |  | Poke updater: places the poke point and its scale in the hand's tracked frame each frame (pose plumbing only). |
 
-## Common/Shaka/cpp/Preprocessors (10/13)
+## Common/Shaka/cpp/Preprocessors (13/13)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
@@ -66,15 +66,15 @@ words; no Meta code.
 | `00218720` | `AndroidButtonsPreprocessor.cpp` | read |  | Android key buttons (1 and 2): a key press is reported as held only within 0.4 s of its down event unless still down; for Android key devices, not OpenXR controllers. |
 | `00219440` | `ControllerGripGrabRayPreprocessor.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_input.c wm_grab_start` | Controller grip-grab ray: 100 m collider of kind 2 that only hits grip-grabbable surfaces (window bodies), so grip grabs a window anywhere. |
 | `0021a194` | `ControllerRayPreprocessor.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_input.h WM_RAY_MAX_DIST` | Controller ray preprocessor: one ray collider per controller, max 100 m. |
-| `0021aa70` | `ControllerScrollPreprocessor.cpp` | unread |  |  |
+| `0021aa70` | `ControllerScrollPreprocessor.cpp` | read |  | Controller scroll preprocessor: keeps one scroll entity per controller with a thumbstick, creates new ones and drops those whose device is gone (entity plumbing; scroll amounts come from the stick axis as given). |
 | `0021b3d8` | `ControllerSelectGrabRayPreprocessor.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_input.c wm_grab_start` | Controller select-grab ray ("clickgrab"): trigger grabs click-grab surfaces (the drag handle). |
 | `0021cc10` | `HandGrabRayPreprocessor.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_input.c wm_grab_start` | Hand grab ray ("clickgrab"): pinch grabs click-grab surfaces, 100 m. |
-| `0021d4c8` | `HandPokePreprocessor.cpp` | unread |  |  |
+| `0021d4c8` | `HandPokePreprocessor.cpp` | read |  | Hand poke preprocessor: keeps one poke entity per tracked hand at its index fingertip (entity plumbing). |
 | `0021dd20` | `HandRayPreprocessor.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_input.h WM_RAY_MAX_DIST` | Hand ray preprocessor: 100 m collider. |
 | `0021e820` | `HeadsetRayPreprocessor.cpp` | read | `xr-home/src/main/cpp/wm/wm_input.h WM_RAY_MAX_DIST` | Headset (gaze) ray: exactly one headset device; 100 m collider. Betta has no gaze pointer yet. |
 | `00222fac` | `InteractionGroupPreprocessor.cpp` | read |  | Interaction groups: left, right and achiral entities must exist; devices are attached by handedness. |
 | `00229110` | `MouseRayPreprocessor.cpp` | read | `xr-home/src/main/cpp/wm/wm_input.h WM_RAY_MAX_DIST` | Mouse ray: 100 m collider. Betta has no mouse pointer yet. |
-| `00229a2c` | `MouseScrollPreprocessor.cpp` | unread |  |  |
+| `00229a2c` | `MouseScrollPreprocessor.cpp` | read |  | Mouse scroll preprocessor: same plumbing as the controller one, for a mouse wheel. |
 
 ## VrShell/Src/Animation (0/8)
 
@@ -89,7 +89,7 @@ words; no Meta code.
 | `0033c9b4` | `AnimatableBase.cpp` | unread |  |  |
 | `0033d728` | `AnimationController.cpp` | unread |  |  |
 
-## VrShell/Src/AppModel (13/33)
+## VrShell/Src/AppModel (22/33)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
@@ -100,18 +100,18 @@ words; no Meta code.
 | `003336e0` | `PanelPresentation.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_geom.c wm_present` | Landscape-cylinder presentation: same pixel model; central angle = arc px / circle px * 2pi; crop shifts by a yaw. |
 | `00333a50` | `PanelPresentation.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_geom.c wm_present` | Presentation by configure shape: 1, 12 (equirect 360), 13 (equirect 180) -> flat presentation, which records shape 1; 14 -> flat then shape kept 14; 2 landscape and 3 portrait cylinder; anything else asserts (Betta: returns false). |
 | `00333b34` | `PanelPresentation.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_geom.c wm_present` | Flat presentation: width/height = px * metres/px * crop; crop centre offset, y flipped. |
-| `00335870` | `PanelRenderLayer.cpp` | unread |  |  |
-| `00335dc8` | `PanelRenderLayer.cpp` | unread |  |  |
-| `00335f44` | `PanelRenderLayer.cpp` | unread |  |  |
-| `00335f94` | `PanelRenderLayer.cpp` | unread |  |  |
-| `003362d0` | `PanelRenderLayer.cpp` | unread |  |  |
+| `00335870` | `PanelRenderLayer.cpp` | read |  | Places a panel's sub-layer at a pixel offset inside it: metres/px from radius, density and layer scale (2pi*r/(ppd*360)); flat shapes (1, 12, 13, 14) translate (-x*m, y*m); landscape cylinder yaws by the x offset's angle; portrait turns about the other axis. Offset signs not pinned against a capture; not ported yet. |
+| `00335dc8` | `PanelRenderLayer.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_geom.c wm_uv_to_world` | A panel layer's top-edge point: world position of texture coords (0.5, 0) (asserts it exists). Betta: general uv -> world, the inverse of the hit test. |
+| `00335f44` | `PanelRenderLayer.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_geom.c wm_uv_to_world` | Same top-edge lookup for a second layer kind. |
+| `00335f94` | `PanelRenderLayer.cpp` | read |  | Surface reset: logs size, shape and stereo, recreates the swapchain for the new size. |
+| `003362d0` | `PanelRenderLayer.cpp` | read |  | Gaze-to-layer distance: transforms two points (segment) into layer space and measures against the presentation; asserts the radius is set. |
 | `003365dc` | `PanelRenderLayer.cpp` | unread |  |  |
 | `003377c0` | `PanelRenderLayer.cpp` | unread |  |  |
-| `00338368` | `PanelRenderLayer.cpp` | unread |  |  |
-| `003387d4` | `PanelRenderLayer.cpp` | unread |  |  |
-| `00338838` | `PanelRenderLayer.cpp` | unread |  |  |
+| `00338368` | `PanelRenderLayer.cpp` | read |  | Visibility factor must be 0..1; a value outside is logged and ignored (old value kept). Betta's WmFade clamps to 0..1. |
+| `003387d4` | `PanelRenderLayer.cpp` | read |  | Border (corner) radius in px: negative values are logged and clear the radius; else stored. |
+| `00338838` | `PanelRenderLayer.cpp` | read |  | Layer radius for the pixel density: asserts the model's radius is set (-1 = unset). |
 | `00338c7c` | `PanelRenderLayer.cpp` | unread |  |  |
-| `003396d4` | `PanelRenderLayer.cpp` | unread |  |  |
+| `003396d4` | `PanelRenderLayer.cpp` | read |  | layerOrigin JSON: virtualObject with an anchorName naming a known anchor; unknown names logged. |
 | `00339ad4` | `SystemWidgets.cpp` | unread |  |  |
 | `00339d1c` | `SystemWidgets.cpp` | unread |  |  |
 | `00339f18` | `SystemWidgets.cpp` | unread |  |  |

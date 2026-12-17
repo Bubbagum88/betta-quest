@@ -161,6 +161,11 @@ int wm_control_bar_width(const WmDensity *d, WmShape hostShape, float hostWidth,
 void wm_control_bar_crop(float left, float right, float visLeft, float visRight,
                          float *cropX, float *cropW);
 
+/* World point at texture coordinates (u, v) on a panel (0,0 top left),
+ * the inverse of wm_hit. VrShell uses (0.5, 0) for a panel's top edge.
+ * False for a hidden panel. */
+bool wm_uv_to_world(const WmPresentation *pr, float u, float v, WmVec3 *world);
+
 /* ---- Proximity (poke) ------------------------------------------------- */
 
 /* Signed distance (metres) from a point to a panel's surface and the

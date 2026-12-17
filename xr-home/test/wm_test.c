@@ -440,7 +440,34 @@ static void button_map(void) {
     CHECK(wm_button_map_check(bad, 1, NULL, 0) == WM_MAP_BAD_BUTTON);
 }
 
+static void uv_world(void) {
+    WmDensity d = wm_density(NULL, NULL, false, 0, 0);
+    WmPresentation p;
+    WmVec3 w;
+    WmPose at = {{0, 0, 0, 1}, {0, 1.5f, -2}};
+    CHECK(wm_present(&d, WM_SHAPE_FLAT, 1024, 640, 2.f, 1.f, FULL, at, &p));
+    CHECK(wm_uv_to_world(&p, 0.5f, 0.f, &w));                     /* top centre */
+    NEAR(w.x, 0, 1e-6f); NEAR(w.y, 1.5f + p.heightM / 2, 1e-5f); NEAR(w.z, -2, 1e-6f);
+    CHECK(wm_uv_to_world(&p, 1.f, 1.f, &w));                      /* bottom right */
+    NEAR(w.x, p.widthM / 2, 1e-5f); NEAR(w.y, 1.5f - p.heightM / 2, 1e-5f);
+    /* cylinder: the arc's right end is half the central angle round */
+    CHECK(wm_present(&d, WM_SHAPE_CYL_LANDSCAPE, 1024, 512, 1.5f, 1.f, FULL, ID, &p));
+    CHECK(wm_uv_to_world(&p, 1.f, 0.5f, &w));
+    float half = p.centralAngle / 2;
+    NEAR(w.x, 1.5f * sinf(half), 1e-5f); NEAR(w.z, -1.5f * cosf(half), 1e-5f); NEAR(w.y, 0, 1e-6f);
+    /* round trip through the hit test, landscape and portrait */
+    float u, v;
+    CHECK(wm_uv_to_world(&p, 0.3f, 0.7f, &w));
+    CHECK(wm_hit(&p, (WmVec3){0, 0, 0}, w, 5, &u, &v, NULL));      /* dir = w from origin */
+    NEAR(u, 0.3f, 1e-4f); NEAR(v, 0.7f, 1e-4f);
+    CHECK(wm_present(&d, WM_SHAPE_CYL_PORTRAIT, 512, 1024, 1.5f, 1.f, FULL, ID, &p));
+    CHECK(wm_uv_to_world(&p, 0.3f, 0.7f, &w));
+    CHECK(wm_hit(&p, (WmVec3){0, 0, 0}, w, 5, &u, &v, NULL));
+    NEAR(u, 0.3f, 1e-4f); NEAR(v, 0.7f, 1e-4f);
+}
+
 int main(void) {
+    uv_world();
     button_map();
     proximity();
     devices();

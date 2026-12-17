@@ -203,6 +203,31 @@ bool wm_hit(const WmPresentation *pr, WmVec3 start, WmVec3 dir, float maxLen,
     return true;
 }
 
+bool wm_uv_to_world(const WmPresentation *pr, float u, float v, WmVec3 *world) {
+    WmVec3 lp;
+    switch (pr->shape) {
+    case WM_SHAPE_FLAT:
+    case WM_SHAPE_SCREEN:
+        lp = v3((u - 0.5f) * pr->widthM, (0.5f - v) * pr->heightM, 0.f);
+        break;
+    case WM_SHAPE_CYL_LANDSCAPE:
+    case WM_SHAPE_CYL_PORTRAIT: {
+        float lu = u, lv = v;
+        if (pr->shape == WM_SHAPE_CYL_PORTRAIT) { /* undo wm_hit's swap */
+            lu = 1.f - v;
+            lv = u;
+        }
+        float theta = (lu - 0.5f) * pr->centralAngle;
+        lp = v3(pr->radius * sinf(theta), (0.5f - lv) * pr->heightM, -pr->radius * cosf(theta));
+        break;
+    }
+    default:
+        return false;
+    }
+    if (world) *world = to_world(&pr->pose, lp);
+    return true;
+}
+
 bool wm_panel_distance(const WmPresentation *pr, WmVec3 point, float *distance,
                        WmVec3 *normal) {
     WmVec3 lp = to_local(&pr->pose, point);
