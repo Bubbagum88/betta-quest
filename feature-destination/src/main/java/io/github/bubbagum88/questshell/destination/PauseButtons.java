@@ -67,6 +67,11 @@ final class PauseButtons {
         return box;
     }
 
+    /** The 40 round icon button (back): card fill, hover and press overlays. */
+    static Drawable roundButton(Context context) {
+        return states(CARD, 20 * context.getResources().getDisplayMetrics().density);
+    }
+
     /** A fill with the hover and press overlays at the same corner. */
     private static Drawable states(int color, float radius) {
         StateListDrawable s = new StateListDrawable();

@@ -5,8 +5,14 @@
   the two 172-wide action buttons (12 apart), 24 above them the contextual
   buttons row, 24 above that the title (H1, 36 sp, bold) with the line under
   it. The right half is stock's roster column (account-bound; empty here).
+  Prelaunch (stock prelaunch view) uses the same column with a back button
+  top left, no contextual row and one "Open" button.
 -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+<LinearLayout
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="horizontal">
@@ -73,3 +79,17 @@
         android:layout_height="match_parent"
         android:layout_weight="1" />
 </LinearLayout>
+
+    <!-- Prelaunch only (stock prelaunch view): 40 back button, 32 from top and start. -->
+    <TextView
+        android:id="@+id/dest_back"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_marginStart="32dp"
+        android:layout_marginTop="32dp"
+        android:gravity="center"
+        android:text="\u2039"
+        android:textColor="#FFF1F4F7"
+        android:textSize="22sp"
+        android:visibility="gone" />
+</FrameLayout>

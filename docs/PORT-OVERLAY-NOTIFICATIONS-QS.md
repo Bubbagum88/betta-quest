@@ -77,7 +77,8 @@ Source: SystemUX `panelapp/destinationui/pause` (view 931 lines, view model
 | `PauseDestinationViewModel` title | read, rewritten | The paused app's label; Betta's own wording when unknown |
 | `ContextualButtonsView` (pause: screenshot, record, cast, report) | read, changed | Betta's captures live in its sharing panel, so the row holds stock's 82x68 rectangular Sharing button (corner 16, card on media 344854, 24 glyph + label 4 apart) that opens it. Report is Meta-only |
 | Trial time left, background art, roster, invite, party travel dialogs | dropped | Store and account-bound |
-| `prelaunch` view | later | Betta reuses the pause arrangement with Open / Cancel for now |
+| `prelaunch` view (`PrelaunchDestinationView`, view model) | read, rewritten | Same column; a 40 back button 32 from top and start opens the Library; no contextual row; one "Open" button in the secondary slot that sends `systemux resumeDeferredLaunch` then closes the panel (stock sends both; Betta sent only the first). Betta's old Cancel button is gone (stock has none for a ready app) |
+| Prelaunch install / purchase / join / invite states, download progress, facepile | dropped | Store and account-bound |
 
 ## Profile panel — later
 
