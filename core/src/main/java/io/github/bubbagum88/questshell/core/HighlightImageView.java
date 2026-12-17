@@ -24,7 +24,7 @@ public class HighlightImageView extends ImageView {
         super(context, attrs);
         hoverColor = context.getColor(R.color.vr_tile_hover);
         pressedColor = context.getColor(R.color.vr_tile_pressed);
-        maxRadiusPx = 10f * context.getResources().getDisplayMetrics().density;
+        maxRadiusPx = 12f * context.getResources().getDisplayMetrics().density;
         maskPaint.setColor(Color.BLACK);
         maskPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
     }

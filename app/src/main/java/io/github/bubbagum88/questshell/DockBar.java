@@ -434,11 +434,11 @@ final class DockBar implements ShellFeature {
         configureIcon.accept(iconView);
 
         View indicator = tile.findViewById(R.id.dock_tile_pill);
-        if (state != null) {
+        // stock's dot shows for an app with a panel in front or immersive; one
+        // with its panels sent to the background shows none (spec 60 section 2)
+        if (state != null && !state.isBackground()) {
             indicator.setVisibility(View.VISIBLE);
-            indicator.setBackgroundResource(state.isBackground()
-                    ? io.github.bubbagum88.questshell.core.R.drawable.vr_pill_background
-                    : io.github.bubbagum88.questshell.core.R.drawable.vr_pill_active);
+            indicator.setBackgroundResource(io.github.bubbagum88.questshell.core.R.drawable.vr_running_dot);
         }
         return tile;
     }
