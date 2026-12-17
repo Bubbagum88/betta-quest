@@ -70,10 +70,19 @@ Headset checks (quick settings):
 are in scope; Horizon Home worlds, travel, rosters, facepiles and GraphQL are
 account-bound and will be dropped.
 
-## Profile panel — later
+## Profile panel
 
-`panelapp/profile`: 36 files, 8,292 lines. Mostly account/social (follow,
-upsell); the local parts (multi-user switch, name) are in scope.
+Source: SystemUX `panelapp/profile` (36 files, 8,292 lines) and its
+`anytime_tablet_profile_{view,content_view}` layouts. Rewritten in
+`feature-profile` (`ProfileFeature`, `Users`, 3 tests in `UsersTest`).
+
+| Stock class | Status | Betta |
+| --- | --- | --- |
+| Profile view layout | read, rewritten | 800x500; right 340 = avatar column (Betta draws the initial, no avatar service); 120 picture + 24 sp name top left with 24 margins; action row 24 under the 229 guideline |
+| `MultiUserHelper` | read, rewritten | Switch-user button top right (16 down, 24 in). Stock: shown when multi-user is on, opens Meta's user switcher or a dialog to Accounts. Betta: shown when `pm list users` has more than one user; picks one from an inline menu and runs `am switch-user` (root) |
+| Edit view | read, rewritten | Header centred 26 down, 40 back button at 16/16, primary Save top right (16/24), 404-wide field. Edits the local name only |
+| `ProfileViewModel` follow/friends/presence/bio/linked accounts, upsell, follow requests, social bundle | dropped | Meta account features |
+| Account settings button | Betta, kept | Only where Meta's shell is present (stock mode) |
 
 ## Over-game overlay — later
 
