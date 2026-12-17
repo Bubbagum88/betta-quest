@@ -30,9 +30,11 @@ import android.widget.Toast;
 
 import io.github.bubbagum88.questshell.core.AppEntry;
 import io.github.bubbagum88.questshell.core.Dialogs;
+import io.github.bubbagum88.questshell.core.LibraryPrefs;
 import io.github.bubbagum88.questshell.core.MetaShell;
 import io.github.bubbagum88.questshell.core.ShellFeature;
 import io.github.bubbagum88.questshell.core.ShellHost;
+import io.github.bubbagum88.questshell.core.LibraryPrefs;
 import io.github.bubbagum88.questshell.core.Storage;
 import io.github.bubbagum88.questshell.library.LibraryQuery.Filter;
 import io.github.bubbagum88.questshell.library.LibraryQuery.Sort;
@@ -79,8 +81,10 @@ public final class LibraryFeature implements ShellFeature {
         Context context = parent.getContext();
         prefs = Storage.prefs(context, PREFS);
         seen = new LibrarySeen(context);
-        sort = enumOr(Sort.class, prefs.getString(KEY_SORT, null), Sort.DEFAULT);
-        filter = enumOr(Filter.class, prefs.getString(KEY_FILTER, null), Filter.ALL);
+        sort = enumOr(Sort.class, LibraryPrefs.resolve(prefs.getString(KEY_SORT, null),
+                prefs.getString(LibraryPrefs.KEY_DEFAULT_SORT, null), null), Sort.DEFAULT);
+        filter = enumOr(Filter.class, LibraryPrefs.resolve(prefs.getString(KEY_FILTER, null),
+                prefs.getString(LibraryPrefs.KEY_DEFAULT_FILTER, null), null), Filter.ALL);
         float density = context.getResources().getDisplayMetrics().density;
 
         LinearLayout root = new LinearLayout(context);
