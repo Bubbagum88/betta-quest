@@ -60,7 +60,7 @@ value pattern to `AndroidSettings` first (the helper refuses anything not listed
 
 Some pages need more than a switch: `AppsSection` (Manage apps: version, size, open, force stop,
 clear data, uninstall, nine runtime permissions), `StorageSection` (free space, biggest apps, "Clear
-all app caches"), `AboutSection` / `AboutText` (software versions, legal line, Wi-Fi MAC address),
+all app caches"), `AppLocksSection` (Apps > App locks: filter All / Locked / Unlocked, Select all, a lock switch per app and a bulk Lock / Unlock bar, each behind the device lock; state in service-applock; rules in `AppLockList`), `AboutSection` / `AboutText` (software versions, legal line, Wi-Fi MAC address),
 `AndroidPagesSection` (buttons that open Android's own pages: Developer options, Apps, Date & time,
 App notifications, Default apps), and the older Betta sections (backlight, LED, pins, app names,
 appearance, pairing, tweaks, telemetry switches).
@@ -120,5 +120,5 @@ across a reboot have not been tested.
 
 Pure rules run with plain `javac` and JUnit, no Android SDK: `AndroidSettingsTest`,
 `SystemPropsTest`, `LocalesTest`, `TimeZonesTest`, `AppCommandsTest` (core), `SettingCatalogueTest`,
-`AboutTextTest`, `SettingsTextTest` (feature-settings), `SettingsFileTest` (core), `RadiosTest` (quick settings). The Android
+`AboutTextTest`, `SettingsTextTest`, `AppLockListTest` (feature-settings), `SettingsFileTest` (core), `RadiosTest` (quick settings). The Android
 view code is only compiled in CI; none of it has run on a headset.
