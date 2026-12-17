@@ -53,16 +53,43 @@ Headset checks (quick settings):
 6. Guardian tile reads Off / Stationary / Roomscale from Monado's playspace
    and opens the play-area panel.
 
-## Notifications panel and toasts — later
+## Notifications panel
+
+Source: SystemUX `panelapp/notifications` jadx Java plus the
+`notification_feed_view` and `notification_feed_item_qds` layouts. Rewritten in
+`feature-notifications`: `FeedRules` (pure, 7 tests in `FeedRulesTest`) and
+`NotificationsFeature` (the panel).
+
+| Stock class | Status | Betta |
+| --- | --- | --- |
+| `NotificationManagerSourceHandler` | read, rewritten | Feed keeps the newest 48 (`FeedRules.MAX_FEED`), newest first; anything past 48 is dismissed so the system list matches |
+| `NotifAutoGroupHelper` | read, rewritten | Two or more loose notes from one app on one day fold into one group (`AUTO_GROUP_AT`, key `pkg_yyyyMMdd`); notes with a progress bar stay loose |
+| `NotifGroupManager`, `NativeNotification` | read, rewritten | App groups use the system group key; the parent is the group summary, else the newest |
+| `AbstractVRNotification` (time ago) | read, rewritten | now / Nm / Nh / Yesterday / Nd / Nw / Nmo / date. Stock's month label reused the minute suffix and the week label had a trailing space; Betta fixes both |
+| `NotificationFeedView` | read, rewritten | 800x500, 90 top padding, gear button to notification settings, app filter pill with an inline menu |
+| `NotificationsFeedListAdapter`, item layout | read, rewritten | Rows min 64 tall, corner 16, seen rows dimmer, 40 icon, title + time, 2-line body or progress bar, "more" menu = the note's actions + Remove; group rows show two slivers and expand with "Show less" |
+| `PresetNotificationContextMenuItem` | read, rewritten | Remove is always the last menu item |
+| `NotificationSeenState`, `NotificationSeenStateTracker`, feed view / scroll listener seen marking | read, rewritten | `SeenStates` (3 tests): states only move forward (unseen, seen-unread, seen-read, clicked, dismissed); opening the feed reads the top 5 rows and sees the rest; clicked rows are drawn selected; removed ones are forgotten |
+| `NotificationsBadgeLiveData` | read, rule rewritten | `NotificationHub.unseenCount()`: listed notifications still unseen. Drawing the badge is the bar's (bar port thread). Stock's count loop itself was not decompiled by jadx; Messenger counts dropped |
+| Inspect, phone notifications filter, Messenger/social rows | dropped | Meta-only (internal tools, phone bridge, accounts) |
+| Clear all, compact 3-row mode, listener-grant fallback | Betta, kept | Not in stock; kept from Betta's earlier panel |
+
+### Headset check (notifications)
+
+1. `adb shell cmd notification post -S bigtext -t T1 tag1 "one"` then the same
+   with `tag2`: the panel shows one group for Shell, which expands on tap.
+2. A note with a progress bar stays on its own row with a bar.
+3. The "more" button shows Remove last; Remove takes the row away.
+
+## Toasts — next
 
 | Package | Files | Status |
 | --- | --- | --- |
-| `panelapp/notifications` | 32 (4,925 lines) | later |
-| `panelapp/anytimeui/toast` (ToastController, sound, policies, ToastLayerView) | 9 (2,385) | later |
+| `panelapp/anytimeui/toast` (ToastController, sound, policies, ToastLayerView) | 9 (2,385) | reading |
 | `panelapp/anytimeui/tablet/notifications` (badge) | 2 (156) | later |
 | `notifications` (view, toast config, seen state, data set) | 24 (2,518) | later |
-| `vrnotifications` (builder, actions, display decision, duration) | 31 (3,610) | later |
-| `vrshell/notifications/INotificationProviderV2` | 1 (220) | later |
+| `vrnotifications` (builder, actions, display decision, duration) | 31 (3,610) | durations read (5/3/7/15/30 s) |
+| `vrshell/notifications/INotificationProviderV2` | 1 (220) | read, dropped (see below) |
 
 ## Pause / destination panel — later
 
@@ -86,3 +113,24 @@ work.
 
 No SystemUX Java class for a power menu was found by name; to be located in
 VrShell or `com.oculus.systemactivities` before porting.
+
+## Notification provider binder — read, dropped
+
+Stock SystemUX does not listen to Android notifications itself. It binds
+VrShell's provider (action `com.oculus.vrshell.notifications.aidl.V2PROVIDER`,
+package `com.oculus.vrshell`, spec 46) from one process-wide data set object,
+and asks it for all keys, one notification by key, cancel by key, and
+"toast status" (key, status word, flag) so VrShell knows a toast was shown or
+hovered. On connect it tells every registered listener the data set changed;
+on disconnect it only drops the binder (no rebind, listeners not told). The
+badge, the toast controller, the notifications panel and the broadcast
+receiver are its four users.
+
+Betta has no separate shell process to ask: `NotificationHub` is fed by
+Android's `NotificationListenerService` inside Betta, and the panel, toasts
+and badge read it directly, so the binder, the data set object and the toast
+status call are dropped. Toast timing and hover that stock reported over
+`updateToastStatus` live in `NotificationHub` (per-key timers, hover hold).
+Stock's silent loss of the provider on disconnect has no counterpart: the
+listener service reconnects through Android.
+

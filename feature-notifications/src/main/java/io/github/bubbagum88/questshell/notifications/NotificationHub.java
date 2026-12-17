@@ -42,6 +42,7 @@ public final class NotificationHub {
     private static final Set<String> toasted = new HashSet<>();
     private static final ToastQueue toasts = new ToastQueue();
     private static final List<Runnable> watchers = new ArrayList<>();
+    private static final SeenStates seen = new SeenStates();
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static final Runnable toastTimeUp = NotificationHub::nextToast;
 
@@ -58,6 +59,12 @@ public final class NotificationHub {
     public static List<Note> notes() { return new ArrayList<>(notes.values()); }
 
     public static Note toast() { return toasts.current(); }
+
+    /** How far the user got with each notification (stock seen states). */
+    public static SeenStates seen() { return seen; }
+
+    /** The bar badge: listed notifications not yet seen. */
+    public static int unseenCount() { return seen.unseen(notes()); }
 
     public static void watch(Runnable watcher) {
         if (!watchers.contains(watcher)) watchers.add(watcher);
@@ -123,6 +130,7 @@ public final class NotificationHub {
     }
 
     static void removed(String key) {
+        seen.remove(key);
         raw.remove(key);
         notes.remove(key);
         toasted.remove(key);
@@ -228,9 +236,16 @@ public final class NotificationHub {
             importance = n.priority > Notification.PRIORITY_DEFAULT
                     ? NotificationRules.IMPORTANCE_HIGH : NotificationRules.IMPORTANCE_DEFAULT;
         }
+        float progress = -1f;
+        if (extras != null) {
+            int max = extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0);
+            boolean indeterminate = extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false);
+            if (max > 0 && !indeterminate) progress = Math.max(0f, Math.min(1f, extras.getInt(Notification.EXTRA_PROGRESS, 0) / (float) max));
+        }
         return new Note(sbn.getKey(), sbn.getPackageName(), label(context, sbn.getPackageName()),
                 title == null ? null : title.toString(), text == null ? null : text.toString(),
-                n.category, n.getChannelId(), importance, sbn.getPostTime(), sbn.isClearable());
+                n.category, n.getChannelId(), importance, sbn.getPostTime(), sbn.isClearable(),
+                sbn.getGroupKey(), n.getGroup() != null, (n.flags & Notification.FLAG_GROUP_SUMMARY) != 0, progress);
     }
 
     private static String label(Context context, String pkg) {
