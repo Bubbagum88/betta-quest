@@ -83,6 +83,7 @@ final class ButtonMappingSection extends RootSection {
 
     private static Button button(Context context, String label, Runnable click) {
         Button b = new Button(context);
+        Ui.styleButton(b, false);
         b.setText(label);
         b.setAllCaps(false);
         b.setOnClickListener(v -> click.run());

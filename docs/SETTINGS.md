@@ -22,7 +22,7 @@ stock item is done with an Android setting, a root-helper command, or a Betta pr
 
 Settings is laid out like the v50 stock panel (quest1-DECOMP spec 59 section 5, read from the
 decompiled panel): the first page is a search bar over a grid of category tiles (System, Wi-Fi,
-Guardian, Personalization, Storage, Apps, Notifications, Devices, Privacy). A tile opens its
+Guardian, Personalization, Storage, Apps, Notifications, Devices, Accessibility, Privacy). A tile opens its
 category: a side nav lists its sections, with a round button back to the grid, and the content shows
 one section under a toolbar title. A plain open shows the section last opened if that was under an
 hour ago, else the grid (`SettingsReopen`, stock's rule). Sizes live in `SettingsStyle` (spec 59
@@ -49,7 +49,7 @@ items). An item is built with one of four factories in `SettingItem`:
 `CatalogueSection` draws a group: it reads every item in one helper start (`Helper.requestAll`),
 draws a toggle or a choice for each, writes the changed one and re-reads. Item ids are the stock ids
 from spec 24, so deep links stay the same. Current groups: Wi-Fi, Bluetooth, Theme and text, Night
-light, Colour correction, Audio, Do not disturb, Screen and charging, Language, Date and time,
+light, Vision, Hearing, Sound, Do not disturb, Screen and charging, Language, Date and time,
 Developer (USB and Wireless debugging).
 
 To add an item: add it to a group in `SettingCatalogue`; if it is an Android setting, add its key and
@@ -59,11 +59,19 @@ value pattern to `AndroidSettings` first (the helper refuses anything not listed
 ### Hand-written sections
 
 Some pages need more than a switch: `AppsSection` (Manage apps: version, size, open, force stop,
-clear data, uninstall, nine runtime permissions), `StorageSection` (free space, biggest apps, "Clear
-all app caches"), `AboutSection` / `AboutText` (software versions, legal line, Wi-Fi MAC address),
+clear data, uninstall, nine runtime permissions), `StorageSection` (free space against the headset's
+nominal size, a 16 dp meter of apps / pictures / videos / downloads / system / free with a colour
+legend, as the stock storage page draws it; rules in `StorageMeter`; "Manage storage": Show apps, videos, pictures or downloads
+(`StorageKinds`), each with size and date in six orders (`StorageSort`, largest first by
+default); select several and uninstall apps through the root helper or delete files through the
+media index, after an in-place confirm; "Clear all app caches"), `AboutSection` / `AboutText` (software versions, legal line, Wi-Fi MAC address),
 `AndroidPagesSection` (buttons that open Android's own pages: Developer options, Apps, Date & time,
 App notifications, Default apps), and the older Betta sections (backlight, LED, pins, app names,
 appearance, pairing, tweaks, telemetry switches).
+
+Apps > App locks (`AppLocksSection`): filter All / Locked / Unlocked, Select all, a lock switch per
+app and a bulk Lock / Unlock bar, each behind the device lock; state in service-applock; rules in
+`AppLockList`.
 
 ## The root helper
 
@@ -120,5 +128,7 @@ across a reboot have not been tested.
 
 Pure rules run with plain `javac` and JUnit, no Android SDK: `AndroidSettingsTest`,
 `SystemPropsTest`, `LocalesTest`, `TimeZonesTest`, `AppCommandsTest` (core), `SettingCatalogueTest`,
-`AboutTextTest`, `SettingsTextTest` (feature-settings), `SettingsFileTest` (core), `RadiosTest` (quick settings). The Android
+`AboutTextTest`, `SettingsTextTest`, `StorageMeterTest`, `StorageSortTest`, `StorageKindsTest` (feature-settings), `SettingsFileTest` (core), `RadiosTest` (quick settings). The Android
 view code is only compiled in CI; none of it has run on a headset.
+
+App lock rules: `AppLockListTest` (feature-settings).

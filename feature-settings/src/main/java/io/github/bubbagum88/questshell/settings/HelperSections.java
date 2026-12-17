@@ -83,6 +83,7 @@ final class HelperSections {
                     : "Off: the adb shell runs as a normal user."));
             if (on) {
                 Button off = new Button(context);
+                Ui.styleButton(off, false);
                 off.setText("Turn off");
                 off.setOnClickListener(v -> send("rootaccess off"));
                 box.addView(off);
@@ -91,16 +92,19 @@ final class HelperSections {
             // Settings opens in a panel, where dialogs can't be seen, so the
             // question is asked in place.
             Button ask = new Button(context);
+            Ui.styleButton(ask, false);
             ask.setText("Turn on...");
             ask.setOnClickListener(v -> {
                 box.removeAllViews();
                 box.addView(Ui.text(context, "Allow root from adb?\n\nAnyone who can reach this headset's adb "
                         + "can then run commands as root. Turn it off again when you are done."));
                 Button allow = new Button(context);
+                Ui.styleButton(allow, false);
                 allow.setText("Allow");
                 allow.setOnClickListener(w -> send("rootaccess on"));
                 box.addView(allow);
                 Button cancel = new Button(context);
+                Ui.styleButton(cancel, false);
                 cancel.setText("Cancel");
                 cancel.setOnClickListener(w -> send("get rootaccess"));
                 box.addView(cancel);

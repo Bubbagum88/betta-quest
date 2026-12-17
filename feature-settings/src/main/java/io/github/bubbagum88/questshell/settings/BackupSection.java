@@ -38,9 +38,11 @@ final class BackupSection implements SettingsSection {
                 + "\nUSB debugging is never exported or imported."));
         TextView result = Ui.text(context, "");
         Button export = new Button(context);
+        Ui.styleButton(export, false);
         export.setText("Export settings");
         export.setAllCaps(false);
         Button imp = new Button(context);
+        Ui.styleButton(imp, false);
         imp.setText("Import settings");
         imp.setAllCaps(false);
         export.setOnClickListener(v -> run(context, result, true));
