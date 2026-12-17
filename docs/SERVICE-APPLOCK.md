@@ -64,3 +64,12 @@ cd E:\Projects\quest1-root-project\tools\platform-tools
 It passes when the log shows `started: declared 3 keys`, a `lock <package>:
 list OK, switch OK` line, the list key reading that package, and the switch
 reading true. Opening the locked app then asks for the PIN.
+
+## Settings page
+
+Apps > App locks (`feature-settings` `AppLocksSection`) is the stock Settings app lock
+page on this service: filter All / Locked / Unlocked (kept in Betta's prefs as
+`app_lock_filter`), Select all / Deselect all, one lock switch per app (most recently
+used first, hidden apps left out) and a bulk Lock / Unlock bar for the selected apps.
+Every change goes through core `AppLock`, so it asks for the device lock first; the bulk
+bar asks once for all of them.

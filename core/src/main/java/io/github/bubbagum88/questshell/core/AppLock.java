@@ -93,8 +93,25 @@ public final class AppLock {
         return new ArrayList<>(set);
     }
 
+    /** Pure list edit for several apps at once; order kept, each added once. */
+    static List<String> withAll(List<String> list, List<String> pkgs, boolean locked) {
+        List<String> out = list;
+        for (String pkg : pkgs) out = with(out, pkg, locked);
+        return out;
+    }
+
     /** Lock or unlock {@code app} after the device lock is entered. */
     public void setLocked(AppEntry app, boolean locked) {
+        setLocked(java.util.Collections.singletonList(app), locked);
+    }
+
+    /**
+     * Lock or unlock several apps behind one device-lock entry (stock's Settings bulk
+     * Lock / Unlock, port map settings-classes.md, app lock rows). Nothing changes unless
+     * the entry is correct.
+     */
+    public void setLocked(List<AppEntry> apps, boolean locked) {
+        if (apps.isEmpty()) return;
         Prompt p = prompt;
         if (p == null) {
             Toast.makeText(context, "No device lock is available here.", Toast.LENGTH_LONG).show();
@@ -105,14 +122,18 @@ public final class AppLock {
                     Toast.LENGTH_LONG).show();
             return;
         }
-        p.ask(context, (locked ? "Lock " : "Unlock ") + app.label, () -> {
+        String what = apps.size() == 1 ? apps.get(0).label : apps.size() + " apps";
+        p.ask(context, (locked ? "Lock " : "Unlock ") + what, () -> {
+            List<String> pkgs = new ArrayList<>();
+            for (AppEntry app : apps) pkgs.add(app.packageName);
             AppLocks service = AppLocks.Holder.get();
             if (service != null) {
-                service.setLocked(app.packageName, locked);
+                for (String pkg : pkgs) service.setLocked(pkg, locked);
             } else {
-                prefs.edit().putString(KEY, new JSONArray(with(list(), app.packageName, locked)).toString()).apply();
+                prefs.edit().putString(KEY, new JSONArray(withAll(list(), pkgs, locked)).toString()).apply();
             }
-            Toast.makeText(context, app.label + (locked ? " is locked" : " is unlocked"), Toast.LENGTH_SHORT).show();
+            Toast.makeText(context, what + (locked ? (apps.size() == 1 ? " is locked" : " are locked")
+                    : (apps.size() == 1 ? " is unlocked" : " are unlocked")), Toast.LENGTH_SHORT).show();
             for (Runnable r : LISTENERS) r.run();
         });
     }
