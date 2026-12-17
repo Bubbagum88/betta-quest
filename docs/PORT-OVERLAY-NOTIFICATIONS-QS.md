@@ -160,3 +160,25 @@ status call are dropped. Toast timing and hover that stock reported over
 Stock's silent loss of the provider on disconnect has no counterpart: the
 listener service reconnects through Android.
 
+## Toast click and menu-button focus — rewritten
+
+Read: the toast layer's click handler, the toast controller's focus calls and
+CTA route, the attribute checker's persist test, the VR extras reader and the
+"persist by default" helper.
+
+- A toast click fires the content intent, else the first action's intent,
+  else nothing (`ToastRules.clickTarget`, used by `NotificationHub.open`).
+  Betta fired only the content intent before.
+- When the shell takes focus over an app while toasts show (stock: the menu
+  button), every shown toast's time starts again from then; when focus goes
+  back each runs out from there. The primary toast then opens the
+  notifications panel when it stays in the feed and has something to click
+  (`ToastRules.staysInFeed`, `focusOpensFeed`,
+  `NotificationHub.shellFocusChanged`). Stays in feed: extra
+  `vrshell_aui_persist` if set, else the VR extras' feed request, else the
+  "persist by default" setting (on for Lineage: Android keeps notifications
+  until cancelled). Dropped: the Messenger, chats, people and communicator
+  routes (account features).
+- Not wired yet: nothing in Lineage Home reports "shell focused over an app";
+  the overlay work calls `shellFocusChanged` once it has that signal.
+

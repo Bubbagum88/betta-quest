@@ -40,4 +40,24 @@ public class ToastRulesTest {
         assertEquals(2000, ToastRules.remainingMs(n, 1000, 4000));
         assertEquals(-1000, ToastRules.remainingMs(n, 1000, 7000));
     }
+
+    @Test
+    public void clickFallsBackToFirstAction() {
+        assertEquals(ToastRules.ClickTarget.CONTENT, ToastRules.clickTarget(true, true));
+        assertEquals(ToastRules.ClickTarget.FIRST_ACTION, ToastRules.clickTarget(false, true));
+        assertEquals(ToastRules.ClickTarget.NONE, ToastRules.clickTarget(false, false));
+    }
+
+    @Test
+    public void feedPersistenceOrder() {
+        // The extra wins over everything, the VR feed request over the default.
+        assertEquals(false, ToastRules.staysInFeed(false, true, true));
+        assertEquals(true, ToastRules.staysInFeed(true, false, false));
+        assertEquals(false, ToastRules.staysInFeed(null, false, true));
+        assertEquals(true, ToastRules.staysInFeed(null, true, false));
+        assertEquals(true, ToastRules.staysInFeed(null, null, true));
+        assertEquals(false, ToastRules.staysInFeed(null, null, false));
+        assertEquals(false, ToastRules.focusOpensFeed(true, false));
+        assertEquals(true, ToastRules.focusOpensFeed(true, true));
+    }
 }

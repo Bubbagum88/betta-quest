@@ -166,18 +166,66 @@ public final class NotificationHub {
     /** Opens what the notification points to; clears it when it asks to be. */
     public static boolean open(Note note) {
         StatusBarNotification sbn = raw.get(note.key);
-        if (sbn == null || sbn.getNotification().contentIntent == null) return false;
+        if (sbn == null) return false;
+        Notification n = sbn.getNotification();
+        PendingIntent target;
+        switch (ToastRules.clickTarget(n.contentIntent != null, firstActionIntent(n) != null)) {
+            case CONTENT: target = n.contentIntent; break;
+            case FIRST_ACTION: target = firstActionIntent(n); break;
+            default:
+                Log.w(TAG, "notification from " + note.packageName + " has nothing to click");
+                return false;
+        }
         try {
             // The app's own PendingIntent: the system starts it on the main display, so a
             // notification that opens an activity leaves Home (docs/ESCAPE-PATHS.md).
             Log.w(TAG, "escape to the flat screen: notification from " + note.packageName
                     + " opens through its own PendingIntent");
-            sbn.getNotification().contentIntent.send();
+            target.send();
         } catch (PendingIntent.CanceledException e) {
             return false;
         }
         if ((sbn.getNotification().flags & Notification.FLAG_AUTO_CANCEL) != 0) dismiss(note);
         return true;
+    }
+
+    private static PendingIntent firstActionIntent(Notification n) {
+        if (n.actions == null || n.actions.length == 0 || n.actions[0] == null) return null;
+        return n.actions[0].actionIntent;
+    }
+
+    /**
+     * The shell took or gave back focus while an app is in front (stock: the menu button
+     * over an app). Taking focus starts every shown toast's time again from now; giving it
+     * back lets each run out from then.
+     *
+     * @return true when the caller should open the notifications panel for the primary
+     *     toast (it stays in the feed and has something to click)
+     */
+    public static boolean shellFocusChanged(boolean focused) {
+        long now = System.currentTimeMillis();
+        for (Map.Entry<String, Runnable> e : toastTimers.entrySet()) {
+            main.removeCallbacks(e.getValue());
+            if (focused) toastShownAt.put(e.getKey(), now);
+            Note note = notes.get(e.getKey());
+            Long shownAt = toastShownAt.get(e.getKey());
+            long left = note == null || shownAt == null ? 0
+                    : ToastRules.remainingMs(note, shownAt, now);
+            main.postDelayed(e.getValue(), Math.max(0, left));
+        }
+        Note primary = toasts.primary();
+        if (!focused || primary == null) return false;
+        StatusBarNotification sbn = raw.get(primary.key);
+        if (sbn == null) return false;
+        Notification n = sbn.getNotification();
+        Boolean persistExtra = n.extras != null && n.extras.containsKey(ToastRules.EXTRA_PERSIST)
+                ? n.extras.getBoolean(ToastRules.EXTRA_PERSIST) : null;
+        // No VR extras on Lineage, and Android keeps every notification in the shade until it
+        // is cancelled, so "persist by default" is on.
+        boolean stays = ToastRules.staysInFeed(persistExtra, null, true);
+        boolean clickable = ToastRules.clickTarget(n.contentIntent != null,
+                firstActionIntent(n) != null) != ToastRules.ClickTarget.NONE;
+        return ToastRules.focusOpensFeed(stays, clickable);
     }
 
     public static void dismiss(Note note) {

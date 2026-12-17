@@ -82,4 +82,41 @@ public final class ToastRules {
     public static long remainingMs(Note n, long shownAt, long now) {
         return durationMs(n) - (now - shownAt);
     }
+
+    /** What a click on a toast fires (stock: the content intent, else the first action's). */
+    public enum ClickTarget { CONTENT, FIRST_ACTION, NONE }
+
+    public static ClickTarget clickTarget(boolean hasContentIntent, boolean firstActionHasIntent) {
+        if (hasContentIntent) return ClickTarget.CONTENT;
+        if (firstActionHasIntent) return ClickTarget.FIRST_ACTION;
+        return ClickTarget.NONE;
+    }
+
+    /** Extra a sender sets to say its notification stays in the feed (stock name). */
+    public static final String EXTRA_PERSIST = "vrshell_aui_persist";
+
+    /**
+     * Whether the notification stays in the feed after its toast (stock order): the
+     * {@link #EXTRA_PERSIST} extra when the sender set it, else the VR extras' feed request
+     * when the sender sent VR extras, else the "persist by default" setting.
+     *
+     * @param persistExtra the extra's value, or null when it is not set
+     * @param vrFeedRequest the VR extras' feed request, or null when there are no VR extras
+     */
+    public static boolean staysInFeed(Boolean persistExtra, Boolean vrFeedRequest,
+            boolean persistByDefault) {
+        if (persistExtra != null) return persistExtra;
+        if (vrFeedRequest != null) return vrFeedRequest;
+        return persistByDefault;
+    }
+
+    /**
+     * The shell took focus over an app while a toast shows (the user pressed the menu
+     * button): stock opens the notifications panel for the primary toast when it stays in
+     * the feed and has something to click. Stock's Messenger, chats and people routes are
+     * account features and are dropped.
+     */
+    public static boolean focusOpensFeed(boolean staysInFeed, boolean hasClickAction) {
+        return staysInFeed && hasClickAction;
+    }
 }
