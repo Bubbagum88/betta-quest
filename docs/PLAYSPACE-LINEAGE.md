@@ -81,3 +81,24 @@ cd E:\Projects\quest1-root-project\tools\platform-tools
 .\adb -s 1PASH9A44Q9415 shell "su -c 'am broadcast -a com.oculus.vrshell.intent.action.LAUNCH -n io.github.bubbagum88.betta/io.github.bubbagum88.questshell.ShellLaunchReceiver -d systemux://guardian/setup'"
 .\adb -s 1PASH9A44Q9415 shell "cat /dev/q1track/playspace"
 ```
+
+## Settings, tracking loss and setup dialogs (from the Guardian read, 2026-12-17)
+
+Rewritten from the line-by-line read of v50 Guardian (quest1-DECOMP
+`research/meta-os/guardian-rewrite/`), behaviour only:
+
+- `core/GuardianSettings`: `guardian_settings.json` v6, config ids 1, 2, 6, 7,
+  10, 13, 16, 17, 19, 20 with stock's clamps (trigger distances at most 1 m;
+  unknown ids and calls while Guardian is off return -1). Head trigger
+  0.5 m is read; the hand, stationary and velocity defaults are Betta's
+  until a constants dump of `libguardian.so` gives stock's.
+- `core/GuardianTracking`: put on / lost / relocalising screens, black
+  variant (Lineage has no passthrough): settle 1.5 s, prolonged loss after
+  1.5 s more (tracking-lost dialog over black, exits only when tracking
+  returns), loading dots while relocalising, a system dialog wins.
+  Reason priority: too dark > too bright > no texture > lost.
+- `core/GuardianDialogs`: each Quest 1 setup dialog's buttons as stock's
+  action words (`setFloorHeight`, `startBoundaryMode`, `completeDrawing`, ...),
+  `cancel` only when cancellable, and the size check after drawing
+  (under 1 m a side: failed; under 2 m: not optimal; stock's own thresholds
+  are not printed, these are the sizes its text states).
