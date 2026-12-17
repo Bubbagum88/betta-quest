@@ -44,6 +44,10 @@ public class HomeActivity extends Activity {
         renderer.setMainSize(800, 500);   // stock's Library #main (spec 17 capture)
         renderer.setMainTitle("Library");
         renderer.setDock((ui, activity) -> screens.dock(ui));
+        // With Android's developer options on, the bar shows stock's debug tab at its left
+        // end (spec 60): widen the bar panel by the tab's room on both sides so the bar
+        // itself stays centred. Panel pixels are the bar layout's dp (density 1 there).
+        if (BarDebugTab.enabled(this)) renderer.setDockExtraWidth(2 * BarDebugTab.ROOM_DP);
         // No OpenXR runtime (or no panel): open Betta's flat screen, so
         // Home as the HOME app never leaves the headset without a launcher.
         renderer.setOnSetupFailed(() -> startActivity(

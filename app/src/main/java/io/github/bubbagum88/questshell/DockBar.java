@@ -69,6 +69,14 @@ final class DockBar implements ShellFeature {
     private String foregroundVrPkg;
     private Runnable activityWatch;
     private boolean otherPanelActive;
+    /** Whether this bar may show the debug tab (Home's bar panel, which leaves room for it). */
+    private final boolean debugTabAllowed;
+    private BarDebugTab debugTab;
+
+    DockBar() { this(false); }
+
+    /** @param debugTabAllowed true where the panel is {@link BarDebugTab#ROOM_DP} wider on each side */
+    DockBar(boolean debugTabAllowed) { this.debugTabAllowed = debugTabAllowed; }
 
     @Override
     public String title() {
@@ -94,7 +102,32 @@ final class DockBar implements ShellFeature {
         bindMiniIcon(root.findViewById(R.id.btn_settings), "Settings", "systemux://settings");
         tiles = root.findViewById(R.id.dock_tiles);
         librarySlot = root.findViewById(R.id.library_slot);
+        if (debugTabAllowed && BarDebugTab.enabled(parent.getContext())) return withDebugTab(root);
         return root;
+    }
+
+    /**
+     * Stock's debug tab (quest1-DECOMP spec 60 section 6) at the bar's left
+     * end: the tab first, so the bar draws over the part tucked under it,
+     * and the bar inset by the tab's room on both sides so it stays centred.
+     */
+    private View withDebugTab(View bar) {
+        Context context = bar.getContext();
+        float density = context.getResources().getDisplayMetrics().density;
+        BarDebugTab.HoverFrame frame = new BarDebugTab.HoverFrame(context);
+        debugTab = new BarDebugTab(host, context,
+                context.getColor(io.github.bubbagum88.questshell.core.R.color.vr_dock_bg));
+        frame.addView(debugTab.view(), new FrameLayout.LayoutParams(
+                Math.round(BarDebugTab.WIDTH_DP * density), ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.Gravity.START));
+        int room = Math.round(BarDebugTab.ROOM_DP * density);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        lp.leftMargin = room;
+        lp.rightMargin = room;
+        frame.addView(bar, lp);
+        frame.bind(debugTab, bar.findViewById(R.id.btn_profile));
+        return frame;
     }
 
     private void bindMiniIcon(View view, String label, String link) {
@@ -110,10 +143,12 @@ final class DockBar implements ShellFeature {
         }
         updateForegroundPackage();
         rebuildTiles();
+        if (debugTab != null) debugTab.resume();
     }
 
     @Override
     public void onHide() {
+        if (debugTab != null) debugTab.stop();
         if (activityWatch != null) {
             activityWatch.run();
             activityWatch = null;
