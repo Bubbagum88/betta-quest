@@ -291,7 +291,7 @@ address	status	betta	note
 001b46b0	read	-	Hand inverse bind pose lookup (all are filled when the cache is built; a missing one is an error).
 001b48f0	read	-	Hand pose lookup by pose id and hand, same rule.
 001b4e88	read	-	Loads a hand animation file from the hand_animations/ folder; failure is an error.
-001b56f4	read	-	Controller model change: on the runtime's model-changed event for /user/hand/left or right, reloads that hand's controller model and picks the controller profile (a profile3 entry is checked).
+001b56f4	read	-	Controller model change: on the model-changed event, asks the runtime which controller type each hand (/user/hand/left, /user/hand/right) has; type 2 uses the model name suffix profile3, any other uses the default suffix; then reloads both hands' controller models.
 001b71bc	read	-	Render-model setup (XR_FB_render_model): enumerate model paths, get properties, load; looks for /model_fb/controller/left and /right.
 001b72c4	read	-	Render-model loading over frames: starts a load per controller path, polls until the model is ready, then logs and hands the glTF bytes to the model cache.
 001b773c	read	-	Returns the loaded bytes of a controller render model (logs the size); an unknown path logs "not found".
