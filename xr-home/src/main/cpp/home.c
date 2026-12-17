@@ -73,6 +73,7 @@ typedef struct {
     float widthM, heightM;   // size in metres
     bool drawn;              // the chain holds a released image of the current size
     bool hidden;             // minimised: not drawn, not hit
+    bool passive;            // drawn but never hit: the pointer sees through it (a drag's icon)
     float rTop, rBottom;     // corner radius in image pixels, top and bottom edges (0: square)
     float handleZone;        // resize corners: zone in image pixels (0: not resizable, none drawn)
     float pitch;             // tilt about the panel's own x axis, radians (negative: face turned up)
@@ -830,7 +831,7 @@ static int ray_panels(Home *h, XrPosef aim, float *u, float *v, XrVector3f *hitP
     int index[MAX_PANELS], n = 0;               // the panels that were hit
     for (int i = 0; i < MAX_PANELS; i++) {
         Panel *p = &h->panels[i];
-        if (!p->used || p->hidden) continue;
+        if (!p->used || p->hidden || p->passive) continue;
         WmPresentation pr = {WM_SHAPE_FLAT,
                              {{p->pose.orientation.x, p->pose.orientation.y,
                                p->pose.orientation.z, p->pose.orientation.w},
@@ -1514,9 +1515,13 @@ static void frame(Home *h, const float *stMatrices) {
         glUseProgram(h->panelProgram);
         glActiveTexture(GL_TEXTURE0);
         glUniform1i(h->panelTexLoc, 0);
-        for (int i = 0; i < MAX_PANELS; i++) {
+        // Two passes: a quad layer is drawn in submission order, so passive panels (a dragged icon)
+        // go last and always end up on top.
+        for (int k = 0; k < 2 * MAX_PANELS; k++) {
+            int i = k % MAX_PANELS;
             Panel *p = &h->panels[i];
             if (!p->used || p->hidden || !p->chain.handle) continue;
+            if ((k >= MAX_PANELS) != p->passive) continue;
             // Redraw only when the surface has a new frame or the cursor moved; otherwise
             // the swapchain's last released image is submitted again.
             float on = h->hitPanel == i ? 1.0f : 0.0f;
@@ -1761,6 +1766,17 @@ JNIEXPORT void JNICALL JNI(nativeSetPanelHidden)(JNIEnv *env, jclass cls, jlong 
     h->panels[index].hidden = hidden == JNI_TRUE;
     if (h->panels[index].hidden && h->hitPanel == index) h->hitPanel = -1;
     h->panels[index].drawn = false;   // redraw once when it comes back
+}
+
+// Makes a panel passive (render thread): still drawn and submitted, but the pointer ray passes
+// through it, so a dragged icon held under the pointer never hides the panel behind it.
+JNIEXPORT void JNICALL JNI(nativeSetPanelPassive)(JNIEnv *env, jclass cls, jlong handle, jint index,
+                                                  jboolean passive) {
+    (void)env; (void)cls;
+    Home *h = (Home *)(intptr_t)handle;
+    if (index < 0 || index >= MAX_PANELS || !h->panels[index].used) return;
+    h->panels[index].passive = passive == JNI_TRUE;
+    if (h->panels[index].passive && h->hitPanel == index) h->hitPanel = -1;
 }
 
 // Gives a panel a new pixel size (render thread, between frames): its
