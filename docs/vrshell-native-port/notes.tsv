@@ -240,3 +240,13 @@ address	status	betta	note
 003365dc	rewritten	wm_layer_kind, wm_layer_quality_flags, wm_equirect_mapping	Builds a panel's frame layer. Skips it when the panel's alpha is 0 or below. Equirect shapes (12, 13) go out as equirect layers with a mapping chosen by shape and stereo layout (360: 1/3/2, 180: 4/6/5; anything else is a config error); screen shape 14 has its own layer; flat = quad, cylinders = cylinder (portrait flag for 3). A sub-rectangle is set when the shown part is under the full texture. Supersampling and sharpening settings 0/1/2 become layer flags. Every 72 frames it logs how many of them updated the texture.
 003377c0	rewritten	wm_tex_fit	Creates a panel surface layer (logs size and shape) and its draw program (colour factor, texture matrix). Texture matrix: mode 0 stretches the picture over its area; mode 1 fits it inside with bars, centred.
 00338c7c	rewritten	wm_uv_in_crop, wm_uv_clamp_crop	Ray test on a panel layer for the pointer: ray into panel space, hit gives uv and distance (model-mesh distance when the panel has a model). The hit counts as on content only when uv is in 0..1 and inside the crop rectangle. When the panel is held, uv is clamped onto the crop rectangle and the clamped point is turned back into world space.
+001d6a1c	read	-	OpenXR input setup: needs a platform instance and session, creates a hand tracker for each hand (XR_EXT_hand_tracking) and joins them with the left and right capacitive-touch hand providers. Betta Home already creates its hand trackers (home.c).
+001d7400	read	-	Looks up the extension functions it uses: hand tracker create/destroy, joint locate, hand mesh, keyboard space, device settings (bool, float, uint).
+001d9770	read	-	Container growth helper for the input state list; nothing to port.
+001da048	read	-	Small accessor; nothing to port.
+001dbf30	read	-	Reads one controller's action states into the shell's controller state: thumbstick x/y (active when either is non-zero), trigger value, grip value, the face buttons, menu and thumb rest touches, and the aim/grip poses, keeping the newest change time. Betta reads the same OpenXR actions directly.
+001dcc28	read	-	Per-hand lookup of the controller state (left or right only; anything else is an error).
+001dcec0	read	-	Per-hand lookup of the hand-tracking state, same rule.
+001dd0ac	read	-	Tracked keyboard description as JSON: trackedKeyboardId, name, size, flags.
+001dda10	read	-	Input update runs after the frame begins: it checks the frame's predicted display time matches the one the frame loop saw, then updates every device for that time.
+001ddd54	read	-	Controller pose update: needs a pose provider and a controller-type device; locates grip and aim spaces at the frame time and stores them with their valid flags.

@@ -11,7 +11,7 @@ panel geometry, input, drag and drop, control bar and bar host (quest1-DECOMP
 file named); **dropped** (Betta does not need it, reason given). Notes are our own
 words; no Meta code.
 
-**383 functions: 141 unread, 178 read, 58 rewritten, 6 dropped.**
+**383 functions: 131 unread, 188 read, 58 rewritten, 6 dropped.**
 
 ## Common/Layer/cpp (4/4)
 
@@ -354,7 +354,7 @@ words; no Meta code.
 | `003775a8` | `UIViewBase.cpp` | unread |  |  |
 | `003775f8` | `UIViewBase.cpp` | unread |  |  |
 
-## VrShell/Src/Input (36/54)
+## VrShell/Src/Input (46/54)
 
 | Function | File | Status | Betta | Note |
 | --- | --- | --- | --- | --- |
@@ -372,18 +372,18 @@ words; no Meta code.
 | `001cc444` | `InputManager.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_devices.c wm_devices_set_primary` | Primary/secondary pointer device: an unknown primary clears it; secondary "auto" = first other device in the table; unknown secondary clears it. Switch-time telemetry dropped. |
 | `001cc918` | `InputManager.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_devices.c wm_devices_remove` | Per-frame device update: a device that stops updating is removed; removing the primary clears primary and secondary, removing the secondary clears it. Removed hands/controllers are kept until their own fade-out ends (Betta: renderer's job). Calls the keyboard hand fade when a tracked keyboard is on. |
 | `001cf0e8` | `InputManager.cpp` | read |  | Stores whether hand system-gesture icons should draw (logged yes/no). |
-| `001d6a1c` | `InputOpenXr.cpp` | unread |  |  |
-| `001d7400` | `InputOpenXr.cpp` | unread |  |  |
-| `001d9770` | `InputOpenXr.cpp` | unread |  |  |
-| `001da048` | `InputOpenXr.cpp` | unread |  |  |
+| `001d6a1c` | `InputOpenXr.cpp` | read |  | OpenXR input setup: needs a platform instance and session, creates a hand tracker for each hand (XR_EXT_hand_tracking) and joins them with the left and right capacitive-touch hand providers. Betta Home already creates its hand trackers (home.c). |
+| `001d7400` | `InputOpenXr.cpp` | read |  | Looks up the extension functions it uses: hand tracker create/destroy, joint locate, hand mesh, keyboard space, device settings (bool, float, uint). |
+| `001d9770` | `InputOpenXr.cpp` | read |  | Container growth helper for the input state list; nothing to port. |
+| `001da048` | `InputOpenXr.cpp` | read |  | Small accessor; nothing to port. |
 | `001da16c` | `InputOpenXr.cpp` | read |  | Hand frame: locates hand joints per hand (needs a pose provider); a hand pointer pose is moved 2.5 cm along its own +Z; some points are taken as midpoints of two joints (0.5/0.5). Binding paths are data, not visible in the decompile. |
-| `001dbf30` | `InputOpenXr.cpp` | unread |  |  |
-| `001dcc28` | `InputOpenXr.cpp` | unread |  |  |
-| `001dcec0` | `InputOpenXr.cpp` | unread |  |  |
-| `001dd0ac` | `InputOpenXr.cpp` | unread |  |  |
+| `001dbf30` | `InputOpenXr.cpp` | read |  | Reads one controller's action states into the shell's controller state: thumbstick x/y (active when either is non-zero), trigger value, grip value, the face buttons, menu and thumb rest touches, and the aim/grip poses, keeping the newest change time. Betta reads the same OpenXR actions directly. |
+| `001dcc28` | `InputOpenXr.cpp` | read |  | Per-hand lookup of the controller state (left or right only; anything else is an error). |
+| `001dcec0` | `InputOpenXr.cpp` | read |  | Per-hand lookup of the hand-tracking state, same rule. |
+| `001dd0ac` | `InputOpenXr.cpp` | read |  | Tracked keyboard description as JSON: trackedKeyboardId, name, size, flags. |
 | `001dd620` | `InputOpenXr.cpp` | rewritten | `xr-home/src/main/cpp/wm/wm_devices.c wm_haptic_envelope` | Haptic clip playback per hand: bytes /255 -> amplitudes, 2 ms per sample (duration = n * 2,000,000 ns), sent as an amplitude-envelope vibration (OpenXR type 1000173001); a controller of the second kind may use its own alternative clip; an empty clip asserts; failures are logged. |
-| `001dda10` | `InputOpenXr.cpp` | unread |  |  |
-| `001ddd54` | `InputOpenXr.cpp` | unread |  |  |
+| `001dda10` | `InputOpenXr.cpp` | read |  | Input update runs after the frame begins: it checks the frame's predicted display time matches the one the frame loop saw, then updates every device for that time. |
+| `001ddd54` | `InputOpenXr.cpp` | read |  | Controller pose update: needs a pose provider and a controller-type device; locates grip and aim spaces at the frame time and stores them with their valid flags. |
 | `001f7610` | `ObjectTraceComparator.cpp` | unread |  |  |
 | `001eab3c` | `OpenXrActionStateHelpers.cpp` | read |  | Boolean action state read (asserts success). |
 | `001eabd0` | `OpenXrActionStateHelpers.cpp` | read |  | Float action state read (asserts success). |
