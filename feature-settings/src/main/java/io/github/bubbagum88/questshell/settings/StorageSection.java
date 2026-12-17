@@ -89,126 +89,204 @@ final class StorageSection implements SettingsSection {
             List<StorageMeter.Part> parts = StorageMeter.parts(counted, partition, free, manyUsers);
             manage.post(() -> {
                 showParts(context, meter, legend, parts);
-                showManage(context, manage, apps, StorageSort.DEFAULT, new LinkedHashSet<>());
+                new Manage(context, manage, apps).show();
             });
         }, "storage").start();
         return box;
     }
 
     /**
-     * "Manage storage": the user's apps in the chosen order, each with its size and last use,
-     * a box to select it, and while any are selected an Uninstall bar (stock's multi-select
-     * mode). Uninstall asks first, in place (Settings is a panel, dialogs can't be seen), then
-     * goes through Betta's root helper, which refuses system packages and Betta itself.
+     * "Manage storage", stock's list under the meter: a Show choice (apps, videos, pictures,
+     * downloads), a Sort choice, one row per item with "size - date" and a select box, and
+     * while any are selected a bar to remove them. Apps go through Betta's root helper
+     * (it refuses system packages and Betta); files are deleted through the media index.
+     * Removing asks first, in place (Settings is a panel, dialogs can't be seen there).
      */
-    private static void showManage(Context context, LinearLayout manage, List<StorageSort.Item> apps,
-                                   StorageSort.Order order, Set<String> selected) {
-        manage.removeAllViews();
-        android.widget.TextView heading = Ui.text(context, "Manage storage");
-        heading.setTextIsSelectable(false);
-        heading.setTextSize(TypedValue.COMPLEX_UNIT_SP, Ui.ROW_TEXT_SP);
-        manage.addView(heading);
-        StorageSort.Order[] orders = StorageSort.Order.values();
-        RootOptions.Option[] options = new RootOptions.Option[orders.length];
-        for (int i = 0; i < orders.length; i++) options[i] = new RootOptions.Option(orders[i].label, orders[i].name());
-        manage.addView(Ui.choice(context, "Sort", options, order.ordinal(),
-                picked -> showManage(context, manage, apps, StorageSort.Order.of(picked), selected)));
+    private static final class Manage {
+        private final Context context;
+        private final LinearLayout view;
+        private final Map<StorageKinds.Kind, List<StorageSort.Item>> items = new EnumMap<>(StorageKinds.Kind.class);
+        private final Set<String> selected = new LinkedHashSet<>();
+        private StorageKinds.Kind kind = StorageKinds.DEFAULT;
+        private StorageSort.Order order = StorageSort.DEFAULT;
 
-        if (!selected.isEmpty()) manage.addView(selectionBar(context, manage, apps, order, selected));
-        if (apps.isEmpty()) {
-            manage.addView(Ui.text(context, "No apps you installed."));
-            return;
+        Manage(Context context, LinearLayout view, List<StorageSort.Item> apps) {
+            this.context = context;
+            this.view = view;
+            items.put(StorageKinds.Kind.APPS, apps);
         }
-        Locale locale = context.getResources().getConfiguration().getLocales().get(0);
-        java.text.DateFormat dates = new java.text.SimpleDateFormat(
-                android.text.format.DateFormat.getBestDateTimePattern(locale, "yyyyMMdd"), locale);
-        for (StorageSort.Item item : StorageSort.sorted(apps, order, locale)) {
-            CheckBox row = new CheckBox(context);
-            row.setText(item.label + "\n" + StorageSort.detail(
-                    Formatter.formatShortFileSize(context, item.bytes),
-                    dates.format(new java.util.Date(item.lastUsed)), item.lastUsed));
-            row.setTextColor(Themes.current(context).text);
-            row.setTextSize(TypedValue.COMPLEX_UNIT_SP, Ui.ROW_TEXT_SP);
-            row.setMinHeight(Ui.dp(context, Ui.ROW_MIN_HEIGHT));
-            row.setChecked(selected.contains(item.packageName));
-            row.setOnCheckedChangeListener((v, on) -> {
-                boolean changed = on ? selected.add(item.packageName) : selected.remove(item.packageName);
-                if (changed) showManage(context, manage, apps, order, selected);
-            });
-            manage.addView(row);
+
+        void show() {
+            view.removeAllViews();
+            android.widget.TextView heading = Ui.text(context, "Manage storage");
+            heading.setTextIsSelectable(false);
+            heading.setTextSize(TypedValue.COMPLEX_UNIT_SP, Ui.ROW_TEXT_SP);
+            view.addView(heading);
+
+            StorageKinds.Kind[] kinds = StorageKinds.Kind.values();
+            RootOptions.Option[] shown = new RootOptions.Option[kinds.length];
+            for (int i = 0; i < kinds.length; i++) shown[i] = new RootOptions.Option(kinds[i].label, kinds[i].name());
+            view.addView(Ui.choice(context, "Show", shown, kind.ordinal(), picked -> {
+                kind = StorageKinds.Kind.of(picked);
+                selected.clear(); // stock clears the selection when the filter changes
+                show();
+            }));
+            StorageSort.Order[] orders = StorageSort.Order.values();
+            RootOptions.Option[] options = new RootOptions.Option[orders.length];
+            for (int i = 0; i < orders.length; i++) options[i] = new RootOptions.Option(orders[i].label, orders[i].name());
+            view.addView(Ui.choice(context, "Sort", options, order.ordinal(), picked -> {
+                order = StorageSort.Order.of(picked);
+                show();
+            }));
+
+            List<StorageSort.Item> list = items.get(kind);
+            if (list == null) {
+                view.addView(Ui.text(context, "Reading " + kind.label.toLowerCase(Locale.ROOT) + "..."));
+                StorageKinds.Kind loading = kind;
+                Context app = context.getApplicationContext();
+                new Thread(() -> {
+                    List<StorageSort.Item> found = media(app, loading);
+                    view.post(() -> {
+                        items.put(loading, found);
+                        if (kind == loading) show();
+                    });
+                }, "storage-media").start();
+                return;
+            }
+            if (!selected.isEmpty()) view.addView(selectionBar());
+            if (list.isEmpty()) {
+                view.addView(Ui.text(context, kind.empty));
+                return;
+            }
+            Locale locale = context.getResources().getConfiguration().getLocales().get(0);
+            java.text.DateFormat dates = new java.text.SimpleDateFormat(
+                    android.text.format.DateFormat.getBestDateTimePattern(locale, "yyyyMMdd"), locale);
+            for (StorageSort.Item item : StorageSort.sorted(list, order, locale)) {
+                CheckBox row = new CheckBox(context);
+                row.setText(item.label + "\n" + StorageSort.detail(
+                        Formatter.formatShortFileSize(context, item.bytes),
+                        dates.format(new java.util.Date(item.lastUsed)), item.lastUsed));
+                row.setTextColor(Themes.current(context).text);
+                row.setTextSize(TypedValue.COMPLEX_UNIT_SP, Ui.ROW_TEXT_SP);
+                row.setMinHeight(Ui.dp(context, Ui.ROW_MIN_HEIGHT));
+                row.setChecked(selected.contains(item.packageName));
+                row.setOnCheckedChangeListener((v, on) -> {
+                    boolean changed = on ? selected.add(item.packageName) : selected.remove(item.packageName);
+                    if (changed) show();
+                });
+                view.addView(row);
+            }
         }
-    }
 
-    private static View selectionBar(Context context, LinearLayout manage, List<StorageSort.Item> apps,
-                                     StorageSort.Order order, Set<String> selected) {
-        LinearLayout bar = new LinearLayout(context);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        android.widget.TextView count = Ui.text(context, selected.size() + " selected");
-        count.setTextIsSelectable(false);
-        bar.addView(count, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        Button clear = new Button(context);
-        clear.setText("Clear");
-        clear.setOnClickListener(v -> {
-            selected.clear();
-            showManage(context, manage, apps, order, selected);
-        });
-        bar.addView(clear);
-        Button uninstall = new Button(context);
-        uninstall.setText("Uninstall");
-        uninstall.setOnClickListener(v -> {
-            bar.removeAllViews();
-            LinearLayout ask = Ui.column(context);
-            ask.addView(Ui.text(context, "Uninstall " + selected.size()
-                    + (selected.size() == 1 ? " app" : " apps")
-                    + "? Its saved data and games on this headset may be lost for good."));
-            Button yes = new Button(context);
-            yes.setText("Uninstall");
-            yes.setOnClickListener(w -> uninstallAll(context, manage, apps, order, selected, ask));
-            Button no = new Button(context);
-            no.setText("Cancel");
-            no.setOnClickListener(w -> showManage(context, manage, apps, order, selected));
-            ask.addView(yes);
-            ask.addView(no);
-            bar.addView(ask, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        });
-        bar.addView(uninstall);
-        return bar;
-    }
-
-    private static void uninstallAll(Context context, LinearLayout manage, List<StorageSort.Item> apps,
-                                     StorageSort.Order order, Set<String> selected, LinearLayout ask) {
-        ask.removeAllViews();
-        ask.addView(Ui.text(context, "Uninstalling..."));
-        List<String> packages = new ArrayList<>(selected);
-        Context app = context.getApplicationContext();
-        new Thread(() -> {
-            List<String> failed = new ArrayList<>();
-            for (String pkg : packages) {
-                String answer;
-                try {
-                    answer = io.github.bubbagum88.questshell.core.Helper.request(app, AppCommands.uninstall(pkg));
-                } catch (IllegalArgumentException refused) {
-                    answer = refused.getMessage();
-                }
-                if (answer == null || !answer.startsWith("ok")) failed.add(pkg + ": " + answer);
-            }
-            List<StorageSort.Item> left = new ArrayList<>();
-            for (StorageSort.Item item : apps) {
-                if (!packages.contains(item.packageName) || failedHas(failed, item.packageName)) left.add(item);
-            }
-            manage.post(() -> {
+        private View selectionBar() {
+            LinearLayout bar = new LinearLayout(context);
+            bar.setGravity(Gravity.CENTER_VERTICAL);
+            android.widget.TextView count = Ui.text(context, selected.size() + " selected");
+            count.setTextIsSelectable(false);
+            bar.addView(count, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            Button clear = new Button(context);
+            clear.setText("Clear");
+            clear.setOnClickListener(v -> {
                 selected.clear();
-                showManage(context, manage, left, order, selected);
-                if (!failed.isEmpty()) {
-                    manage.addView(Ui.text(context, "Not uninstalled:\n" + String.join("\n", failed)), 1);
-                }
+                show();
             });
-        }, "storage-uninstall").start();
+            bar.addView(clear);
+            Button remove = new Button(context);
+            remove.setText(kind.action);
+            remove.setOnClickListener(v -> {
+                bar.removeAllViews();
+                LinearLayout ask = Ui.column(context);
+                ask.addView(Ui.text(context, StorageKinds.confirm(kind, selected.size())));
+                Button yes = new Button(context);
+                yes.setText(kind.action);
+                yes.setOnClickListener(w -> removeAll(ask));
+                Button no = new Button(context);
+                no.setText("Cancel");
+                no.setOnClickListener(w -> show());
+                ask.addView(yes);
+                ask.addView(no);
+                bar.addView(ask, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            });
+            bar.addView(remove);
+            return bar;
+        }
+
+        private void removeAll(LinearLayout ask) {
+            ask.removeAllViews();
+            ask.addView(Ui.text(context, kind == StorageKinds.Kind.APPS ? "Uninstalling..." : "Deleting..."));
+            List<String> ids = new ArrayList<>(selected);
+            StorageKinds.Kind removing = kind;
+            Context app = context.getApplicationContext();
+            new Thread(() -> {
+                List<String> failed = new ArrayList<>();
+                List<String> gone = new ArrayList<>();
+                for (String id : ids) {
+                    String why = removing == StorageKinds.Kind.APPS ? uninstall(app, id) : delete(app, id);
+                    if (why == null) gone.add(id); else failed.add(id + ": " + why);
+                }
+                view.post(() -> {
+                    List<StorageSort.Item> left = new ArrayList<>();
+                    for (StorageSort.Item item : items.get(removing)) {
+                        if (!gone.contains(item.packageName)) left.add(item);
+                    }
+                    items.put(removing, left);
+                    selected.clear();
+                    show();
+                    if (!failed.isEmpty()) {
+                        view.addView(Ui.text(context, "Not removed:\n" + String.join("\n", failed)), 1);
+                    }
+                });
+            }, "storage-remove").start();
+        }
     }
 
-    private static boolean failedHas(List<String> failed, String pkg) {
-        for (String line : failed) if (line.startsWith(pkg + ": ")) return true;
-        return false;
+    /** Null when the helper uninstalled {@code pkg}, else why not. */
+    private static String uninstall(Context context, String pkg) {
+        String answer;
+        try {
+            answer = io.github.bubbagum88.questshell.core.Helper.request(context, AppCommands.uninstall(pkg));
+        } catch (IllegalArgumentException refused) {
+            return refused.getMessage();
+        }
+        return answer != null && answer.startsWith("ok") ? null
+                : answer == null ? "Betta's root helper didn't answer" : answer;
+    }
+
+    /** Null when the media index deleted the file at content URI {@code id}, else why not. */
+    private static String delete(Context context, String id) {
+        try {
+            int rows = context.getContentResolver().delete(Uri.parse(id), null, null);
+            return rows > 0 ? null : "not found";
+        } catch (RuntimeException e) {
+            return e.getClass().getSimpleName() + ": " + e.getMessage();
+        }
+    }
+
+    /** One kind of file from the media index, newest first; id is the file's content URI. */
+    private static List<StorageSort.Item> media(Context context, StorageKinds.Kind kind) {
+        Uri base;
+        switch (kind) {
+            case VIDEOS: base = MediaStore.Video.Media.EXTERNAL_CONTENT_URI; break;
+            case PICTURES: base = MediaStore.Images.Media.EXTERNAL_CONTENT_URI; break;
+            case DOWNLOADS: base = MediaStore.Downloads.EXTERNAL_CONTENT_URI; break;
+            default: return new ArrayList<>();
+        }
+        List<StorageSort.Item> out = new ArrayList<>();
+        String[] columns = {MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME,
+                MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.DATE_MODIFIED};
+        try (Cursor c = context.getContentResolver().query(base, columns, null, null, null)) {
+            if (c == null) return out;
+            while (c.moveToNext()) {
+                String name = c.getString(1);
+                out.add(new StorageSort.Item(
+                        android.content.ContentUris.withAppendedId(base, c.getLong(0)).toString(),
+                        name == null ? "(no name)" : name, c.getLong(2),
+                        StorageKinds.modifiedMillis(c.getLong(3))));
+            }
+        } catch (RuntimeException e) {
+            android.util.Log.i("BettaStorage", "media list not readable: " + base + " " + e);
+        }
+        return out;
     }
 
     private static void showParts(Context context, MeterView meter, LinearLayout legend,

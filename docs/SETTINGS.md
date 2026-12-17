@@ -61,9 +61,10 @@ value pattern to `AndroidSettings` first (the helper refuses anything not listed
 Some pages need more than a switch: `AppsSection` (Manage apps: version, size, open, force stop,
 clear data, uninstall, nine runtime permissions), `StorageSection` (free space against the headset's
 nominal size, a 16 dp meter of apps / pictures / videos / downloads / system / free with a colour
-legend, as the stock storage page draws it; rules in `StorageMeter`; "Manage storage", the user's apps with size and last use in six
-orders (`StorageSort`, largest first by default), select several and uninstall them through the
-root helper after an in-place confirm; "Clear all app caches"), `AboutSection` / `AboutText` (software versions, legal line, Wi-Fi MAC address),
+legend, as the stock storage page draws it; rules in `StorageMeter`; "Manage storage": Show apps, videos, pictures or downloads
+(`StorageKinds`), each with size and date in six orders (`StorageSort`, largest first by
+default); select several and uninstall apps through the root helper or delete files through the
+media index, after an in-place confirm; "Clear all app caches"), `AboutSection` / `AboutText` (software versions, legal line, Wi-Fi MAC address),
 `AndroidPagesSection` (buttons that open Android's own pages: Developer options, Apps, Date & time,
 App notifications, Default apps), and the older Betta sections (backlight, LED, pins, app names,
 appearance, pairing, tweaks, telemetry switches).
@@ -123,5 +124,5 @@ across a reboot have not been tested.
 
 Pure rules run with plain `javac` and JUnit, no Android SDK: `AndroidSettingsTest`,
 `SystemPropsTest`, `LocalesTest`, `TimeZonesTest`, `AppCommandsTest` (core), `SettingCatalogueTest`,
-`AboutTextTest`, `SettingsTextTest`, `StorageMeterTest`, `StorageSortTest` (feature-settings), `SettingsFileTest` (core), `RadiosTest` (quick settings). The Android
+`AboutTextTest`, `SettingsTextTest`, `StorageMeterTest`, `StorageSortTest`, `StorageKindsTest` (feature-settings), `SettingsFileTest` (core), `RadiosTest` (quick settings). The Android
 view code is only compiled in CI; none of it has run on a headset.
