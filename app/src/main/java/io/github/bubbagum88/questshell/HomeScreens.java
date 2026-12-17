@@ -69,7 +69,7 @@ final class HomeScreens {
     PanelContent dock(Context ui) {
         // Main's DockBar, as the systemux flavor shows on VrShell's bar layer: the bar is the
         // whole panel (no padding, no panel background; the bar draws its own rounded fill).
-        PanelContent c = content(ui, Collections.singletonList(new Untitled(new DockBar(), true)), "");
+        PanelContent c = content(ui, Collections.singletonList(new Untitled(new DockBar(true), true)), "");
         c.view().setPadding(0, 0, 0, 0);
         c.view().setBackgroundColor(android.graphics.Color.TRANSPARENT);
         return c;
