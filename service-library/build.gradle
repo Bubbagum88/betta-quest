@@ -1,0 +1,14 @@
+plugins { id 'com.android.library' }
+
+// App library backend (stream 5): installed, launchable apps from Android's
+// package manager with stock's library column names, served read-only by a
+// content provider. No store, account or Meta server. docs/SERVICE-LIBRARY.md.
+android {
+    namespace 'io.github.bubbagum88.questshell.service.library'
+    compileSdk 34
+    defaultConfig { minSdk 29 }
+}
+dependencies {
+    implementation project(':core')
+    testImplementation 'junit:junit:4.13.2'
+}
