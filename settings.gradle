@@ -14,6 +14,7 @@ include ':feature-destination'
 include ':feature-dialogs'
 include ':feature-contextmenu'
 // System services backend: headless, no UI.
+include ':service-alerts'
 include ':service-library'
 include ':app'
 include ':xr-probe'

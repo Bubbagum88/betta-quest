@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Betta's own wording (not stock's). Shown by the notification fallback
+     until the dialog UI draws alerts itself. -->
+<resources>
+    <string name="alerts_channel">System alerts</string>
+    <string name="alerts_title">Headset alert</string>
+    <string name="alert_controller">A controller is too hot. Put it down for a while.</string>
+    <string name="alert_controller_battery">A controller battery is too hot. Put the controller down for a while.</string>
+    <string name="alert_fan">The headset fan isn\'t working. The headset may get hot.</string>
+    <string name="alert_external">The headset is getting hot. Move out of the sun or somewhere cooler.</string>
+    <string name="alert_soc">The headset is too hot and will turn off to cool down.</string>
+    <string name="alert_battery">The battery is too hot. The headset will turn off to cool down.</string>
+</resources>
