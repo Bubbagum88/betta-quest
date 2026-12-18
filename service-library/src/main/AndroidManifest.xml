@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Read-only; LibraryProvider checks the caller for full rows itself.
+             The authority follows the app id, so two Betta builds never clash,
+             and neither clashes with Meta's OCMS. -->
+        <provider
+            android:name="io.github.bubbagum88.questshell.service.library.LibraryProvider"
+            android:authorities="${applicationId}.library"
+            android:exported="true" />
+    </application>
+</manifest>
