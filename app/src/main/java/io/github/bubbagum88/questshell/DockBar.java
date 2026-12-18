@@ -2,7 +2,10 @@ package io.github.bubbagum88.questshell;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
+import android.view.MotionEvent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -22,6 +25,8 @@ import io.github.bubbagum88.questshell.core.ShellFeature;
 import io.github.bubbagum88.questshell.core.ShellHost;
 import io.github.bubbagum88.questshell.core.VrDepth;
 import io.github.bubbagum88.questshell.core.VrTooltips;
+import io.github.bubbagum88.questshell.notifications.Note;
+import io.github.bubbagum88.questshell.notifications.NotificationHub;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -73,11 +78,71 @@ final class DockBar implements ShellFeature {
     private final boolean debugTabAllowed;
     private BarDebugTab debugTab;
     private BarStatusPill statusPill;
-    /** Apps whose tile the bar already showed, so only a new one animates in (spec 60 section 8). */
-    private final Set<String> shownTiles = new HashSet<>();
-    private boolean tilesBuilt;
+    /** Motion of the row (spec 60 section 8): off for the first fill, on once the row has been shown. */
+    private boolean tilesBuilt, rowTransitionOn;
+    private final android.animation.LayoutTransition rowTransition = makeRowTransition();
     private static final long TILE_ANIM_MS = 300;
+
+    /** What the row keeps on each of its views, so a rebuild can tell which to keep, update or remove. */
+    private static final class Shown {
+        final String key;
+        AppEntry app;
+        Shown(String key, AppEntry app) { this.key = key; this.app = app; }
+    }
+
+    /** One wanted place in the row: made if new, updated in place if it is already there. */
+    private static final class RowItem {
+        final String key;
+        final java.util.function.Supplier<View> make;
+        final Consumer<View> update;
+        RowItem(String key, java.util.function.Supplier<View> make, Consumer<View> update) {
+            this.key = key; this.make = make; this.update = update;
+        }
+    }
+
+    /**
+     * Stock's row motion: a tile appears fading and scaling 0 to 1, goes fading and
+     * scaling to -1 (through zero), and the others slide to make room, 300 ms each.
+     */
+    private static android.animation.LayoutTransition makeRowTransition() {
+        android.animation.LayoutTransition lt = new android.animation.LayoutTransition();
+        lt.setDuration(TILE_ANIM_MS);
+        lt.setAnimator(android.animation.LayoutTransition.APPEARING,
+                android.animation.ObjectAnimator.ofPropertyValuesHolder((Object) null,
+                        android.animation.PropertyValuesHolder.ofFloat("alpha", 0f, 1f),
+                        android.animation.PropertyValuesHolder.ofFloat("scaleX", 0f, 1f),
+                        android.animation.PropertyValuesHolder.ofFloat("scaleY", 0f, 1f)));
+        lt.setAnimator(android.animation.LayoutTransition.DISAPPEARING,
+                android.animation.ObjectAnimator.ofPropertyValuesHolder((Object) null,
+                        android.animation.PropertyValuesHolder.ofFloat("alpha", 1f, 0f),
+                        android.animation.PropertyValuesHolder.ofFloat("scaleX", 1f, -1f),
+                        android.animation.PropertyValuesHolder.ofFloat("scaleY", 1f, -1f)));
+        return lt;
+    }
     private View profileButton, bellButton;
+    /** Notifications the user has already seen: the badge counts only those not in here (spec 60 section 7). */
+    private static final Set<String> SEEN_NOTES = new HashSet<>();
+    private android.graphics.drawable.GradientDrawable bellBadge;
+    private boolean bellBadgeShown;
+    private final Runnable notesChanged = this::updateBellBadge;
+
+    /**
+     * What the host offers for dragging a pinned tile off the bar (spec 60
+     * section 5): the drag layer and drop area live in the renderer, which
+     * reports where the pointer was let go.
+     */
+    interface DragHost {
+        /** Starts the drag while the pointer is still pressed; {@code end} gets (on the drop area, v). */
+        void start(android.graphics.drawable.Drawable icon, boolean removable,
+                   java.util.function.BiConsumer<Boolean, Float> end);
+    }
+
+    private DragHost dragHost;
+
+    DockBar setDragHost(DragHost dragHost) {
+        this.dragHost = dragHost;
+        return this;
+    }
 
     DockBar() { this(false); }
 
@@ -107,7 +172,8 @@ final class DockBar implements ShellFeature {
         bindStatusButton(profileButton, "Profile", "systemux://profile",
                 PANELAPP + "profile.ProfilePanelService");
         bindStatusButton(bellButton, "Notifications", "systemux://notifications",
-                PANELAPP + "notifications.NotificationsPanelService");
+                PANELAPP + "notifications.NotificationsPanelService", this::markNotesSeen);
+        bellButton.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> placeBellBadge());
         statusPill = new BarStatusPill(parent.getContext());
         statusPill.view().setBackgroundResource(R.drawable.bar_status_bg);
         ((FrameLayout) root.findViewById(R.id.status_slot)).addView(statusPill.view());
@@ -143,6 +209,51 @@ final class DockBar implements ShellFeature {
         return frame;
     }
 
+    /** Opening the bell clears its badge: every notification there now counts as seen. */
+    private void markNotesSeen() {
+        for (Note n : NotificationHub.notes()) SEEN_NOTES.add(n.key);
+        updateBellBadge();
+    }
+
+    /**
+     * The bell's badge: a 10 dp dot at its top right while there is a
+     * notification not seen yet (spec 60 section 7), drawn on the button's overlay.
+     */
+    private void updateBellBadge() {
+        if (bellButton == null) return;
+        Set<String> live = new HashSet<>();
+        boolean unread = false;
+        for (Note n : NotificationHub.notes()) {
+            live.add(n.key);
+            if (!SEEN_NOTES.contains(n.key)) unread = true;
+        }
+        SEEN_NOTES.retainAll(live);   // a gone notification need not be remembered
+        if (bellBadge == null) {
+            Context c = bellButton.getContext();
+            bellBadge = new android.graphics.drawable.GradientDrawable();
+            bellBadge.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            bellBadge.setColor(c.getColor(io.github.bubbagum88.questshell.core.R.color.vr_btn_primary));
+            bellBadge.setStroke(Math.max(1, Math.round(c.getResources().getDisplayMetrics().density)),
+                    c.getColor(io.github.bubbagum88.questshell.core.R.color.vr_panel_bg));
+        }
+        if (unread && !bellBadgeShown) {
+            placeBellBadge();
+            bellButton.getOverlay().add(bellBadge);
+            bellBadgeShown = true;
+        } else if (!unread && bellBadgeShown) {
+            bellButton.getOverlay().remove(bellBadge);
+            bellBadgeShown = false;
+        }
+    }
+
+    private void placeBellBadge() {
+        if (bellBadge == null || bellButton == null) return;
+        float d = bellButton.getResources().getDisplayMetrics().density;
+        int size = Math.round(10 * d), right = bellButton.getWidth() - Math.round(6 * d);
+        int top = Math.round(5 * d);
+        bellBadge.setBounds(right - size, top, right, top + size);
+    }
+
     /** A status button shows "selected" while its panel is in front (spec 60 section 3). */
     private void updateSelected() {
         if (profileButton == null) return;
@@ -166,7 +277,13 @@ final class DockBar implements ShellFeature {
      * (Home hosts these screens itself) it simply opens the route.
      */
     private void bindStatusButton(View view, String label, String link, String serviceClass) {
+        bindStatusButton(view, label, link, serviceClass, null);
+    }
+
+    private void bindStatusButton(View view, String label, String link, String serviceClass,
+                                  Runnable onPress) {
         view.setOnClickListener(v -> {
+            if (onPress != null) onPress.run();
             RunningApp panel = panelServices.get(host.context().getPackageName() + "/" + serviceClass);
             boolean has = panel != null && !panel.panelIds.isEmpty();
             switch (BarActions.statusButton(has && panel.isBackground(), has && !panel.isBackground())) {
@@ -188,12 +305,15 @@ final class DockBar implements ShellFeature {
         rebuildTiles();
         if (debugTab != null) debugTab.resume();
         if (statusPill != null) statusPill.resume();
+        NotificationHub.watch(notesChanged);
+        updateBellBadge();
     }
 
     @Override
     public void onHide() {
         if (debugTab != null) debugTab.stop();
         if (statusPill != null) statusPill.stop();
+        NotificationHub.unwatch(notesChanged);
         if (activityWatch != null) {
             activityWatch.run();
             activityWatch = null;
@@ -334,7 +454,6 @@ final class DockBar implements ShellFeature {
 
     private void rebuildTiles() {
         if (tiles == null || host == null) return;
-        tiles.removeAllViews();
         Context context = tiles.getContext();
         float density = context.getResources().getDisplayMetrics().density;
 
@@ -345,36 +464,28 @@ final class DockBar implements ShellFeature {
             if (!app.hidden) visible.add(app.packageName);
         }
 
+        List<RowItem> items = new ArrayList<>();
         Set<String> added = new HashSet<>();
         List<String> pins = host.pins().list();
         for (String pkg : pins) {
             if (added.add(pkg)) {
                 AppEntry app = byPkg.get(pkg);
-                if (app != null) {
-                    addTile(app);
-                }
-            }
-        }
-
-        List<String> recents = host.recents().visible(pins, visible);
-        List<AppEntry> validRecents = new ArrayList<>();
-        for (String pkg : recents) {
-            if (!added.contains(pkg)) {
-                AppEntry app = byPkg.get(pkg);
-                if (app != null) {
-                    validRecents.add(app);
-                }
+                if (app != null) items.add(appItem(app));
             }
         }
 
         // Library follows the pins; a divider then separates what comes after it
-        tiles.addView(systemIconTile(context, R.drawable.ic_library, "Library",
-                "systemux://library", "com.oculus.panelapp.library.LibraryPanelService"));
-        int afterLibrary = tiles.getChildCount();
+        items.add(libraryItem(context));
+        int afterLibrary = items.size();
 
-        for (AppEntry app : validRecents) {
-            added.add(app.packageName);
-            addTile(app);
+        for (String pkg : host.recents().visible(pins, visible)) {
+            if (!added.contains(pkg)) {
+                AppEntry app = byPkg.get(pkg);
+                if (app != null) {
+                    added.add(pkg);
+                    items.add(appItem(app));
+                }
+            }
         }
 
         String self = host.context().getPackageName();
@@ -382,15 +493,95 @@ final class DockBar implements ShellFeature {
             if (pkg.equals(self) || "com.oculus.vrshell".equals(pkg) || "com.oculus.shellenv".equals(pkg)) {
                 continue;
             }
-            if (added.add(pkg)) addTile(byPkg.get(pkg));
+            AppEntry app = byPkg.get(pkg);
+            if (app != null && added.add(pkg)) items.add(appItem(app));
         }
         if (foregroundVrPkg != null && added.add(foregroundVrPkg)) {
-            addTile(byPkg.get(foregroundVrPkg));
+            AppEntry app = byPkg.get(foregroundVrPkg);
+            if (app != null) items.add(appItem(app));
         }
-        if (tiles.getChildCount() > afterLibrary) {
-            tiles.addView(createSeparator(context, density), afterLibrary);
+        if (items.size() > afterLibrary) {
+            items.add(afterLibrary, new RowItem("divider", () -> {
+                View sep = createSeparator(context, density);
+                sep.setTag(new Shown("divider", null));
+                return sep;
+            }, v -> { }));
         }
-        animateNewTiles();
+        reconcileRow(items);
+    }
+
+    /**
+     * Brings the row to the wanted items without rebuilding it whole, so stock's
+     * motion can play (spec 60 section 8): tiles that are gone leave, new ones
+     * arrive, the rest are updated where they stand and slide to make room. A
+     * change of order is done without motion.
+     */
+    private void reconcileRow(List<RowItem> items) {
+        Map<String, View> have = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < tiles.getChildCount(); i++) {
+            View c = tiles.getChildAt(i);
+            if (c.getTag() instanceof Shown) have.put(((Shown) c.getTag()).key, c);
+        }
+        Set<String> want = new HashSet<>();
+        for (RowItem it : items) want.add(it.key);
+        List<String> keptNow = new ArrayList<>(), keptWanted = new ArrayList<>();
+        for (String k : have.keySet()) if (want.contains(k)) keptNow.add(k);
+        for (RowItem it : items) if (have.containsKey(it.key)) keptWanted.add(it.key);
+        boolean reorder = !keptNow.equals(keptWanted);
+
+        setRowTransition(tilesBuilt && !reorder);
+        for (Map.Entry<String, View> e : have.entrySet()) {
+            if (!want.contains(e.getKey())) tiles.removeView(e.getValue());
+        }
+        if (reorder) {
+            for (int i = 0; i < keptWanted.size(); i++) {
+                View v = have.get(keptWanted.get(i));
+                if (tiles.getChildAt(i) != v) {
+                    tiles.removeView(v);
+                    tiles.addView(v, i);
+                }
+            }
+        }
+        for (int p = 0; p < items.size(); p++) {
+            RowItem it = items.get(p);
+            View existing = have.get(it.key);
+            if (existing != null) it.update.accept(existing);
+            else tiles.addView(it.make.get(), p);
+        }
+        if (!apps.isEmpty()) tilesBuilt = true;
+        setRowTransition(tilesBuilt);
+    }
+
+    /** Switching the transition cancels what it is playing, so only do it when it changes. */
+    private void setRowTransition(boolean on) {
+        if (on == rowTransitionOn) return;
+        tiles.setLayoutTransition(on ? rowTransition : null);
+        rowTransitionOn = on;
+    }
+
+    private RowItem appItem(AppEntry first) {
+        final Context context = tiles.getContext();
+        return new RowItem(first.packageName, () -> {
+            Shown shown = new Shown(first.packageName, first);
+            View tile = buildAppTile(context, shown);
+            tile.setTag(shown);
+            return tile;
+        }, tile -> {
+            Shown shown = (Shown) tile.getTag();
+            shown.app = first;
+            refreshAppTile(tile, shown);
+        });
+    }
+
+    private RowItem libraryItem(Context context) {
+        final String fullName = host.context().getPackageName()
+                + "/com.oculus.panelapp.library.LibraryPanelService";
+        return new RowItem("library", () -> {
+            View tile = systemIconTile(context, R.drawable.ic_library, "Library",
+                    "systemux://library", "com.oculus.panelapp.library.LibraryPanelService");
+            tile.setTag(new Shown("library", null));
+            return tile;
+        }, tile -> applyIndicator(tile, panelServices.get(fullName)));
     }
 
     private void sendSystemAction(String actionType, List<Integer> targetPanelIds) {
@@ -409,35 +600,60 @@ final class DockBar implements ShellFeature {
         }
     }
 
-    /** A tile for an app not shown before fades and scales in over 300 ms; the first fill and reloads do not. */
-    private void animateNewTiles() {
-        Set<String> now = new HashSet<>();
-        for (int i = 0; i < tiles.getChildCount(); i++) {
-            View tile = tiles.getChildAt(i);
-            if (!(tile.getTag() instanceof String)) continue;
-            String key = (String) tile.getTag();
-            now.add(key);
-            if (tilesBuilt && !shownTiles.contains(key)) {
-                tile.setAlpha(0f);
-                tile.setScaleX(0f);
-                tile.setScaleY(0f);
-                tile.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(TILE_ANIM_MS).start();
+    /**
+     * Press and hold a pinned tile 300 ms without leaving it and the host's
+     * drag starts; letting go over the drop area above the bar's far 80 %
+     * unpins it (spec 60 section 5, rule in {@link BarActions#dropUnpins}).
+     * Only pinned apps can be dragged off; others keep their long-press menu.
+     * Pokes are not told apart from pointer presses here, so they can start
+     * a drag too.
+     */
+    private void attachDrag(View icon, View tile, Shown shown) {
+        final Handler hold = new Handler(Looper.getMainLooper());
+        final boolean[] pressed = {false};
+        final Runnable fire = () -> {
+            AppEntry app = shown.app;
+            if (!pressed[0] || dragHost == null || app == null || !host.pins().contains(app.packageName)) return;
+            VrTooltips.hide(cmd -> host.sendCommand(cmd));
+            tile.setAlpha(0.4f);   // the tile left on the bar is tinted while its icon is away
+            dragHost.start(app.icon, true, (onDropArea, v) -> {
+                tile.setAlpha(1f);
+                if (BarActions.dropUnpins(onDropArea, v, true)) {
+                    host.pins().remove(app.packageName);
+                    rebuildTiles();
+                }
+            });
+        };
+        icon.setOnTouchListener((v, ev) -> {
+            switch (ev.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    pressed[0] = true;
+                    hold.postDelayed(fire, BarActions.clampHold(BarActions.DRAG_HOLD_MS));
+                    break;
+                case MotionEvent.ACTION_MOVE:
+                    if (ev.getX() < 0 || ev.getY() < 0 || ev.getX() > v.getWidth() || ev.getY() > v.getHeight()) {
+                        pressed[0] = false;
+                        hold.removeCallbacks(fire);
+                    }
+                    break;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    pressed[0] = false;
+                    hold.removeCallbacks(fire);
+                    break;
+                default:
+                    break;
             }
-        }
-        shownTiles.clear();
-        shownTiles.addAll(now);
-        if (!apps.isEmpty()) tilesBuilt = true;
+            return false;
+        });
     }
 
-    private void addTile(AppEntry app) {
-        if (app == null) return;
-        Context context = tiles.getContext();
-        float density = context.getResources().getDisplayMetrics().density;
-        View appTile = buildIconTile(context, runningState(app.packageName), iconView -> {
-            iconView.setImageDrawable(app.icon);
-            iconView.setContentDescription(app.label);
-            VrTooltips.attach(iconView, app.label, PanelInput.MAIN_LAYER, "top", cmd -> host.sendCommand(cmd));
+    private View buildAppTile(Context context, Shown shown) {
+        View appTile = buildIconTile(context, null, iconView -> {
+            VrTooltips.attach(iconView, () -> shown.app.label, null, PanelInput.MAIN_LAYER, "top",
+                    300, cmd -> host.sendCommand(cmd));
         }, v -> {
+            AppEntry app = shown.app;
             VrTooltips.hide(cmd -> host.sendCommand(cmd));
             RunningApp current = runningState(app.packageName);
             if (current == null) {
@@ -451,11 +667,20 @@ final class DockBar implements ShellFeature {
             }
         }, v -> {
             VrTooltips.hide(cmd -> host.sendCommand(cmd));
-            host.showAppMenu(v, app);
+            host.showAppMenu(v, shown.app);
             return true;
         });
-        appTile.setTag(app.packageName);
-        tiles.addView(appTile);
+        attachDrag(appTile.findViewById(R.id.dock_tile_icon), appTile, shown);
+        refreshAppTile(appTile, shown);
+        return appTile;
+    }
+
+    /** Puts the app's icon, label and running dot on its tile, where it stands. */
+    private void refreshAppTile(View tile, Shown shown) {
+        ImageView icon = tile.findViewById(R.id.dock_tile_icon);
+        icon.setImageDrawable(shown.app.icon);
+        icon.setContentDescription(shown.app.label);
+        applyIndicator(tile, runningState(shown.app.packageName));
     }
 
     private View systemIconTile(Context context, int iconRes, String label, String link, String serviceClass) {
@@ -494,14 +719,22 @@ final class DockBar implements ShellFeature {
         if (onLongClick != null) iconView.setOnLongClickListener(onLongClick);
         configureIcon.accept(iconView);
 
+        applyIndicator(tile, state);
+        return tile;
+    }
+
+    /**
+     * Stock's dot shows for an app with a panel in front or immersive; one with
+     * its panels sent to the background shows none (spec 60 section 2).
+     */
+    private static void applyIndicator(View tile, RunningApp state) {
         View indicator = tile.findViewById(R.id.dock_tile_pill);
-        // stock's dot shows for an app with a panel in front or immersive; one
-        // with its panels sent to the background shows none (spec 60 section 2)
         if (state != null && !state.isBackground()) {
             indicator.setVisibility(View.VISIBLE);
             indicator.setBackgroundResource(io.github.bubbagum88.questshell.core.R.drawable.vr_running_dot);
+        } else {
+            indicator.setVisibility(View.INVISIBLE);
         }
-        return tile;
     }
 
     private static View createSeparator(Context context, float density) {

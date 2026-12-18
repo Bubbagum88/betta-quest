@@ -71,7 +71,8 @@ final class HomeScreens {
         // Main's DockBar, as the systemux flavor shows on VrShell's bar layer: the bar is the
         // whole panel (no padding, no panel background; the bar draws its own rounded fill).
         // A bar tile whose app already has windows opens the app's window list (stock's app menu).
-        PanelContent c = content(ui, Collections.singletonList(new Untitled(new DockBar(true), true)), "",
+        PanelContent c = content(ui, Collections.singletonList(new Untitled(new DockBar(true).setDragHost(
+                (icon, removable, end) -> renderer.startBarDrag(icon, removable, end::accept)), true)), "",
                 app -> renderer.showAppWindows(app.packageName));
         c.view().setPadding(0, 0, 0, 0);
         c.view().setBackgroundColor(android.graphics.Color.TRANSPARENT);
