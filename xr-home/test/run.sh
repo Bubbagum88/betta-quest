@@ -12,3 +12,5 @@ cc -Wall -Wextra -Werror -fsanitize=address,undefined -o "$tmp/wm_test" "$here/w
 "$tmp/wm_test"
 cc -Wall -Wextra -Werror -fsanitize=address,undefined -o "$tmp/guardian_draw_test" "$here/guardian_draw_test.c" "$here/../src/main/cpp/guardian_draw.c" -lm
 "$tmp/guardian_draw_test"
+cc -Wall -Wextra -Werror -fsanitize=address,undefined -o "$tmp/anim_sample_test" "$here/anim_sample_test.c" "$here/../src/main/cpp/anim_sample.c" -lm
+"$tmp/anim_sample_test"
