@@ -107,8 +107,10 @@ typedef struct {
     XrSpace aim[HANDS];
     XrSpace grip[HANDS];     // where the controller is held, for drawing it
     XrAction gripAction;
+    XrAction stickAction;     // the thumbstick (vector2): scrolls the panel under the pointer
     XrAction squeezeAction;   // the grip button: hold to move a window, the bar or the Library
     bool squeezed;            // the pointing hand's grip button is held (and Home has focus)
+    float stickX, stickY;     // the pointing hand's thumbstick, -1..1, y up
     XrActionSet actions;
     XrAction aimAction, selectAction, backAction;
     bool selectDown[HANDS];          // each hand's trigger, for the outline and laser colour
@@ -413,6 +415,10 @@ static bool actions_setup(Home *h) {
     strcpy(ai.actionName, "squeeze");
     strcpy(ai.localizedActionName, "Grab");
     if (XR_FAILED(xrCreateAction(h->actions, &ai, &h->squeezeAction))) return false;
+    ai.actionType = XR_ACTION_TYPE_VECTOR2F_INPUT;
+    strcpy(ai.actionName, "stick");
+    strcpy(ai.localizedActionName, "Scroll");
+    if (XR_FAILED(xrCreateAction(h->actions, &ai, &h->stickAction))) return false;
 
     // Touch controllers (Quest 1), plus the generic profile so any runtime works.
     struct { const char *profile, *select; } profiles[] = {
@@ -437,7 +443,7 @@ static bool actions_setup(Home *h) {
         XrInteractionProfileSuggestedBinding sb = {XR_TYPE_INTERACTION_PROFILE_SUGGESTED_BINDING};
         xrStringToPath(h->instance, profiles[p].profile, &sb.interactionProfile);
         // Back: B (right) and Y (left) on Touch; the simple profile's menu button.
-        XrActionSuggestedBinding all[10];
+        XrActionSuggestedBinding all[14];
         memcpy(all, b, sizeof b);
         uint32_t count = 6;
         if (p == 0) {
@@ -450,6 +456,11 @@ static bool actions_setup(Home *h) {
             xrStringToPath(h->instance, "/user/hand/left/input/squeeze/value", &all[count++].binding);
             all[count].action = h->squeezeAction;
             xrStringToPath(h->instance, "/user/hand/right/input/squeeze/value", &all[count++].binding);
+            // The thumbstick scrolls what the pointer is on.
+            all[count].action = h->stickAction;
+            xrStringToPath(h->instance, "/user/hand/left/input/thumbstick", &all[count++].binding);
+            all[count].action = h->stickAction;
+            xrStringToPath(h->instance, "/user/hand/right/input/thumbstick", &all[count++].binding);
         } else {
             all[count].action = h->backAction;
             xrStringToPath(h->instance, "/user/hand/left/input/menu/click", &all[count++].binding);
@@ -1340,6 +1351,16 @@ static void frame(Home *h, const float *stMatrices) {
         gi.subactionPath = h->handPath[h->activeHand];
         XrActionStateBoolean b = {XR_TYPE_ACTION_STATE_BOOLEAN};
         h->squeezed = XR_SUCCEEDED(xrGetActionStateBoolean(h->session, &gi, &b)) && b.isActive && b.currentState;
+        XrActionStateGetInfo si = {XR_TYPE_ACTION_STATE_GET_INFO};
+        si.action = h->stickAction;
+        si.subactionPath = h->handPath[h->activeHand];
+        XrActionStateVector2f sv = {XR_TYPE_ACTION_STATE_VECTOR2F};
+        if (XR_SUCCEEDED(xrGetActionStateVector2f(h->session, &si, &sv)) && sv.isActive) {
+            h->stickX = sv.currentState.x;
+            h->stickY = sv.currentState.y;
+        } else {
+            h->stickX = h->stickY = 0;
+        }
     }
     // Hands: a hand with no controller pose points with its aim ray; a
     // pinch is the press, and a new pinch makes that hand the pointer, as a
@@ -1858,13 +1879,15 @@ JNIEXPORT jboolean JNICALL JNI(nativeFrame)(JNIEnv *env, jclass cls, jlong handl
     // in front of Home): Home keeps drawing but must not click or go back.
     bool focused = h->state == XR_SESSION_STATE_FOCUSED;
     // 0-7: pointer; 8-15: each hand's grip in STAGE (x, y, z, valid), hand 0 first.
-    float o[17] = {(float)h->hitPanel, h->u, h->v, focused && h->pressed ? 1.0f : 0.0f,
+    float o[19] = {(float)h->hitPanel, h->u, h->v, focused && h->pressed ? 1.0f : 0.0f,
                    focused && h->back ? 1.0f : 0.0f, h->hitPoint.x, h->hitPoint.y, h->hitPoint.z};
     for (int hand = 0; hand < HANDS && hand < 2; hand++)
         for (int k = 0; k < 4; k++) o[8 + 4 * hand + k] = h->stageGrip[hand][k];
     o[16] = focused && h->squeezed ? 1.0f : 0.0f;   // 16: grip button held on the pointing hand
+    o[17] = focused ? h->stickX : 0.0f;             // 17, 18: its thumbstick (y up)
+    o[18] = focused ? h->stickY : 0.0f;
     h->back = false;
-    (*env)->SetFloatArrayRegion(env, out, 0, 17, o);
+    (*env)->SetFloatArrayRegion(env, out, 0, 19, o);
     return h->quit ? JNI_FALSE : JNI_TRUE;
 }
 

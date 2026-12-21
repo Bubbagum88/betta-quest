@@ -134,6 +134,11 @@ final class RootClient {
         worker.execute(() -> send("touch " + displayId + " " + action + " " + x + " " + y + " " + downTime));
     }
 
+    /** A mouse-wheel scroll of {@code lines} (positive: up) at x, y in the window's pixels. */
+    void scroll(int displayId, float x, float y, float lines) {
+        worker.execute(() -> send("scroll " + displayId + " " + x + " " + y + " " + lines));
+    }
+
     void key(int displayId, int keyCode) {
         worker.execute(() -> send("key " + displayId + " " + keyCode));
     }

@@ -119,6 +119,11 @@ classes as `main`:
   (or Back) the `BarDragListener` is told `(onDropArea, v)` on the main thread; the bar applies
   `BarActions.dropUnpins`. Tested: compiled by CI only, not seen on a headset. Not done: the tile left
   on the bar is not tinted (that is DockBar's), and no sounds.
+- thumbstick scroll: the pointing hand's thumbstick (a vector action, Touch controllers) scrolls the
+  panel under the pointer as a mouse wheel (`HomeRenderer.scroll`; in an app window through the root
+  helper's `scroll` command). A dead zone of 0.2, then up to 8 wheel lines a second at full tilt, up
+  is up (`StickScroll`, Betta's own numbers). Not while a bar or window drag has the pointer. Tested:
+  `StickScrollTest`; the rest is compiled by CI only, not seen on a headset.
 - Settings, Quick settings, Notifications and Profile: each its own panel in
   front of the main one, opened from the dock (`HomeRenderer.toggleScreen`),
   closed by its control bar or by pressing the same dock button again.

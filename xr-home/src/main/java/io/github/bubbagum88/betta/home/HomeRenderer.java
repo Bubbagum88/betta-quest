@@ -1342,8 +1342,9 @@ public final class HomeRenderer extends Thread {
         float[] st = new float[16 * max];
         float[] identity = new float[16];
         android.opengl.Matrix.setIdentityM(identity, 0);
-        float[] out = new float[17];
+        float[] out = new float[19];
         boolean wasGrabbing = false;
+        long lastStickNs = System.nanoTime();
         int downPanel = -1;
         long downTime = 0;
         boolean exitAsked = false;
@@ -1439,6 +1440,14 @@ public final class HomeRenderer extends Thread {
                 }
                 if (action >= 0) touch(p, action, x, y, downTime);
             }
+            // The thumbstick on the pointing hand scrolls whatever the pointer is on.
+            long nowNs = System.nanoTime();
+            float frameDt = (nowNs - lastStickNs) / 1e9f;
+            lastStickNs = nowNs;
+            if (!consumed && hit >= 0 && panels[hit] != null) {
+                float lines = io.github.bubbagum88.questshell.core.StickScroll.lines(out[18], frameDt);
+                if (lines != 0f) scroll(panels[hit], out[1] * panels[hit].width, out[2] * panels[hit].height, lines);
+            }
             if (out[4] > 0.5f && hit >= 0 && panels[hit] != null) back(panels[hit]);
             if (stopping && exitAsked) SystemClock.sleep(1);
         }
@@ -1448,6 +1457,30 @@ public final class HomeRenderer extends Thread {
         current = null;
         nativeDestroy(handle);
         handle = 0;
+    }
+
+    /** One mouse-wheel step of {@code lines} (positive: up) at x, y in the panel's pixels. */
+    private void scroll(Panel p, float x, float y, float lines) {
+        if (p.app != null) {
+            root.scroll(p.display.getDisplay().getDisplayId(), x, y, lines);
+            return;
+        }
+        MotionEvent.PointerProperties props = new MotionEvent.PointerProperties();
+        props.id = 0;
+        props.toolType = MotionEvent.TOOL_TYPE_MOUSE;
+        MotionEvent.PointerCoords coords = new MotionEvent.PointerCoords();
+        coords.x = x;
+        coords.y = y;
+        coords.setAxisValue(MotionEvent.AXIS_VSCROLL, lines);
+        long now = SystemClock.uptimeMillis();
+        MotionEvent ev = MotionEvent.obtain(now, now, MotionEvent.ACTION_SCROLL, 1,
+                new MotionEvent.PointerProperties[] {props}, new MotionEvent.PointerCoords[] {coords},
+                0, 0, 1f, 1f, 0, 0, android.view.InputDevice.SOURCE_MOUSE, 0);
+        main.post(() -> {
+            if (p.presentation != null) p.presentation.dispatchScroll(ev);
+            else if (p.simple != null) p.simple.dispatchScroll(ev);
+            ev.recycle();
+        });
     }
 
     private void touch(Panel p, int action, float x, float y, long downTime) {
