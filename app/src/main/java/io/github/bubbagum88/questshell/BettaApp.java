@@ -5,6 +5,7 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 
 import io.github.bubbagum88.questshell.service.alerts.AlertService;
+import io.github.bubbagum88.questshell.service.applock.AppLockService;
 import io.github.bubbagum88.questshell.service.library.LibraryService;
 import io.github.bubbagum88.questshell.service.settingsstore.SettingsStoreService;
 
@@ -22,6 +23,7 @@ public final class BettaApp extends Application {
             if (!metaAlertsActive()) AlertService.start(this);
             LibraryService.start(this);
             SettingsStoreService.start(this);
+            AppLockService.start(this);         // after the store: its keys live there
         }
     }
 
