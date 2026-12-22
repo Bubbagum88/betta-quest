@@ -1,0 +1,15 @@
+plugins { id 'com.android.library' }
+
+// Quick-settings state backend (stream 5, spec 14): mic mute, do not disturb, hand
+// tracking in the settings store under stock's key names, media volume on stock's
+// 0-255 scale. No UI. docs/SERVICE-QUICKSETTINGS.md.
+android {
+    namespace 'io.github.bubbagum88.questshell.service.quicksettings'
+    compileSdk 34
+    defaultConfig { minSdk 29 }
+}
+dependencies {
+    implementation project(':core')
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20231013'
+}
