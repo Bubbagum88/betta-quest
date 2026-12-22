@@ -53,8 +53,6 @@ public class LibraryQueryTest {
         // oot used 9000, beat used 5000, files never used: falls back to update time 200.
         assertEquals(Arrays.asList("Ocarina VR", "Beat Saber", "files"),
                 labels(LibraryQuery.apply(all, Filter.ALL, Sort.RECENT, null)));
-        assertEquals(Arrays.asList("files", "Beat Saber", "Ocarina VR"),
-                labels(LibraryQuery.apply(all, Filter.ALL, Sort.LEAST_RECENT, null)));
     }
 
     @Test public void searchIsCaseInsensitiveAndSortsByRecency() {
@@ -81,5 +79,40 @@ public class LibraryQueryTest {
         List<AppEntry> list = Arrays.asList(beat, renamed);
         assertEquals(Arrays.asList("Zelda"), labels(LibraryQuery.apply(list, Filter.ALL, Sort.A_TO_Z, "zel")));
         assertEquals(Arrays.asList("Zelda"), labels(LibraryQuery.apply(list, Filter.ALL, Sort.A_TO_Z, "ocarina")));
+    }
+
+    @Test public void defaultSortIsRecentAndThereIsNoLeastRecent() {
+        assertEquals(Sort.RECENT, Sort.DEFAULT);
+        assertEquals(Arrays.asList("RECENT", "A_TO_Z", "Z_TO_A"), Arrays.asList(
+                Sort.values()[0].name(), Sort.values()[1].name(), Sort.values()[2].name()));
+        assertEquals(3, Sort.values().length);
+    }
+
+    @Test public void recencyReadsTenDigitTimesAsSeconds() {
+        // Stock's compare: a 10-digit time is seconds. 1,700,000,000 s is later than 1,600,000,000,000 ms.
+        AppEntry seconds = app("Seconds", true, false, null, 0, 1_700_000_000L);
+        AppEntry millis = app("Millis", true, false, null, 0, 1_600_000_000_000L);
+        assertEquals(Arrays.asList("Seconds", "Millis"),
+                labels(LibraryQuery.apply(Arrays.asList(millis, seconds), Filter.ALL, Sort.RECENT, null)));
+        assertEquals(1_700_000_000_000L, LibraryQuery.millis(1_700_000_000L));
+        assertEquals(5000L, LibraryQuery.millis(5000L));
+    }
+
+    @Test public void sortsAreStable() {
+        AppEntry a = app("Same", true, false, null, 0, 10);
+        AppEntry b = app("same", true, false, null, 0, 10);
+        assertEquals(Arrays.asList(a, b), LibraryQuery.apply(Arrays.asList(a, b), Filter.ALL, Sort.RECENT, null));
+        assertEquals(Arrays.asList(a, b), LibraryQuery.apply(Arrays.asList(a, b), Filter.ALL, Sort.A_TO_Z, null));
+        // Z - A is the A - Z list reversed, ties included.
+        assertEquals(Arrays.asList(b, a), LibraryQuery.apply(Arrays.asList(a, b), Filter.ALL, Sort.Z_TO_A, null));
+    }
+
+    @Test public void metaAndTutorialFilters() {
+        AppEntry tv = new AppEntry("com.oculus.tv", "TV", null, true, false, null, null, "1", 1, 0, 1, 1, 0);
+        AppEntry setup = new AppEntry("com.oculus.MontereySetup", "First Steps", null, true, false, null, null, "1", 1, 0, 1, 1, 0);
+        List<AppEntry> apps = Arrays.asList(beat, tv, setup);
+        assertEquals(Arrays.asList("TV"), labels(LibraryQuery.apply(apps, Filter.META_APPS, Sort.A_TO_Z, null)));
+        assertEquals(Arrays.asList("First Steps"), labels(LibraryQuery.apply(apps, Filter.TUTORIALS, Sort.A_TO_Z, null)));
+        assertEquals("Unknown Sources", Filter.SIDELOADED.label);
     }
 }
