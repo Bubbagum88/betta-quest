@@ -1,0 +1,14 @@
+plugins { id 'com.android.library' }
+
+// App lock state (stream 5, spec 57): stock's three launch-check keys in the
+// settings store. No UI; core's AppLock asks for the device lock and uses this
+// for the list. docs/SERVICE-APPLOCK.md.
+android {
+    namespace 'io.github.bubbagum88.questshell.service.applock'
+    compileSdk 34
+    defaultConfig { minSdk 29 }
+}
+dependencies {
+    implementation project(':core')
+    testImplementation 'junit:junit:4.13.2'
+}

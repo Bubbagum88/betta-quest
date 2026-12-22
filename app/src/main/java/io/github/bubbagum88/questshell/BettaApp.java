@@ -6,6 +6,7 @@ import android.content.pm.PackageManager;
 
 import io.github.bubbagum88.questshell.core.Storage;
 import io.github.bubbagum88.questshell.service.alerts.AlertService;
+import io.github.bubbagum88.questshell.service.applock.AppLockService;
 import io.github.bubbagum88.questshell.service.library.LibraryService;
 import io.github.bubbagum88.questshell.service.quicksettings.QuickSettingsService;
 import io.github.bubbagum88.questshell.service.settingsstore.SettingsStoreService;
@@ -33,6 +34,7 @@ public final class BettaApp extends Application {
             if (Storage.prefs(this, SERVICES_PREFS).getBoolean(KEY_QUICKSETTINGS, false)) {
                 QuickSettingsService.start(this);   // after the store: its keys live there
             }
+            AppLockService.start(this);         // after the store: its keys live there
         }
     }
 
