@@ -114,3 +114,12 @@ written in `core/HomeEnvironmentLayers` (behaviour only, our code):
 
 Not read: `libshellenv.so` (where the home's facing and use of the floor
 height live). Still open: which way a home faces.
+
+### Animation sampler (not wired)
+
+`xr-home/src/main/cpp/anim_sample.c` evaluates a glTF animation track:
+LINEAR, STEP and CUBICSPLINE (names case-insensitive, as the stock loader
+reads them), slerp for rotations, looping time. The read does not say how
+CATMULLROMSPLINE evaluates; it is treated as LINEAR (guess). `scene.c` does
+not load animations yet and the renderer does not draw skins, so nothing
+calls this; it is the maths for when a stock home needs it. PC tests only.
