@@ -73,4 +73,5 @@ dependencies {
     implementation project(':feature-contextmenu')
     implementation project(':service-alerts')
     implementation project(':service-library')
+    implementation project(':service-settingsstore')
 }

@@ -6,6 +6,7 @@ import android.content.pm.PackageManager;
 
 import io.github.bubbagum88.questshell.service.alerts.AlertService;
 import io.github.bubbagum88.questshell.service.library.LibraryService;
+import io.github.bubbagum88.questshell.service.settingsstore.SettingsStoreService;
 
 public final class BettaApp extends Application {
     /** Meta's alert service; while it is installed and enabled it owns these alerts. */
@@ -20,6 +21,7 @@ public final class BettaApp extends Application {
             // broadcasts and the user would get two alerts for one event.
             if (!metaAlertsActive()) AlertService.start(this);
             LibraryService.start(this);
+            SettingsStoreService.start(this);
         }
     }
 
