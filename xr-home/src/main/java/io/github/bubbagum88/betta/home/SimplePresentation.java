@@ -56,4 +56,9 @@ final class SimplePresentation extends Presentation {
     void dispatchTouch(MotionEvent ev) {
         if (getWindow() != null) getWindow().getDecorView().dispatchTouchEvent(ev);
     }
+
+    /** A mouse-wheel scroll, in panel pixels. */
+    void dispatchScroll(MotionEvent ev) {
+        if (getWindow() != null) getWindow().getDecorView().dispatchGenericMotionEvent(ev);
+    }
 }

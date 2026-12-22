@@ -34,6 +34,7 @@ import java.nio.charset.StandardCharsets;
  * launch DISPLAY COMPONENT              am start --display DISPLAY -n COMPONENT
  * intent DISPLAY HEX                    a whole Intent (a marshalled Parcel, hex), started on DISPLAY
  * touch DISPLAY ACTION X Y DOWNTIME     one MotionEvent on DISPLAY
+ * scroll DISPLAY X Y V                  one mouse-wheel scroll of V lines (positive: up) at X, Y on DISPLAY
  * key DISPLAY KEYCODE                   key down + up on DISPLAY
  * text DISPLAY HEX                      UTF-8 text (hex-encoded), typed as key events
  * get fan                               fan state, as the kernel prints it ("RPM: N")
@@ -145,6 +146,24 @@ public final class RootHelper {
                 long downTime = Long.parseLong(a[5]);
                 MotionEvent ev = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x, y, 0);
                 ev.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+                boolean ok = injector.inject(ev, display);
+                ev.recycle();
+                return ok ? "ok" : "err inject";
+            }
+            case "scroll": {
+                int display = Integer.parseInt(a[1]);
+                float x = Float.parseFloat(a[2]), y = Float.parseFloat(a[3]), v = Float.parseFloat(a[4]);
+                MotionEvent.PointerProperties props = new MotionEvent.PointerProperties();
+                props.id = 0;
+                props.toolType = MotionEvent.TOOL_TYPE_MOUSE;
+                MotionEvent.PointerCoords coords = new MotionEvent.PointerCoords();
+                coords.x = x;
+                coords.y = y;
+                coords.setAxisValue(MotionEvent.AXIS_VSCROLL, v);
+                long now = SystemClock.uptimeMillis();
+                MotionEvent ev = MotionEvent.obtain(now, now, MotionEvent.ACTION_SCROLL, 1,
+                        new MotionEvent.PointerProperties[] {props}, new MotionEvent.PointerCoords[] {coords},
+                        0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0);
                 boolean ok = injector.inject(ev, display);
                 ev.recycle();
                 return ok ? "ok" : "err inject";
