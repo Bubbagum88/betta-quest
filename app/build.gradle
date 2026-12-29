@@ -74,5 +74,6 @@ dependencies {
     implementation project(':service-alerts')
     implementation project(':service-library')
     implementation project(':service-settingsstore')
+    implementation project(':service-quicksettings')
     implementation project(':service-applock')
 }
