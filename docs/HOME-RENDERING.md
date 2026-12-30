@@ -78,6 +78,53 @@ The native ones are logged once as `switches:`.
 - Monado's own stats: `/dev/q1track/frametimes` (present fps, app and
   compositor CPU/GPU ms), also shown in the controller test panel.
 
+### Triaging the 29–36 fps drop in one run
+
+The r511/drop15 run above was GPU-bound (~25 ms GPU against a 13.9 ms budget)
+with no single switch toggled, so the per-pass GPU timers already localise the
+cost from one capture — no bisect restarts needed. Wear Home, look around for
+~30 s, and read the per-second lines (these are the ground truth; the CPU
+`prof` line only times call queueing, so it will not show a GPU stall):
+
+```
+cd <platform-tools>
+.\adb connect 192.168.1.95:5555
+.\adb -s 192.168.1.95:5555 logcat -c
+.\adb -s 192.168.1.95:5555 logcat -s BettaHome:I
+```
+
+Read-only; no reboot and nothing is written to the headset. Then match
+`prof gpu: room, panels, overlay` (and `redraws N (per frame) M Mpx`) to the
+likely cause and the candidate change:
+
+| What the capture shows | Likely cause | Candidate (verify with the switch first, then by capture) |
+|---|---|---|
+| `overlay` is the biggest pass | a second full-eye projection layer holds only the lasers/controllers; the Q1 compositor warps it full-size every frame | set `persist.betta.home.overlay 0` to fold the lasers into the room layer; if that recovers fps, make it the default (no second layer) or draw the overlay at a fraction via `persist.betta.home.overlayscale` |
+| `room` is the biggest pass | the dome (`env.c`) fills every pixel per eye each frame — fillrate on the 835/Adreno 540 | drop the dome with `persist.betta.home.env 0` to confirm, then lower the eye image with `persist.betta.home.eyescale` (room + overlay only; windows keep their angular size) |
+| `panels` is the biggest pass **and** `redraws`/`Mpx` is high every frame | panels are being re-copied when their surface did not change (the dirty-mask/timestamp gate is leaking) | find why a panel's `SurfaceTexture.getTimestamp()` moves with no new frame; do not paper over it by throttling the copy |
+| all three passes are modest but `acquire` (CPU `prof`) is high | a compositor/GPU stall waiting on a swapchain image, not Home's own drawing | a Monado-side present/pacing problem, not an `xr-home` fix — hand it to the Monado thread with the `frametimes` line |
+
+Each candidate is a one-property probe that is undone by a restart, so one
+sitting can rule passes in or out before any code change. A value only becomes
+a default once a capture shows it holds 72 fps (the project's standing rule for
+anything that touches the look or the frame budget).
+
+### Input path: clicks reach the panel (audited in code 2026-12-30)
+
+The pointer-to-click path is complete on `lineage`; a "clicks do nothing"
+report is a headset-confirmation question, not a missing path. The chain:
+native OpenXR input → `ray_panels` (nearest hit by `wm_pick_best`, spec 39 §3's
+"highest-scoring hit wins") → `nativeFrame` returns `hitPanel, u, v, pressed` →
+`HomeRenderer` turns it into a `MotionEvent`. Delivery is standard: the shell,
+dock and control-bar panels dispatch through `getWindow().getDecorView()
+.dispatchTouchEvent`; app windows go through the root helper's
+`injectInputEvent` with `SOURCE_TOUCHSCREEN` and `setDisplayId`. To tell "the
+click never arrived" from "it arrived and the app ignored it", grep the per-
+press log line: `adb logcat -s BettaHome:I | grep 'click'` prints
+`click down/up panel N (…) at x,y` for every press delivered. No line on a
+press means the native side saw no hit (ray/focus); a line with no UI reaction
+means the view under (x, y) did not handle it.
+
 ## Controller test
 `ControllerTestContent` reads `/dev/q1track/poses` (seqlock file, layout in
 `TrackState`) and walks through each control, showing raw button bits and
