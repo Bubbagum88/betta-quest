@@ -1,9 +1,20 @@
 name: Build Betta
 
+# A push to a branch that also has an open PR used to fire this workflow twice
+# (once for `push`, once for `pull_request`) — two identical builds per commit.
+# Scope `push` to the long-lived branches so feature/PR branches build once,
+# through the `pull_request` event only.
 on:
   push:
+    branches: [main, lineage]
   pull_request:
   workflow_dispatch:
+
+# One in-flight build per PR ref; a new push cancels the superseded PR run.
+# Pushes to main/lineage are not cancelled (their artifacts are kept).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
