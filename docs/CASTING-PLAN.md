@@ -26,14 +26,12 @@ On stock Quest, Meta splits these across two apps (read from the decompiled
 `audits/vrcast-decompiled/`, and from spec 54):
 
 - **`com.oculus.vrcast` does signalling only.** It discovers Chromecast devices
-  over mDNS (`GoogleCastDiscoveryHelper`), opens the Cast v2 TLS control channel
-  on port 8009 (`CastV2Session`, `CastProtocol`), launches the mirroring
-  receiver, and runs a tiny local HTTP bridge (`GoogleCastMWSBridge`, NanoHTTPD)
-  that relays a WebRTC **offer SDP → OFFER** and **ANSWER → answer SDP** on the
-  `urn:x-cast:com.google.cast.webrtc` namespace, `castMode: "mirroring"`, with
-  an AES key/IV, SSRC and codec (default `vp8`) per stream. It also has a
-  Qualcomm Wi-Fi Display (Miracast) adapter (`com.oculus.vrcast.wfd`) and a
-  `MediaProjection` permission activity.
+  over mDNS, opens the Cast v2 TLS channel on port 8009, verifies the receiver,
+  launches the mirroring receiver app, and runs a localhost HTTP bridge that
+  turns Horizon's offer SDP into a Cast OFFER (Opus audio plus H.264 video, or
+  VP8 too for `chromecast*` models) and the answer back into SDP (spec 61). It
+  also has a Miracast (Wi-Fi Display) adapter and a `MediaProjection` permission
+  activity.
 - **`com.oculus.horizon` does the media.** vrcast tells Horizon's
   `OVRMediaService` to start casting (`sendStartCastMwsIntent(w, h, fps)`);
   Horizon captures the compositor eye buffer, encodes it with MediaCodec, runs
@@ -108,13 +106,10 @@ universal on receivers; Cast mirroring also accepts VP8. Feed it the capture
 Surface directly (surface-input, no CPU copy). Known ceiling from stock: ~24 fps
 and a few Mbit/s on this hardware — design for that, not 60 fps.
 
-**Transport.** Depends on the receiver (section 4). This is where a WebRTC/RTP
-sender must exist. We write our own thin sender or use a GPL-compatible
-building block (e.g. a minimal RTP/RTSP stack, or `libdatachannel` for the Cast
-WebRTC path). The **Cast protocol itself is Google's open, documented protocol**
-— not Meta's code — so reimplementing it from a spec is clean-room; the decompiled
-vrcast is only the source for the exact namespaces, JSON shapes and defaults Meta
-used.
+**Transport.** Depends on the receiver (section 4). For Google Cast, the media
+format on the wire is **not yet known**: it is in Horizon's native library, which
+has not been read (spec 61, "Open"). Settle that before choosing a library. The
+signalling half is fully specified in spec 61.
 
 **Audio.** Lineage is Android 10, so `AudioPlaybackCapture` (API 29) is
 available; with root we can capture the system/app mix even where an app opts
@@ -135,11 +130,11 @@ de-risk the pipeline first against an easier receiver:
   PC. This proves capture + encode + real-time network **without** the Cast
   WebRTC handshake. Lowest-risk first win, and useful on its own (PC viewing /
   recording, which the community already asks for).
-- **Phase 2 — Google Cast mirroring to the TVs.** Add the CastV2 signalling
-  (clean-room from the protocol spec) + a WebRTC sender carrying the H.264/VP8
-  stream and Opus audio. Because we own the whole stack, **fix the dual-homed
-  RTCP bug properly in the sender** (accept RTCP from a same-/24 peer on a port
-  we stream to) instead of shimming Horizon. Receivers: the two TVs.
+- **Phase 2 — Google Cast mirroring to the TVs.** First settle the wire format
+  (read `liboculus_p2p.so` or capture a working cast), then add the signalling
+  from spec 61 and a sender carrying H.264 video and Opus audio. Because we own
+  the sender, **accept feedback from a dual-homed receiver's second address by
+  design** instead of shimming Horizon. Receivers: the two TVs.
 - **Phase 3 — optional Miracast/Wi-Fi Display.** Only if a reporter has a
   receiver the Cast path can't reach. The Qualcomm WFD stack is decompiled in
   vrcast; still high-effort. Park unless asked.
@@ -147,20 +142,9 @@ de-risk the pipeline first against an easier receiver:
 ## 5. Clean-room order (spec before code)
 
 Per Betta's rule, feature code comes from a behaviour spec in `quest1-DECOMP`,
-not from the decompile. Spec 54 already covers the *trigger* IPC (SystemUX →
-Horizon/Metacam). The missing spec is the one Phase 2 needs:
-
-- **New `quest1-DECOMP` spec (proposed no. 61): "VrCast Cast-v2 mirroring
-  protocol."** Discovery (mDNS `_googlecast._tcp`), the CastV2 TLS control
-  channel and message envelope, receiver launch, the virtual-connection +
-  heartbeat, and the `com.google.cast.webrtc` OFFER/ANSWER exchange
-  (`OfferStreamParams`: AES key/IV, SSRC, codec, `castMode: "mirroring"`,
-  `receiverGetStatus`). Behaviour and wire shapes only, from
-  `audits/vrcast-decompiled/`; no Meta identifiers beyond the open Cast
-  namespaces and JSON keys interop needs.
-
-Betta then implements Phase 1 (no new spec — plain RTSP/RTP), then Phase 2 from
-spec 61.
+not from the decompile. Spec 54 covers the trigger IPC and **spec 61** covers
+VrCast's discovery, control channel and media offer. A further spec is needed
+for the media transport before Phase 2. Phase 1 (plain RTSP/RTP) needs none.
 
 ## 6. What must be proven on a headset (isaac runs every device action)
 
@@ -184,8 +168,8 @@ encoder-rate, network and A/V-sync facts can only come from the headset.
 
 ## 7. Recommendation (one line)
 
-When the freeze lifts: write spec 61, build **Phase 1 (clean single-eye capture
+When the freeze lifts: build **Phase 1 (clean single-eye capture
 to a PC over RTSP)** first to prove the capture+encode pipeline cheaply, run
-headset checks 1–4, then build **Phase 2 (Google Cast to the TVs)** with the
+headset checks 1–4, spec the Cast media transport, then build **Phase 2 (Google Cast to the TVs)** with the
 RTCP fix designed in from the start. Keep the stock path as a thin wrapper over
 Horizon's existing (working) pipeline, pending the `_ci_` test.
