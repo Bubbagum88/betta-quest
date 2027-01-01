@@ -1,10 +1,22 @@
 # Betta Home: how a frame is built
 
-For anyone changing `xr-home`. Written from the code on `lineage`. The numbers
-quoted are from one headset run (r511, Monado drop15): Home ran at 29 to 36 fps
-with 14 to 17 ms of CPU work per frame and about 25 ms of GPU time, against a
-13.9 ms budget at 72 fps. **The cause is not yet found**; the switches and
-timing below exist to find it.
+For anyone changing `xr-home`. Written from the code on `lineage`.
+
+**Frame rate, as far as it has been measured** (13.9 ms budget at 72 fps):
+
+| When (2026) | Run | Clocks | Result |
+| --- | --- | --- | --- |
+| before 12-16 05:44Z | r511, Monado drop15 | Lineage defaults (not read during the run) | 29 to 36 fps, 14 to 17 ms CPU, about 25 ms GPU |
+| 12-16 about 17:54Z | r617, floors set by hand | big 1574, little 1478, GPU 596 MHz minimum | 72.0 fps, 0 slipped, worst 15.2 ms, app GPU 9.1 ms (was 17), Home CPU work 2.7 ms (was 13 to 14) |
+| 12-19 | project note, build not recorded | not recorded | 43 to 60 fps |
+
+The 25 ms figure predates the discovery that Lineage leaves the big cores at
+300 MHz and the GPU at 257 MHz during VR. With clock floors the same headset
+held 72 fps, so the first explanation for any drop is **clocks, not Home's
+drawing**. That is an inference for r511 (its clocks were not read), and the
+12-19 figure is unexplained. The floors are meant to come from the image's
+`vrperf` service; whether the current image has a working one has not been
+checked (its first version failed to keep the big-core floor on tester-3).
 
 ## Two threads, two languages
 - **Java render thread** (`HomeRenderer`): owns the GL context (made in native
@@ -78,36 +90,89 @@ The native ones are logged once as `switches:`.
 - Monado's own stats: `/dev/q1track/frametimes` (present fps, app and
   compositor CPU/GPU ms), also shown in the controller test panel.
 
-### Triaging the 29–36 fps drop in one run
+### Finding why Home is below 72 fps
 
-The r511/drop15 run above was GPU-bound (~25 ms GPU against a 13.9 ms budget)
-with no single switch toggled, so the per-pass GPU timers already localise the
-cost from one capture — no bisect restarts needed. Wear Home, look around for
-~30 s, and read the per-second lines (these are the ground truth; the CPU
-`prof` line only times call queueing, so it will not show a GPU stall):
+Do the steps in order and stop at the first one that explains the numbers. Each
+needs a Lineage image on slot B that contains Betta Home and Monado. Wear the
+headset during every capture: off the head it sleeps and the numbers mean
+nothing. The commands are for PowerShell.
+
+**Step 1, read only: is the floor service working?**
 
 ```
-cd <platform-tools>
-.\adb connect 192.168.1.95:5555
-.\adb -s 192.168.1.95:5555 logcat -c
-.\adb -s 192.168.1.95:5555 logcat -s BettaHome:I
+cd E:\Projects\quest1-root-project\tools\platform-tools
+.\adb devices
+.\adb -s 1PASH9A44Q9415 shell getprop sys.lineage.vrperf
+.\adb -s 1PASH9A44Q9415 shell pm path io.github.bubbagum88.betta
+.\adb -s 1PASH9A44Q9415 shell "su -c 'grep . /sys/devices/system/cpu/cpu4/cpufreq/scaling_min_freq /sys/devices/system/cpu/cpu0/cpufreq/scaling_min_freq /sys/class/kgsl/kgsl-3d0/devfreq/min_freq /sys/class/kgsl/kgsl-3d0/devfreq/cur_freq'"
 ```
 
-Read-only; no reboot and nothing is written to the headset. Then match
-`prof gpu: room, panels, overlay` (and `redraws N (per frame) M Mpx`) to the
-likely cause and the candidate change:
+Working floors read `floors`, at least 1574400 (cpu4), 1478400 (cpu0) and
+596000000 (GPU). An empty `sys.lineage.vrperf` means the service is not running.
+A `pm path` under `/data/app` means a sideloaded Betta is running instead of the
+image's.
 
-| What the capture shows | Likely cause | Candidate (verify with the switch first, then by capture) |
-|---|---|---|
-| `overlay` is the biggest pass | a second full-eye projection layer holds only the lasers/controllers; the Q1 compositor warps it full-size every frame | set `persist.betta.home.overlay 0` to fold the lasers into the room layer; if that recovers fps, make it the default (no second layer) or draw the overlay at a fraction via `persist.betta.home.overlayscale` |
-| `room` is the biggest pass | the dome (`env.c`) fills every pixel per eye each frame — fillrate on the 835/Adreno 540 | drop the dome with `persist.betta.home.env 0` to confirm, then lower the eye image with `persist.betta.home.eyescale` (room + overlay only; windows keep their angular size) |
-| `panels` is the biggest pass **and** `redraws`/`Mpx` is high every frame | panels are being re-copied when their surface did not change (the dirty-mask/timestamp gate is leaking) | find why a panel's `SurfaceTexture.getTimestamp()` moves with no new frame; do not paper over it by throttling the copy |
-| all three passes are modest but `acquire` (CPU `prof`) is high | a compositor/GPU stall waiting on a swapchain image, not Home's own drawing | a Monado-side present/pacing problem, not an `xr-home` fix — hand it to the Monado thread with the `frametimes` line |
+**Step 2, read only apart from clearing the log: capture 30 s in Home.**
 
-Each candidate is a one-property probe that is undone by a restart, so one
-sitting can rule passes in or out before any code change. A value only becomes
-a default once a capture shows it holds 72 fps (the project's standing rule for
-anything that touches the look or the frame budget).
+```
+cd E:\Projects\quest1-root-project\tools\platform-tools
+.\adb -s 1PASH9A44Q9415 logcat -c
+Start-Sleep -Seconds 30
+.\adb -s 1PASH9A44Q9415 logcat -d -s BettaHome:I
+.\adb -s 1PASH9A44Q9415 shell cat /dev/q1track/frametimes
+.\adb -s 1PASH9A44Q9415 shell "su -c 'grep . /sys/devices/system/cpu/cpu4/cpufreq/scaling_cur_freq /sys/class/kgsl/kgsl-3d0/devfreq/cur_freq'"
+```
+
+72 fps with working floors: nothing to fix in Home. Below 72 with low clocks:
+step 3. Below 72 with working floors: step 4.
+
+**Step 3, writes until the next reboot: set the floors by hand.** No reboot.
+Then repeat step 2.
+
+```
+cd E:\Projects\quest1-root-project\tools\platform-tools
+.\adb -s 1PASH9A44Q9415 shell "su -c 'echo 1574400 > /sys/devices/system/cpu/cpu4/cpufreq/scaling_min_freq; echo 1478400 > /sys/devices/system/cpu/cpu0/cpufreq/scaling_min_freq; echo 596000000 > /sys/class/kgsl/kgsl-3d0/devfreq/min_freq'"
+```
+
+Undo (the values measured before the floors, on 12-16):
+
+```
+cd E:\Projects\quest1-root-project\tools\platform-tools
+.\adb -s 1PASH9A44Q9415 shell "su -c 'echo 300000 > /sys/devices/system/cpu/cpu4/cpufreq/scaling_min_freq; echo 300000 > /sys/devices/system/cpu/cpu0/cpufreq/scaling_min_freq; echo 180000000 > /sys/class/kgsl/kgsl-3d0/devfreq/min_freq'"
+```
+
+72 fps now: the fault is the image's `vrperf` service, not Home.
+
+**Step 4, writes a setting that survives reboot: bisect the passes.** Only with
+working floors. One switch at a time: set it, restart Home, repeat step 2, set
+it back. The first block below is the overlay test.
+
+```
+cd E:\Projects\quest1-root-project\tools\platform-tools
+.\adb -s 1PASH9A44Q9415 shell "su -c 'setprop persist.betta.home.overlay 0'"
+.\adb -s 1PASH9A44Q9415 shell am force-stop io.github.bubbagum88.betta
+.\adb -s 1PASH9A44Q9415 shell am start -a android.intent.action.MAIN -c android.intent.category.HOME
+```
+
+Set it back with the same block, using `overlay 1`. The other switches are
+`persist.betta.home.env 0` (undo `1`) and `persist.betta.home.eyescale 70`
+(undo `100`). The log's `switches:` line shows what Home actually read.
+
+Reading the result:
+
+- `prof gpu: room, panels, overlay` times **only Home's own drawing**. The cost
+  of the compositor warping an extra layer is not in it; compare the compositor
+  GPU time in `/dev/q1track/frametimes` between the two runs. A small `overlay`
+  number therefore does not clear the second projection layer.
+- `room` large: the dome shader runs on every pixel of both eyes. Confirm with
+  `env 0`.
+- `panels` large with a high `redraws` count while nothing moves: a panel's
+  surface timestamp is changing without need. Find which view is redrawing.
+- All passes small but `acquire` high: Home is waiting on the runtime, so look
+  at Monado.
+
+Send back the output of every block. A default changes only once a capture shows
+it holds 72 fps.
 
 ### Input path: clicks reach the panel (audited in code 2026-12-30)
 
